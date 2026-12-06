@@ -43,26 +43,25 @@ public static class SshIntegrationChecks
             string known=Path.Combine(directory,"known_hosts");
             var hostPublic=File.ReadAllText(hostKey+".pub").Split(' ',StringSplitOptions.RemoveEmptyEntries);
             File.WriteAllLines(known,ports.Select(p=>"[127.0.0.1]:"+p+" "+hostPublic[0]+" "+hostPublic[1]));
-            string clientConfig=Path.Combine(directory,"config");
+            string clientConfig=Path.Combine(directory,"SSH config with spaces");
             File.WriteAllText(clientConfig,"Host gate-a\n HostName 127.0.0.1\n Port "+ports[0]+"\nHost gate-b\n HostName 127.0.0.1\n Port "+ports[1]+"\nHost test-target\n HostName 127.0.0.1\n Port "+ports[2]+"\nHost *\n User "+user+"\n IdentityFile "+Q(key)+"\n IdentitiesOnly yes\n UserKnownHostsFile "+Q(known)+"\n StrictHostKeyChecking yes\n BatchMode yes\n ConnectTimeout 5\n ConnectionAttempts 1\n LogLevel ERROR\n");
+            File.AppendAllText(clientConfig,"\nHost inherited-target\n HostName 127.0.0.1\n Port "+ports[2]+"\n ProxyJump gate-a,gate-b\n");
             var alias=new ServerProfile{Host="test-target",ConfigFile=clientConfig,Authentication=AuthenticationMode.Key};
             var direct=alias with{Host="127.0.0.1",User=user,Port=ports[2],KeyFile=key};
-            void Echo(ServerProfile p,string name){
-                var args=p.SshOptions(false).Concat(["--",p.Host,"echo MYTERM_SSH_OK"]);
-                var result=SshTools.Run(SshTools.Executable,args,25).GetAwaiter().GetResult();
-                if(result.Code!=0)throw new Exception(name+": "+result.Error);
-                Check(result.Output.Contains("MYTERM_SSH_OK"),name);
-            }
+            var owner=new Window();
+            void Echo(ServerProfile p,string name){EchoAuthenticated(p,name);}
             Echo(direct,"real key direct connection");
             Echo(alias,"real SSH config alias connection");
             Echo(alias with{JumpHost="gate-a"},"real single ProxyJump");
             Echo(alias with{JumpHost="gate-a,gate-b"},"real two-level ProxyJump");
             Echo(alias,"real reconnect after completed session");
-            var owner=new Window();var identity=SshIdentity.Resolve(alias).GetAwaiter().GetResult();
-            void EchoAuthenticated(ServerProfile profile,string name){using var authentication=SshAuthentication.Create(profile,owner).GetAwaiter().GetResult();var start=new ProcessStartInfo(SshTools.Executable){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};foreach(var arg in authentication.OptionsFor(false).Concat(["--",profile.Host.Trim('[',']'),"echo MYTERM_ROUTE_OK"]))start.ArgumentList.Add(arg);foreach(var pair in authentication.Environment)start.Environment[pair.Key]=pair.Value;using var process=Process.Start(start)!;var stdout=process.StandardOutput.ReadToEndAsync();var stderr=process.StandardError.ReadToEndAsync();if(!process.WaitForExit(20000)){process.Kill(true);throw new Exception(name+" timed out");}Task.WhenAll(stdout,stderr).GetAwaiter().GetResult();if(process.ExitCode!=0)throw new Exception(name+": "+stderr.Result);Check(stdout.Result.Contains("MYTERM_ROUTE_OK"),name);}
+            Echo(alias with{Host="inherited-target"},"real inherited ProxyJump with space-containing configuration path");
+            var identity=SshIdentity.Resolve(alias).GetAwaiter().GetResult();
+            void EchoAuthenticated(ServerProfile profile,string name){using var authentication=SshAuthentication.Create(profile,owner).GetAwaiter().GetResult();var start=new ProcessStartInfo(SshTools.Executable){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};foreach(var arg in authentication.OptionsFor(false).Concat(["--",profile.Host.Trim('[',']'),"echo MYTERM_ROUTE_OK"]))start.ArgumentList.Add(arg);foreach(var pair in authentication.Environment)start.Environment[pair.Key]=pair.Value;using var process=Process.Start(start)!;var stdout=process.StandardOutput.ReadToEndAsync();var stderr=process.StandardError.ReadToEndAsync();if(!process.WaitForExit(20000)){process.Kill(true);process.WaitForExit(3000);Task.WhenAll(stdout,stderr).Wait(2000);throw new Exception(name+" timed out: "+(stderr.IsCompletedSuccessfully?stderr.Result:"stderr still pending")+" output="+(stdout.IsCompletedSuccessfully?stdout.Result:"pending"));}Task.WhenAll(stdout,stderr).GetAwaiter().GetResult();if(process.ExitCode!=0)throw new Exception(name+": "+stderr.Result);Check(stdout.Result.Contains("MYTERM_ROUTE_OK"),name);}
             foreach(bool socks in new[]{false,true}){
                 using var proxy=new LoopbackProxyFixture(socks,ports);var proxied=alias with{Proxy=socks?SshNetworkProxy.Socks5:SshNetworkProxy.Http,ProxyHost="127.0.0.1",ProxyPort=proxy.Port};EchoAuthenticated(proxied,"real SSH over "+(socks?"SOCKS5":"HTTP")+" proxy");Check(proxy.Destinations.Contains(ports[2]),"proxy reaches target SSH endpoint");
                 EchoAuthenticated(proxied with{JumpHost="gate-a,gate-b"},"real proxied two-hop SSH route");Check(proxy.Destinations.Contains(ports[0]),"SSH proxy applies to first ProxyJump host");
+                EchoAuthenticated(proxied with{Host="inherited-target"},"real proxy combined with inherited jump route");
             }
             EchoAuthenticated(alias with{DetailedJumps=new([JumpServer.From(alias with{Id=Guid.NewGuid(),Host="gate-a"}),JumpServer.From(alias with{Id=Guid.NewGuid(),Host="gate-b"})])},"real detailed jump route preserves hop identities/configured keys");
             using(var authentication=new SshAuthentication(alias,identity,owner)){

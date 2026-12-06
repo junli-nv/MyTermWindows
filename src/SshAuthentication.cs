@@ -14,7 +14,8 @@ internal sealed record SshIdentity(string Host,string User,int Port,string Jump,
 {
     public static async Task<SshIdentity> Resolve(ServerProfile profile)
     {
-        var result=await SshTools.Run(SshTools.Executable,new[]{"-G"}.Concat(profile.SshOptions(false)).Concat(["--",profile.Host.Trim('[',']')]));
+        var resolution=profile.Proxy!=SshNetworkProxy.None&&profile.JumpHost.Length==0&&profile.DetailedJumps.Count==0?profile with{Proxy=SshNetworkProxy.None}:profile;
+        var result=await SshTools.Run(SshTools.Executable,new[]{"-G"}.Concat(resolution.SshOptions(false)).Concat(["--",profile.Host.Trim('[',']')]));
         if(result.Code!=0)throw new IOException(result.Error);
         string Value(string key)=>result.Output.Split('\n').FirstOrDefault(line=>line.StartsWith(key+" ",StringComparison.Ordinal))?[(key.Length+1)..].Trim()??"";
         var key=profile.KeyFile.Length>0?profile.KeyFile:result.Output.Split('\n').Where(line=>line.StartsWith("identityfile ",StringComparison.Ordinal)).Select(line=>line[13..].Trim()).FirstOrDefault(path=>File.Exists(ServerProfile.ExpandPath(path)))??"";
@@ -61,11 +62,22 @@ internal sealed class SshAuthentication : IDisposable
         var identity=await SshIdentity.Resolve(profile);var authentication=new SshAuthentication(profile,identity,owner,initialPassword:initialPassword);
         try{await authentication.PrepareJumps();return authentication;}catch{authentication.Dispose();throw;}
     }
-    public string[] OptionsFor(bool interactive)=>Options.Concat(runtimeProfile.SshOptions(interactive)).ToArray();
-    public string[] Arguments(bool includeForwards=true)=>Options.Concat((includeForwards?runtimeProfile:runtimeProfile with{Forwards=[]}).SshOptions(true)).Concat(["--",runtimeProfile.Host.Trim('[',']')]).ToArray();
+    public string[] OptionsFor(bool interactive)=>BuildOptions(interactive);
+    private string[] BuildOptions(bool interactive,bool includeForwards=true)
+    {
+        var options=(includeForwards?runtimeProfile:runtimeProfile with{Forwards=[]}).SshOptions(interactive).ToList();
+        var route=runtimeProfile.JumpHost.Length>0?runtimeProfile.JumpHost:identity.Jump;
+        if(route.Length>0&&route!="none"){
+            int index=options.IndexOf("-J");if(index>=0)options.RemoveRange(index,2);
+            options.InsertRange(0,new[]{"-o","ProxyCommand="+SshJumpProxy.Command(route,runtimeProfile.ConfigFile)});
+        }
+        return Options.Concat(options).ToArray();
+    }
+    public string[] Arguments(bool includeForwards=true)=>BuildOptions(true,includeForwards).Concat(["--",runtimeProfile.Host.Trim('[',']')]).ToArray();
     private async Task PrepareJumps()
     {
-        if(profile.DetailedJumps.Count==0&&(profile.Proxy==SshNetworkProxy.None||profile.JumpHost.Length==0||profile.JumpHost=="none"))return;
+        var namedRoute=profile.JumpHost.Length>0?profile.JumpHost:identity.Jump;
+        if(profile.DetailedJumps.Count==0&&(profile.Proxy==SshNetworkProxy.None||namedRoute.Length==0||namedRoute=="none"))return;
         var library=JumpLibrary.Load();var text=new StringBuilder();var aliases=new List<string>();
         string Quote(string value)=>"\""+value.Replace('\\','/').Replace("\"","\\\"")+"\"";
         for(int i=0;i<profile.DetailedJumps.Count;i++){
@@ -79,12 +91,12 @@ internal sealed class SshAuthentication : IDisposable
             else if(hop.Authentication==AuthenticationMode.Key)text.AppendLine(" PasswordAuthentication no\n KbdInteractiveAuthentication no\n PreferredAuthentications publickey");
             var account=resolved.Scope(hop)+":password";hopAccounts[account]=(hop,resolved);
         }
-        if(profile.DetailedJumps.Count==0){var first=profile.JumpHost.Split(',')[0].Split('@')[^1];var hostname=first.StartsWith('[')?first[1..first.IndexOf(']')]:first.Split(':')[0];if(hostname.Equals(profile.Host.Trim('[',']'),StringComparison.OrdinalIgnoreCase))throw new ArgumentException("目标与第一台跳板机不能使用相同主机别名。");text.AppendLine("Host "+hostname).AppendLine(" ProxyCommand "+SshProxy.Command(profile));}
+        if(profile.DetailedJumps.Count==0){var first=namedRoute.Split(',')[0].Split('@')[^1];var hostname=first.StartsWith('[')?first[1..first.IndexOf(']')]:first.Split(':')[0];if(hostname.Equals(profile.Host.Trim('[',']'),StringComparison.OrdinalIgnoreCase))throw new ArgumentException("目标与第一台跳板机不能使用相同主机别名。");text.AppendLine("Host "+hostname).AppendLine(" ProxyCommand "+SshProxy.Command(profile));}
         text.AppendLine("Host *");var original=profile.ConfigFile.Length>0?ServerProfile.ExpandPath(profile.ConfigFile):SshTools.DefaultConfig;if(File.Exists(original))text.AppendLine(" Include "+Quote(Path.GetFullPath(original)));
         var system=Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.CommonApplicationData),"ssh","ssh_config");if(File.Exists(system))text.AppendLine(" Include "+Quote(system));
         var root=Path.Combine(ProfileStore.DirectoryPath,"Connections");Directory.CreateDirectory(root);if((File.GetAttributes(root)&FileAttributes.ReparsePoint)!=0)throw new IOException("连接临时目录不能是符号链接。");
         configDirectory=Path.Combine(root,Guid.NewGuid().ToString("N"));Directory.CreateDirectory(configDirectory);var config=Path.Combine(configDirectory,"ssh_config");File.WriteAllText(config,text.ToString(),new UTF8Encoding(false));
-        runtimeProfile=profile with{ConfigFile=config,DetailedJumps=[],JumpHost=aliases.Count>0?string.Join(',',aliases):profile.JumpHost};
+        runtimeProfile=profile with{ConfigFile=config,DetailedJumps=[],JumpHost=aliases.Count>0?string.Join(',',aliases):namedRoute};
     }
     private async Task Listen()
     {

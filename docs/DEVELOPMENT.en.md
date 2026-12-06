@@ -49,3 +49,5 @@ Run the published executable with `--self-test` for core/native checks and `--sm
 Add English resources for new Chinese UI strings. Preserve user data, filenames and terminal output verbatim. `build/import-locales.ps1` needs a local macOS reference checkout; normal builds do not.
 
 Publish only to the separate MyTermWindows repository; the macOS reference is read-only. Portable packages must include Locales, Terminal, Docs, helpers, native DLLs and licenses. Package evidence separately, record SHA256 hashes and check the [parity matrix](PARITY.en.md). Credentials/publication state never belong in source. The owner-specific GitHub uploader is intentionally excluded from source releases.
+
+Windows jump paths use SshJumpProxy.cs via the askpass helper: quote native child arguments and directly inherit duplicated binary stdio handles. This avoids implicit OpenSSH ProxyJump splitting -F paths containing spaces. Create suspended, assign the kill-on-close job, then resume. Preserve original credential scopes and first-hop proxy behavior.

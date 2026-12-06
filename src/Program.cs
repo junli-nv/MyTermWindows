@@ -7,7 +7,7 @@ public static class Program
     [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern bool SetStdHandle(int id,IntPtr handle);
     [STAThread] public static int Main(string[] args)
     {
-        if(string.Equals(Path.GetFileNameWithoutExtension(Environment.ProcessPath),"MyTerm.Askpass",StringComparison.OrdinalIgnoreCase))return args.Length>0&&args[0]=="--ssh-proxy"?SshProxy.Run(args[1..]):SshAskpass.Run(args);
+        if(string.Equals(Path.GetFileNameWithoutExtension(Environment.ProcessPath),"MyTerm.Askpass",StringComparison.OrdinalIgnoreCase))return args.FirstOrDefault() switch{"--ssh-proxy"=>SshProxy.Run(args[1..]),"--ssh-jump"=>SshJumpProxy.Run(args[1..]),_=>SshAskpass.Run(args)};
         if(args.Length==1&&args[0]=="--myterm-mcp")return CodexMcp.Run();
         if(args.Length==2&&args[0]=="--input-fixture")return InputFixture.Run(int.Parse(args[1]));
         // A GUI app launched by dotnet/SSH must not pass the caller's redirected handles into ConPTY children.

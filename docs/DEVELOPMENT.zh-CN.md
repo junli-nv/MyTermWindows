@@ -49,3 +49,5 @@ MCP 使用随机凭据和 CurrentUserOnly 管道，每次仅暴露一个所选 S
 新增中文 UI 字符串须补英文资源。用户数据、路径和终端原文保持不变。build/import-locales.ps1 需要 macOS 参考源码，正常构建不需要。
 
 只发布到独立 MyTermWindows 仓库，macOS 仓库只读。发行包带齐 Locales、Terminal、Docs、辅助 EXE、原生 DLL、许可证；验证另打包并记录 SHA256。宣称兼容前检查[对照表](PARITY.zh-CN.md)。凭据和发布状态不进源码；所有者专用上传脚本也不上传。
+
+Windows 跳板由 SshJumpProxy.cs 经认证辅助程序转接：正确引用原生参数，直接继承复制的二进制标准句柄，避免 OpenSSH 隐式 ProxyJump 拆分带空格的 -F 路径。子进程先挂起、绑定退出即终止的 Job，再恢复；保留原密码身份和首跳代理。
