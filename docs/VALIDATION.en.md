@@ -1,4 +1,4 @@
-# Windows 0.5 validation
+# Windows 0.6 validation
 
 [简体中文](VALIDATION.zh-CN.md) · [Development](DEVELOPMENT.en.md)
 
@@ -18,4 +18,10 @@ Unverified: actual X11 graphics, successful password login to a user server, eve
 
 Release checks: allowlist packaging, SHA256, extraction to a path with spaces, core rerun, same binaries installed locally. Reports/screenshots stay outside the app ZIP. Never package user settings, passwords, keys or browser test caches.
 
-For this preview, the live Codex probe also passed: list_sessions → capture_history → read_history_page returned the synthetic marker. MCP capability variable names must be explicitly listed in the Codex server env_vars configuration; their secret values remain outside command arguments.
+In the earlier 0.5 validation, the live Codex probe passed: list_sessions → capture_history → read_history_page returned the synthetic marker. MCP capability variable names must be explicitly listed in the Codex server env_vars configuration; their secret values remain outside command arguments.
+
+## 0.6 additions
+
+The isolated SSH suite now exercises upload interruption/reconnect/resume, download interruption/reconnect/resume and byte-for-byte results, clean resume fetching only missing bytes, and rejection of corrupted partials. Native -L/-R/-D each forward actual bytes and close their listeners on disable; listener conflict/retry and subsequent SSH availability are exercised. Bundled trzsz-go wraps native SSH and transfers real binary files with Unicode names in both directions through ConPTY. Fixture upload uses an explicit cmd shell and an executed sentinel, avoiding assumptions about terminal cursor escape sequences. Main menu structure, command availability without SSH, Chinese/English menu headers, toolbar and dialog screenshots are part of desktop smoke.
+
+These checks use isolated Windows OpenSSH. Linux/tmux paths, directory-heavy trzsz sessions, protocol cancellation timing, X11 graphics and every SFTP implementation still need field validation. Non-posix-rename compatibility replacement and successful backup cleanup are tested by disabling the optional capability on the real SFTP client; a failed rollback is not yet injected. Existing 0.5 real Codex network-probe evidence is historical; unchanged Codex deterministic checks still run.

@@ -1,7 +1,7 @@
 param([string]$SourceDirectory)
 $ErrorActionPreference='Stop'
 $projectRoot=Split-Path $PSScriptRoot -Parent
-if(-not $SourceDirectory){$SourceDirectory=Join-Path $projectRoot 'dist\MyTermWindows-v0.5'}
+if(-not $SourceDirectory){$SourceDirectory=Join-Path $projectRoot 'dist\MyTermWindows-v0.6'}
 $SourceDirectory=[IO.Path]::GetFullPath($SourceDirectory)
 $distRoot=[IO.Path]::GetFullPath((Join-Path $projectRoot 'dist'))
 $target=Join-Path $distRoot 'MyTermWindows'
@@ -15,7 +15,7 @@ New-Item -ItemType Directory -Path $staging|Out-Null
 foreach($file in Get-ChildItem -LiteralPath $SourceDirectory -File){
     if(($file.Extension -in @('.dll','.exe') -and $file.Name -notlike '*InputFixture*') -or $file.Name -match '\.(deps|runtimeconfig)\.json$' -or $file.Name -in @('README.md','README.zh-CN.md','README.en.md','THIRD-PARTY-NOTICES.md','LICENSE','LICENSE.ConPTY','LICENSE.WebView2','NOTICE.WebView2','dotnet-LICENSE.txt','dotnet-ThirdPartyNotices.txt')){Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $staging $file.Name)}
 }
-foreach($name in @('Terminal','Locales','Docs','x64','arm64','runtimes')){if(Test-Path -LiteralPath (Join-Path $SourceDirectory $name)){Copy-Item -LiteralPath (Join-Path $SourceDirectory $name) -Destination (Join-Path $staging $name) -Recurse}}
+foreach($name in @('Terminal','Locales','Transfer','Docs','x64','arm64','runtimes')){if(Test-Path -LiteralPath (Join-Path $SourceDirectory $name)){Copy-Item -LiteralPath (Join-Path $SourceDirectory $name) -Destination (Join-Path $staging $name) -Recurse}}
 if((Get-FileHash -LiteralPath (Join-Path $SourceDirectory 'MyTerm.Windows.exe')).Hash -ne (Get-FileHash -LiteralPath (Join-Path $staging 'MyTerm.Windows.exe')).Hash){throw 'Staged executable hash does not match source'}
 if(Test-Path -LiteralPath $target){Move-Item -LiteralPath $target -Destination $backup}
 try{Move-Item -LiteralPath $staging -Destination $target}catch{if(Test-Path -LiteralPath $backup){Move-Item -LiteralPath $backup -Destination $target};throw}

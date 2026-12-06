@@ -1,0 +1,178 @@
+{
+  "github.com/charmbracelet/colorprofile": {
+    "version": "v0.4.3",
+    "licenses": [
+      "github.com_charmbracelet_colorprofile_charmbracelet_colorprofile_v0.4.3_LICENSE"
+    ]
+  },
+  "github.com/alexflint/go-scalar": {
+    "version": "v1.2.0",
+    "licenses": [
+      "github.com_alexflint_go-scalar_alexflint_go-scalar_v1.2.0_LICENSE"
+    ]
+  },
+  "github.com/charmbracelet/x/term": {
+    "version": "v0.2.2",
+    "licenses": [
+      "github.com_charmbracelet_x_term_charmbracelet_x_term_v0.2.2_LICENSE"
+    ]
+  },
+  "github.com/atotto/clipboard": {
+    "version": "v0.1.4",
+    "licenses": [
+      "github.com_atotto_clipboard_atotto_clipboard_v0.1.4_LICENSE"
+    ]
+  },
+  "github.com/UserExistsError/conpty": {
+    "version": "v0.1.4",
+    "licenses": [
+      "github.com_UserExistsError_conpty_UserExistsError_conpty_v0.1.4_LICENSE"
+    ]
+  },
+  "github.com/charmbracelet/ultraviolet": {
+    "version": "v0.0.0-20261204153200-39a299002c94",
+    "licenses": [
+      "github.com_charmbracelet_ultraviolet_charmbracelet_ultraviolet_v0.0.0-20261204153200-39a299002c94_LICENSE"
+    ]
+  },
+  "charm.land/lipgloss/v2": {
+    "version": "v2.1.1",
+    "licenses": [
+      "charm.land_lipgloss_v2_lipgloss_v2_v2.1.1_LICENSE"
+    ]
+  },
+  "github.com/charmbracelet/x/ansi": {
+    "version": "v0.12.0",
+    "licenses": [
+      "github.com_charmbracelet_x_ansi_charmbracelet_x_ansi_v0.12.0_LICENSE"
+    ]
+  },
+  "github.com/charmbracelet/x/windows": {
+    "version": "v0.2.2",
+    "licenses": [
+      "github.com_charmbracelet_x_windows_charmbracelet_x_windows_v0.2.2_LICENSE"
+    ]
+  },
+  "github.com/google/shlex": {
+    "version": "v0.0.0-20191202100458-e7afc7fbc510",
+    "licenses": [
+      "github.com_google_shlex_google_shlex_v0.0.0-20191202100458-e7afc7fbc510_COPYING"
+    ]
+  },
+  "github.com/chzyer/readline": {
+    "version": "v1.5.1",
+    "licenses": [
+      "github.com_chzyer_readline_chzyer_readline_v1.5.1_LICENSE"
+    ]
+  },
+  "github.com/clipperhouse/displaywidth": {
+    "version": "v0.11.0",
+    "licenses": [
+      "github.com_clipperhouse_displaywidth_clipperhouse_displaywidth_v0.11.0_LICENSE"
+    ]
+  },
+  "github.com/mattn/go-runewidth": {
+    "version": "v0.0.31",
+    "licenses": [
+      "github.com_mattn_go-runewidth_mattn_go-runewidth_v0.0.31_LICENSE"
+    ]
+  },
+  "github.com/muesli/cancelreader": {
+    "version": "v0.2.2",
+    "licenses": [
+      "github.com_muesli_cancelreader_muesli_cancelreader_v0.2.2_LICENSE"
+    ]
+  },
+  "github.com/ncruces/zenity": {
+    "version": "v0.10.15",
+    "licenses": [
+      "github.com_ncruces_zenity_ncruces_zenity_v0.10.15_LICENSE"
+    ]
+  },
+  "github.com/trzsz/go-arg": {
+    "version": "v1.5.4",
+    "licenses": [
+      "github.com_trzsz_go-arg_trzsz_go-arg_v1.5.4_LICENSE"
+    ]
+  },
+  "github.com/lucasb-eyer/go-colorful": {
+    "version": "v1.4.1",
+    "licenses": [
+      "github.com_lucasb-eyer_go-colorful_lucasb-eyer_go-colorful_v1.4.1_LICENSE"
+    ]
+  },
+  "github.com/trzsz/promptui": {
+    "version": "v0.10.8",
+    "licenses": [
+      "github.com_trzsz_promptui_trzsz_promptui_v0.10.8_LICENSE.md"
+    ]
+  },
+  "github.com/rivo/uniseg": {
+    "version": "v0.4.7",
+    "licenses": [
+      "github.com_rivo_uniseg_rivo_uniseg_v0.4.7_LICENSE.txt"
+    ]
+  },
+  "github.com/xo/terminfo": {
+    "version": "v1.3.1",
+    "licenses": [
+      "github.com_xo_terminfo_xo_terminfo_v1.3.1_LICENSE"
+    ]
+  },
+  "golang.org/x/sync": {
+    "version": "v0.25.0",
+    "licenses": [
+      "golang.org_x_sync_x_sync_v0.25.0_LICENSE",
+      "golang.org_x_sync_x_sync_v0.25.0_PATENTS"
+    ]
+  },
+  "golang.org/x/term": {
+    "version": "v0.48.0",
+    "licenses": [
+      "golang.org_x_term_x_term_v0.48.0_LICENSE",
+      "golang.org_x_term_x_term_v0.48.0_PATENTS"
+    ]
+  },
+  "github.com/clipperhouse/uax29/v2": {
+    "version": "v2.7.0",
+    "licenses": [
+      "github.com_clipperhouse_uax29_v2_clipperhouse_uax29_v2_v2.7.0_LICENSE"
+    ]
+  },
+  "golang.org/x/image": {
+    "version": "v0.48.0",
+    "licenses": [
+      "golang.org_x_image_x_image_v0.48.0_LICENSE",
+      "golang.org_x_image_x_image_v0.48.0_PATENTS"
+    ]
+  },
+  "github.com/klauspost/compress": {
+    "version": "v1.20.5",
+    "licenses": [
+      "github.com_klauspost_compress_klauspost_compress_v1.20.5_LICENSE",
+      "github.com_klauspost_compress_klauspost_compress_v1.20.5_gzhttp_LICENSE",
+      "github.com_klauspost_compress_klauspost_compress_v1.20.5_internal_lz4ref_LICENSE",
+      "github.com_klauspost_compress_klauspost_compress_v1.20.5_internal_snapref_LICENSE",
+      "github.com_klauspost_compress_klauspost_compress_v1.20.5_s2_LICENSE",
+      "github.com_klauspost_compress_klauspost_compress_v1.20.5_s2_cmd_internal_filepathx_LICENSE",
+      "github.com_klauspost_compress_klauspost_compress_v1.20.5_s2_cmd_internal_readahead_LICENSE",
+      "github.com_klauspost_compress_klauspost_compress_v1.20.5_snappy_LICENSE",
+      "github.com_klauspost_compress_klauspost_compress_v1.20.5_snappy_xerial_LICENSE",
+      "github.com_klauspost_compress_klauspost_compress_v1.20.5_zstd_internal_xxhash_LICENSE.txt"
+    ]
+  },
+  "golang.org/x/sys": {
+    "version": "v0.50.0",
+    "licenses": [
+      "golang.org_x_sys_x_sys_v0.50.0_LICENSE",
+      "golang.org_x_sys_x_sys_v0.50.0_PATENTS"
+    ]
+  },
+  "golang.org/x/text": {
+    "version": "v0.44.0",
+    "licenses": [
+      "golang.org_x_text_x_text_v0.44.0_LICENSE",
+      "golang.org_x_text_x_text_v0.44.0_PATENTS"
+    ]
+  }
+}

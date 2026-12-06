@@ -85,6 +85,7 @@ public static class SshIntegrationChecks
                 var changed=payload.Concat(Encoding.UTF8.GetBytes("replace 中文")).ToArray();File.WriteAllBytes(source,changed);sftp.Upload(source,destination,progress,ct).GetAwaiter().GetResult();sftp.Download(destination,downloaded,(ulong)changed.Length,progress,ct).GetAwaiter().GetResult();Check(File.ReadAllBytes(downloaded).SequenceEqual(changed),"real SFTP atomic overwrite preserves complete replacement");
                 var renamed=SftpClient.Join(folder,"renamed.bin");sftp.Rename(destination,renamed,ct).GetAwaiter().GetResult();Check(sftp.Stat(renamed,ct).GetAwaiter().GetResult()!=null,"real SFTP rename");sftp.Delete(renamed,false,ct).GetAwaiter().GetResult();sftp.Delete(folder,true,ct).GetAwaiter().GetResult();Check(sftp.Stat(folder,ct).GetAwaiter().GetResult()==null,"real SFTP remove file and empty directory");
             }
+            SshTransferChecks.Run(alias,owner,directory,Check).GetAwaiter().GetResult();
             McpExecution(alias,owner,Check).GetAwaiter().GetResult();
             var output=new StringBuilder();using var exited=new ManualResetEventSlim();
             using(var interactive=new ConPtySession()){

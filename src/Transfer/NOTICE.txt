@@ -1,0 +1,2 @@
+trzsz-go 1.2.1 (MIT), https://github.com/trzsz/trzsz-go/releases/tag/v1.2.1
+Official Windows x86_64 archive checked against upstream SHA256SUMS.

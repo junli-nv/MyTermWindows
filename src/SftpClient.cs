@@ -46,7 +46,7 @@ internal sealed class SftpWire
         return new(name,size,permissions,modified);
     }
 }
-internal sealed class SftpClient : IDisposable
+internal sealed partial class SftpClient : IDisposable
 {
     private readonly Process process;
     private readonly SshAuthentication authentication;
@@ -118,34 +118,5 @@ internal sealed class SftpClient : IDisposable
     public async Task Mkdir(string path,CancellationToken token)=>await Request(14,w=>{w.Text(path);w.UInt(0);},token);
     public async Task Rename(string oldPath,string newPath,CancellationToken token)=>await Request(18,w=>{w.Text(oldPath);w.Text(newPath);},token);
     public async Task Delete(string path,bool directory,CancellationToken token)=>await Request(directory?(byte)15:(byte)13,w=>w.Text(path),token);
-    public async Task Upload(string local,string remote,IProgress<(ulong Done,ulong Total)> progress,CancellationToken token)
-    {
-        if((File.GetAttributes(local)&FileAttributes.ReparsePoint)!=0)throw new IOException("不自动上传符号链接或目录联接。");
-        using var file=new FileStream(local,FileMode.Open,FileAccess.Read,FileShare.Read,32768,true);
-        if(!atomicRename&&await Stat(remote,token)!=null)throw new IOException("服务器不支持原子覆盖，请使用新的远端文件名，或先手动删除旧文件。");
-        var temporary=remote+".myterm-"+Guid.NewGuid().ToString("N")+".part";
-        var handle=await Handle(3,w=>{w.Text(temporary);w.UInt(2|8|32);w.UInt(0);},token);ulong offset=0;var data=new byte[32768];bool handleClosed=false,committed=false;
-        try{int count;while((count=await file.ReadAsync(data,token))>0){var chunk=data[..count];await Request(6,w=>{w.Bytes(handle);w.ULong(offset);w.Bytes(chunk);},token);offset+=(uint)count;progress.Report((offset,(ulong)file.Length));}
-            await Close(handle,token);handleClosed=true;
-            if(atomicRename)await Request(200,w=>{w.Text("posix-rename@openssh.com");w.Text(temporary);w.Text(remote);},token);else await Rename(temporary,remote,token);
-            committed=true;
-        }finally{if(!token.IsCancellationRequested&&!disposed){if(!handleClosed)try{await Close(handle,token);}catch(IOException){ }if(!committed)try{await Delete(temporary,false,token);}catch(IOException){ }}}
-    }
-    public async Task Download(string remote,string local,ulong total,IProgress<(ulong Done,ulong Total)> progress,CancellationToken token)
-    {
-        var temporary=local+".myterm-"+Guid.NewGuid().ToString("N")+".part";
-        var handle=await Handle(3,w=>{w.Text(remote);w.UInt(1);w.UInt(0);},token);
-        try{
-            await using(var file=new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None,32768,true)){
-                ulong offset=0;
-                while(true){
-                    (byte Type,SftpWire Body) response;try{response=await Request(5,w=>{w.Bytes(handle);w.ULong(offset);w.UInt(32768);},token);}catch(SftpException ex)when(ex.Code==1){break;}
-                    if(response.Type!=103)throw new IOException("SFTP 文件数据响应无效。");var data=response.Body.ReadBytes();if(data.Length==0)throw new IOException("SFTP 返回空数据块。");await file.WriteAsync(data,token);offset+=(uint)data.Length;progress.Report((offset,total));
-                }
-                await file.FlushAsync(token);
-            }
-            token.ThrowIfCancellationRequested();File.Move(temporary,local,true);
-        }finally{if(!token.IsCancellationRequested&&!disposed)try{await Close(handle,token);}catch(IOException){ }if(File.Exists(temporary))File.Delete(temporary);}
-    }
     public void Dispose(){if(disposed)return;disposed=true;lifetime.Cancel();authentication.Dispose();try{if(!process.HasExited)process.Kill(true);}catch(InvalidOperationException){ }catch(System.ComponentModel.Win32Exception){ }process.Dispose();}
 }

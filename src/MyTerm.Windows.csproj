@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework>
-    <UseWPF>true</UseWPF><ApplicationIcon>Assets\\MyTerm.ico</ApplicationIcon><Version>0.5.0</Version><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF><ApplicationIcon>Assets\\MyTerm.ico</ApplicationIcon><Version>0.6.0</Version><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <ApplicationManifest>app.manifest</ApplicationManifest><AssemblyName>MyTerm.Windows</AssemblyName>
     <ConptyRequiresx64Host>true</ConptyRequiresx64Host><ConptyRequiresARM64Host>true</ConptyRequiresARM64Host><Platforms>x64</Platforms><PlatformTarget>x64</PlatformTarget>
@@ -10,6 +10,7 @@
   <ItemGroup><PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" /><PackageReference Include="Microsoft.Windows.Console.ConPTY" Version="1.25.261109001" /></ItemGroup>
   <ItemGroup><Content Include="Terminal\**\*"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content></ItemGroup>
   <ItemGroup><Content Include="Locales\**\*" CopyToOutputDirectory="PreserveNewest"/></ItemGroup>
+  <ItemGroup><Content Include="Transfer\**\*" CopyToOutputDirectory="PreserveNewest"/></ItemGroup>
   <ItemGroup>
     <None Include="..\README.md" Link="README.md" CopyToOutputDirectory="PreserveNewest"/>
     <None Include="..\README.zh-CN.md" Link="README.zh-CN.md" CopyToOutputDirectory="PreserveNewest"/>

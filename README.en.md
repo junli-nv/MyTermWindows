@@ -1,4 +1,4 @@
-# MyTerm Windows 0.5 user guide
+# MyTerm Windows 0.6 user guide
 
 [简体中文](README.zh-CN.md) · [Development guide](docs/DEVELOPMENT.en.md) · [Configuration checklist](docs/PARITY.en.md)
 
@@ -14,7 +14,7 @@ User settings, credentials and keys are stored separately from the executable.
 
 ## Language and preferences
 
-Use the top **Settings** button, then **Language / 语言**, to select System, Simplified Chinese or English. Save to update open application windows immediately.
+Use **Tools → Settings…**, then **Language / 语言**, to select System, Simplified Chinese or English. Save to update open application windows immediately.
 Terminal output, filenames, server names and user input are not translated.
 
 The main settings sections follow macOS: Language, Theme and font, Output highlighting, Terminal behavior, Jump hosts, SSH passwords and SSH keys.
@@ -40,25 +40,25 @@ Library updates apply on the next connection; exported destination profiles reta
 Ambiguous prompts never receive a guessed destination password.
 
 SSH supports unauthenticated HTTP / SOCKS5 proxies. For jump chains, the proxy reaches the first hop.
-SSH and Codex proxy settings are separate. Local `-L`, remote `-R` and dynamic SOCKS `-D` forwarding apply when a connection starts.
+SSH and Codex proxy settings are separate. Local `-L`, remote `-R` and dynamic SOCKS `-D` rules start after the main SSH login. Open **Connection → Port forwarding manager** or the toolbar button to inspect each rule, disable it or retry a failed listener. Independent SSH channels use the same authentication/jumps/proxy configuration; they do not reuse a ControlMaster. A failed listener leaves the main terminal running. Closing SSH stops its forwarding channels. Listener readiness does not guarantee destination reachability.
 X11 options are forwarded to native OpenSSH and additionally require a compatible Windows X server and xauth.
 
 ## SFTP
 
-Use the top **Files · SFTP** button, **File → SFTP file transfer**, or a server's context menu.
+Use the **SFTP** toolbar button, **Connection → SFTP file transfer**, or a server context menu.
 Select a server or SSH tab, then **Connect SFTP**.
 Windows opens an independent SSH subsystem connection using the same configuration and stored credentials; additional host-key or interactive prompts may appear.
 
 - Browse directories, go up, enter a path and refresh.
 - Upload/download multiple files or directory trees, with progress, stop and overwrite confirmation.
 - Create directories, rename items and remove files or empty directories.
-- Upload to a temporary file, then use OpenSSH atomic replacement where supported. Servers without atomic replacement do not silently destroy an existing file.
-- Download to `.part` before replacing the destination. Cancellation can leave a remote temporary file.
+- Upload to a temporary file, then use OpenSSH atomic replacement where supported. Servers without atomic replacement use a backup/restore commit; a failed restore reports the retained backup path.
+- Download to `.part` before replacing the destination. Cancellation retains matching temporary files and metadata. Reconnect, then select the same source and destination to resume. Upload identity includes a source SHA256; downloads check connection, remote path, size and modification time. Retained bytes are validated. Clean download cancellations save a local checksum, allowing only missing bytes to be fetched; uncheckpointed crashes require a prefix check. Do not remove partials or change the source. Conflicts offer Overwrite/Skip and batch-wide equivalents; progress shows newly transferred throughput.
 - Do not automatically follow symbolic links/junctions. Depth and entry counts are bounded. Invalid Windows filenames are reported rather than silently renamed.
 
 ## Codex integration
 
-The top **Codex integration** button is the fixed entry point. There is no separate conversation sidebar.
+Use **Tools → Codex integration** or the **Codex integration** toolbar button. There is no separate conversation sidebar.
 
 **Codex configuration** contains executable selection, sign-in/status checks, inherited or dedicated HTTP/SOCKS5 proxies, authentication and HTTPS diagnostics.
 SOCKS5 uses a loopback HTTP CONNECT bridge with random credentials and upstream destination DNS.
@@ -93,4 +93,10 @@ Connection exports contain neither passwords nor private-key contents. Protect t
 ## Validation and remaining differences
 
 This is a Windows preview. See the [validation record](docs/VALIDATION.en.md) and [macOS configuration checklist](docs/PARITY.en.md).
-Split panes, trzsz/ZMODEM, macOS backup migration, Codex clusters/external IDE registration and SFTP transfer resumption remain incomplete and are not presented as working controls.
+Split panes, ZMODEM, full backup migration, Codex SSH conversation management and external IDE registration remain incomplete. trzsz and SFTP resume are implemented with the scope described below.
+
+## Windows menus and trzsz
+
+File contains new sessions and import/export; Edit contains clipboard and connection editing; View contains sidebar/full screen; Connection contains SFTP, reconnect and port forwarding; Tools contains Codex, credentials, settings and diagnostics; Help contains the guide and About. The compact toolbar retains new/connect, SFTP, forwarding and Codex. Menu access keys and existing terminal shortcuts are preserved.
+
+SSH tabs bundle official MIT-licensed trzsz-go 1.2.1. Run remote `trz` to upload or `tsz file` to download; install compatible trzsz commands on the remote host first. File/directory pickers and protocol progress come from the bundled component. Use the SSH terminal context menu to upload selected files/folders; confirm an empty shell prompt because the drag-upload protocol clears unsubmitted input and runs remote trz. Ctrl+C cancels the protocol. A jump server tmux may require `trzsz --relay ssh ...` on the onward connection. This is trzsz support, not ZMODEM support. Windows ZMODEM and physical tmux/device combinations remain unverified.

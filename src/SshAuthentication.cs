@@ -37,6 +37,7 @@ internal sealed class SshAuthentication : IDisposable
     private readonly string scope;
     private string? initialPassword;
     public bool IsAuthenticated{get;private set;}
+    internal string ConnectionScope=>scope;
     private NamedPipeServerStream? waiting;
     private ServerProfile runtimeProfile;
     private string? configDirectory;
@@ -61,7 +62,7 @@ internal sealed class SshAuthentication : IDisposable
         try{await authentication.PrepareJumps();return authentication;}catch{authentication.Dispose();throw;}
     }
     public string[] OptionsFor(bool interactive)=>Options.Concat(runtimeProfile.SshOptions(interactive)).ToArray();
-    public string[] Arguments()=>OptionsFor(true).Concat(["--",runtimeProfile.Host.Trim('[',']')]).ToArray();
+    public string[] Arguments(bool includeForwards=true)=>Options.Concat((includeForwards?runtimeProfile:runtimeProfile with{Forwards=[]}).SshOptions(true)).Concat(["--",runtimeProfile.Host.Trim('[',']')]).ToArray();
     private async Task PrepareJumps()
     {
         if(profile.DetailedJumps.Count==0&&(profile.Proxy==SshNetworkProxy.None||profile.JumpHost.Length==0||profile.JumpHost=="none"))return;

@@ -1,4 +1,4 @@
-# Windows 0.5 handoff / 开发交接
+# Windows 0.6 handoff / 开发交接
 
 - [English development guide](docs/DEVELOPMENT.en.md)
 - [中文开发指南](docs/DEVELOPMENT.zh-CN.md)

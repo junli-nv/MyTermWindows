@@ -1,4 +1,4 @@
-# Windows 0.5 验证记录
+# Windows 0.6 验证记录
 
 [English](VALIDATION.en.md) · [开发](DEVELOPMENT.zh-CN.md)
 
@@ -18,4 +18,10 @@
 
 发行检查：允许列表打包、SHA256、解压到含空格路径重跑核心、同一批文件本机安装。报告/截图不进程序 ZIP，用户配置/密码/密钥/测试浏览器缓存不能打包。
 
-本预览版真实 Codex 探测也已通过：list_sessions → capture_history → read_history_page 成功读回人工测试标记。Codex 服务配置必须通过 env_vars 显式转发 MCP 凭据变量名；秘密值不进入命令参数。
+此前 0.5 版本的真实 Codex 探测已通过：list_sessions → capture_history → read_history_page 成功读回人工测试标记。Codex 服务配置必须通过 env_vars 显式转发 MCP 凭据变量名；秘密值不进入命令参数。
+
+## 0.6 新增验证
+
+隔离 SSH 套件覆盖上传中断/重连/续传、下载中断/重连/续传及完整内容、正常取消后只获取缺失字节、损坏临时文件拒绝。-L/-R/-D 均实际转发字节，禁用关闭监听；覆盖端口冲突、释放后重试及后续 SSH 可用性。内置 trzsz-go 包装原生 SSH，通过 ConPTY 双向传输真实二进制和中文文件名。上传夹具显式使用 cmd，并检查命令执行产生的标记文件，避免依赖终端光标转义序列。主菜单结构、无 SSH 时命令状态、中英菜单标题和工具栏/窗口截图纳入桌面 smoke。
+
+当前使用隔离 Windows OpenSSH。Linux/tmux、复杂目录 trzsz、协议取消时序、X11、所有 SFTP 服务仍需现场验收。通过在真实 SFTP 客户端中关闭可选能力，已验证无 posix-rename 的替换及成功后的备份清理；尚未注入回滚自身失败。0.5 的真实 Codex 网络探测保留为历史结果；未改动的 Codex 确定性测试仍运行。

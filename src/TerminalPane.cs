@@ -107,7 +107,8 @@ public sealed class TerminalPane : Grid, IDisposable
                 case "ready":
                     if(ready)return;
                     ready=true;ApplySettings();
-                    session.Start(executable,arguments,workingDirectory,environment);
+                    var launch=remote?TrzszSupport.Wrap(executable,arguments):(executable,arguments);
+                    session.Start(launch.Item1,launch.Item2,workingDirectory,environment);
                     session.Resize(root.GetProperty("cols").GetInt32(),root.GetProperty("rows").GetInt32());
                     timer.Start();status("会话运行中 · 选中即复制 · 中键粘贴 · 右键菜单");Started?.Invoke();break;
                 case "input":
@@ -153,6 +154,14 @@ public sealed class TerminalPane : Grid, IDisposable
     private void Post(object message){if(!disposed&&browser.CoreWebView2!=null)browser.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(message));}
     public void FocusTerminal(){if(ready&&!disposed){browser.Focus();Post(new{type="focus"});}}
     public void Copy()=>Post(new{type="copy"});
+    public async void UploadTrzsz(bool directory=false)
+    {
+        if(!remote||stopped||disposed)return;
+        try{string[] paths;if(directory){var picker=new Microsoft.Win32.OpenFolderDialog{Title=L10n.T("trzsz 上传文件夹")};if(picker.ShowDialog(Window.GetWindow(this))!=true)return;paths=[picker.FolderName];}else{var picker=new Microsoft.Win32.OpenFileDialog{Title=L10n.T("trzsz 上传文件"),Multiselect=true};if(picker.ShowDialog(Window.GetWindow(this))!=true)return;paths=picker.FileNames;}
+            if(AppDialog.Show(Window.GetWindow(this),"请确认 SSH 已停在空的 Shell 提示符。此操作将清除未提交输入，并运行远端 trz。","trzsz 上传",MessageBoxButton.OKCancel,MessageBoxImage.Information)!=MessageBoxResult.OK)return;
+            await session.WriteAsync(string.Join(' ',paths.Select(path=>"\""+path+"\""))+" ",cancellation.Token);
+        }catch(Exception ex){status(ex.Message);}
+    }
     public async void Paste(){try{if(ready&&!disposed){var text=await ClipboardAccess.GetText();if(!disposed)Post(new{type="paste",data=text});}}catch(Exception ex){status("无法粘贴："+ex.Message);}}
     private void ShowTerminalMenu(bool selection)
     {
@@ -161,6 +170,7 @@ public sealed class TerminalPane : Grid, IDisposable
         var paste=new MenuItem{Header="粘贴",InputGestureText=SettingsStore.Current.WindowsClipboardShortcuts?"Ctrl+V":"Shift+Insert"};paste.Click+=(_,_)=>Paste();
         var all=new MenuItem{Header="全选"};all.Click+=(_,_)=>Post(new{type="selectAll"});
         menu.Items.Add(copy);menu.Items.Add(paste);menu.Items.Add(new Separator());menu.Items.Add(all);
+        if(remote){var upload=new MenuItem{Header="trzsz 上传文件…",IsEnabled=!stopped};upload.Click+=(_,_)=>UploadTrzsz();menu.Items.Add(upload);var folder=new MenuItem{Header="trzsz 上传文件夹…",IsEnabled=!stopped};folder.Click+=(_,_)=>UploadTrzsz(true);menu.Items.Add(folder);}
         var export=new MenuItem{Header="导出终端输出…"};export.Click+=async(_,_)=>{try{var picker=new Microsoft.Win32.SaveFileDialog{Title=L10n.T("导出终端输出"),Filter="Text (*.txt)|*.txt",FileName="terminal-output.txt"};if(picker.ShowDialog(Window.GetWindow(this))==true)File.WriteAllText(picker.FileName,await ReadScreen(),new UTF8Encoding(false));}catch(Exception ex){status(ex.Message);}};menu.Items.Add(export);
         menu.Items.Add(new Separator());var options=new MenuItem{Header="设置…"};options.Click+=(_,_)=>SettingsRequested?.Invoke();menu.Items.Add(options);
         menu.Closed+=(_,_)=>FocusTerminal();menu.IsOpen=true;

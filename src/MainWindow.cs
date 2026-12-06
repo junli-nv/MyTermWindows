@@ -17,7 +17,7 @@ public sealed partial class MainWindow : Window
     private string? profileLoadError;
     private readonly Dictionary<Guid,SftpWindow> sftpWindows=[];
     private readonly List<CodexSshAssociation> codexAssociations=[];
-    private sealed class SessionTab { public Guid Id=Guid.NewGuid();public required TerminalPane Pane;public ServerProfile? Profile;public required string Title;public required Ellipse Dot;public required TextBlock Label;public required string Executable;public required string[] Arguments;public string? WorkingDirectory;public CodexLaunchEnvironment? CodexEnvironment;public SshAuthentication? Authentication;public CodexSshAssociation? Association;public string? CodexAction;public string Status="正在启动"; }
+    private sealed class SessionTab { public Guid Id=Guid.NewGuid();public required TerminalPane Pane;public ServerProfile? Profile;public required string Title;public required Ellipse Dot;public required TextBlock Label;public required string Executable;public required string[] Arguments;public string? WorkingDirectory;public CodexLaunchEnvironment? CodexEnvironment;public SshAuthentication? Authentication;public SshForwardManager? Forwarding;public CodexSshAssociation? Association;public string? CodexAction;public string Status="正在启动"; }
     private SessionTab? Current=>tabs.SelectedItem is TabItem tab&&sessions.TryGetValue(tab,out var s)?s:null;
     public MainWindow(bool smoke=false)
     {
@@ -29,8 +29,16 @@ public sealed partial class MainWindow : Window
         view.Filter=o=>o is ServerProfile p&&(p.DisplayName+" "+p.Endpoint+" "+p.Group).Contains(search.Text,StringComparison.OrdinalIgnoreCase);
         servers.ItemsSource=profiles;search.TextChanged+=(_,_)=>view.Refresh();
         settingsButton.Click+=(_,_)=>OpenSettings();
+        quickLocalButton.Click+=(_,_)=>OpenLocal();quickSshButton.Click+=(_,_)=>EditProfile(null);quickConnectButton.Click+=(_,_)=>Connect();quickReconnectButton.Click+=(_,_)=>Reconnect();
+        connectMenu.Click+=(_,_)=>Connect();reconnectMenu.Click+=(_,_)=>Reconnect();copyMenu.Click+=(_,_)=>Current?.Pane.Copy();pasteMenu.Click+=(_,_)=>Current?.Pane.Paste();
+        editConnectionMenu.Click+=(_,_)=>{if(servers.SelectedItem is ServerProfile selected)EditProfile(selected);};closeMenu.Click+=(_,_)=>{if(tabs.SelectedItem is TabItem selected)CloseTab(selected);};exitMenu.Click+=(_,_)=>Close();
+        toggleSidebarMenu.Click+=(_,_)=>ToggleSidebar();fullscreenMenu.Click+=(_,_)=>ToggleFullscreen();forwardMenu.Click+=(_,_)=>OpenForwarding();quickForwardButton.Click+=(_,_)=>OpenForwarding();
+        keysMenu.Click+=(_,_)=>new SshKeyWindow{Owner=this}.ShowDialog();jumpsMenu.Click+=(_,_)=>new JumpManagerWindow{Owner=this}.ShowDialog();diagnosticsMenu.Click+=(_,_)=>ShowDiagnostics();
+        aboutMenu.Click+=(_,_)=>AppDialog.Show(this,"MyTerm Windows "+System.Reflection.Assembly.GetExecutingAssembly().GetName().Version+"\nWPF · ConPTY · Windows OpenSSH · trzsz-go","关于 MyTerm");
+        guideMenu.Click+=(_,_)=>{var name=L10n.English?"README.en.md":"README.zh-CN.md";System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(AppContext.BaseDirectory,name)){UseShellExecute=true});};
+
         codexButton.Click+=(_,_)=>OpenCodexSettings();codexMenu.Click+=(_,_)=>OpenCodexSettings();
-        sftpButton.Click+=(_,_)=>OpenSftp();sftpMenu.Click+=(_,_)=>OpenSftp();settingsTopButton.Click+=(_,_)=>OpenSettings();credentialsMenu.Click+=(_,_)=>new CredentialWindow{Owner=this}.ShowDialog();newLocalMenu.Click+=(_,_)=>OpenLocal();newSshMenu.Click+=(_,_)=>EditProfile(null);
+        sftpButton.Click+=(_,_)=>OpenSftp();sftpMenu.Click+=(_,_)=>OpenSftp();credentialsMenu.Click+=(_,_)=>new CredentialWindow{Owner=this}.ShowDialog();newLocalMenu.Click+=(_,_)=>OpenLocal();newSshMenu.Click+=(_,_)=>EditProfile(null);
         addButton.Click+=(_,_)=>EditProfile(null);startSshButton.Click+=(_,_)=>EditProfile(null);
         localButton.Click+=(_,_)=>OpenLocal();startLocalButton.Click+=(_,_)=>OpenLocal();
         importButton.Click+=(_,_)=>Import();exportButton.Click+=(_,_)=>Export();
@@ -46,7 +54,7 @@ public sealed partial class MainWindow : Window
         AddMenu(context,"SFTP 文件传输…",OpenSftp);
         servers.PreviewMouseRightButtonDown+=(_,e)=>{if(ItemsControl.ContainerFromElement(servers,e.OriginalSource as DependencyObject) is ListBoxItem item)item.IsSelected=true;};
         servers.MouseDoubleClick+=(_,_)=>Connect();
-        servers.SelectionChanged+=(_,_)=>connectButton.IsEnabled=servers.SelectedItem!=null;
+        servers.SelectionChanged+=(_,_)=>{connectButton.IsEnabled=servers.SelectedItem!=null;UpdateWorkspace();};
         connectButton.IsEnabled=false;
         tabs.SelectionChanged+=(_,e)=>{if(e.Source==tabs){UpdateWorkspace();Dispatcher.BeginInvoke(()=>Current?.Pane.FocusTerminal());}};
         PreviewKeyDown+=(_,e)=>{
@@ -59,7 +67,7 @@ public sealed partial class MainWindow : Window
         };
         Closing+=(_,e)=>{
             if(!smoke&&SettingsStore.Current.ConfirmClose&&sessions.Values.Any(s=>s.Pane.Running)&&AppDialog.Show(this,"关闭窗口将结束所有会话。继续？","MyTerm",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes){e.Cancel=true;return;}
-            RevokeCodex();foreach(var window in sftpWindows.Values.ToArray())window.Close();foreach(var s in sessions.Values){s.Pane.Dispose();s.CodexEnvironment?.Dispose();s.Authentication?.Dispose();}
+            RevokeCodex();foreach(var window in sftpWindows.Values.ToArray())window.Close();foreach(var s in sessions.Values){s.Pane.Dispose();s.CodexEnvironment?.Dispose();s.Forwarding?.Dispose();s.Authentication?.Dispose();}
         };
         if(!smoke)try{foreach(var p in ProfileStore.Load())profiles.Add(p);}catch(Exception ex){profileLoadError="配置读取失败，原文件保留："+ex.Message;}
         UpdateWorkspace();
@@ -72,6 +80,12 @@ public sealed partial class MainWindow : Window
     {
         startPage.Visibility=tabs.Items.Count==0?Visibility.Visible:Visibility.Collapsed;
         reconnectButton.Visibility=Current is {Profile:not null} s&&s.Pane.Stopped?Visibility.Visible:Visibility.Collapsed;
+        quickConnectButton.IsEnabled=connectMenu.IsEnabled=servers.SelectedItem!=null;
+        quickReconnectButton.IsEnabled=reconnectMenu.IsEnabled=Current is {Profile:not null} selected&&selected.Pane.Stopped;
+        sftpButton.IsEnabled=sftpMenu.IsEnabled=Current?.Profile!=null||servers.SelectedItem is ServerProfile;
+        quickForwardButton.IsEnabled=forwardMenu.IsEnabled=Current?.Forwarding!=null;
+        copyMenu.IsEnabled=pasteMenu.IsEnabled=closeMenu.IsEnabled=Current!=null;
+        editConnectionMenu.IsEnabled=servers.SelectedItem is ServerProfile;
         SetStatus(Current?.Status??profileLoadError??"就绪");
     }
     private TerminalPane Open(string title,string executable,string[] args,ServerProfile? profile=null,string? workingDirectory=null,CodexLaunchEnvironment? codexEnvironment=null,string? codexAction=null,SshAuthentication? authentication=null,CodexSshAssociation? association=null)
@@ -94,7 +108,7 @@ public sealed partial class MainWindow : Window
         header.ContextMenu=tabMenu;
         header.MouseDown+=(_,e)=>{if(e.ChangedButton==MouseButton.Middle){CloseTab(tab);e.Handled=true;}};
         var pane=CreatePane(tab,executable,args);info.Pane=pane;tab.Content=pane;
-        tabs.Items.Add(tab);tabs.SelectedItem=tab;UpdateWorkspace();return pane;
+        tabs.Items.Add(tab);tabs.SelectedItem=tab;if(profile!=null&&authentication!=null){info.Forwarding=new SshForwardManager(this,profile);_=info.Forwarding.StartAfterLogin(authentication);}UpdateWorkspace();return pane;
     }
     private TerminalPane CreatePane(TabItem tab,string exe,string[] args)
     {
@@ -106,7 +120,7 @@ public sealed partial class MainWindow : Window
         pane.ReconnectRequested+=()=>{tabs.SelectedItem=tab;Reconnect();};
         pane.ProcessExited+=code=>{
             info.CodexEnvironment?.Dispose();
-            info.Authentication?.Dispose();
+            info.Forwarding?.Dispose();info.Authentication?.Dispose();
             info.Association?.Dispose();
             if(info.Profile!=null)foreach(var association in codexAssociations.Where(association=>association.Target.Id==info.Id).ToArray())association.Dispose();
             info.Dot.Fill=code==0?Brushes.Gray:Brushes.DarkOrange;
@@ -142,6 +156,8 @@ public sealed partial class MainWindow : Window
     private bool fullscreen;private WindowState previousState;
     private void ToggleFullscreen(){if(!fullscreen){previousState=WindowState;WindowState=WindowState.Normal;WindowStyle=WindowStyle.None;WindowState=WindowState.Maximized;}else{WindowState=WindowState.Normal;WindowStyle=WindowStyle.SingleBorderWindow;WindowState=previousState;}fullscreen=!fullscreen;}
     private void OpenSettings()=>new SettingsWindow{Owner=this}.ShowDialog();
+    private void OpenForwarding(){if(Current?.Forwarding is {} forwarding)forwarding.Show();else AppDialog.Show(this,"请先打开 SSH 标签。","端口转发管理");}
+    private void ShowDiagnostics(){var text="MyTerm "+System.Reflection.Assembly.GetExecutingAssembly().GetName().Version+"\n"+System.Runtime.InteropServices.RuntimeInformation.OSDescription+"\n.NET "+Environment.Version+"\nSSH: "+SshTools.Executable+"\ntrzsz: "+TrzszSupport.Executable+"\nData: "+ProfileStore.DirectoryPath;new Window{Owner=this,Title=L10n.T("诊断"),Width=760,Height=400,WindowStartupLocation=WindowStartupLocation.CenterOwner,Content=new TextBox{Text=text,IsReadOnly=true,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(16),VerticalScrollBarVisibility=ScrollBarVisibility.Auto}}.Show();}
     internal IEnumerable<ServerProfile> OpenProfiles=>sessions.Values.Where(info=>info.Profile!=null).Select(info=>info.Profile! with{}).ToArray();
     private void OpenCodexSettings()=>new CodexConnectionWindow(action=>OpenCodex(action),()=>sessions.Values.Where(info=>info.Profile!=null&&info.Pane.Running).Select(info=>new CodexSshTarget(info.Id,info.Title,info.Profile!.Endpoint)).ToArray(),OpenSshCodex,RevokeCodex,RenewCodex){Owner=this}.ShowDialog();
     private void RenewCodex(Guid id){var association=Current?.Association;if(association==null||association.Target.Id!=id||association.Revoked)throw new InvalidOperationException("请先切换到需要续期的 Codex SSH 标签，再打开此配置。");association.Renew(SettingsStore.Current.CodexExecution);}
@@ -172,20 +188,20 @@ public sealed partial class MainWindow : Window
     private async void Connect(ServerProfile profile,string? suppliedPassword=null)
     {
         SshAuthentication? authentication=null;
-        try{var snapshot=profile with{};authentication=await SshAuthentication.Create(snapshot,this,string.IsNullOrEmpty(suppliedPassword)?null:suppliedPassword);Open(snapshot.DisplayName,SshTools.Executable,authentication.Arguments(),snapshot,authentication:authentication);}
+        try{var snapshot=profile with{};authentication=await SshAuthentication.Create(snapshot,this,string.IsNullOrEmpty(suppliedPassword)?null:suppliedPassword);Open(snapshot.DisplayName,SshTools.Executable,authentication.Arguments(false),snapshot,authentication:authentication);}
         catch(Exception ex){authentication?.Dispose();AppDialog.Show(this,ex.Message,"无法连接",MessageBoxButton.OK,MessageBoxImage.Warning);}
     }
     private async void Reconnect()
     {
         if(tabs.SelectedItem is not TabItem tab||!sessions.TryGetValue(tab,out var info)||info.Profile==null||!info.Pane.Stopped)return;
-        try{var authentication=await SshAuthentication.Create(info.Profile,this);if(!sessions.TryGetValue(tab,out var current)||!ReferenceEquals(info,current)){authentication.Dispose();return;}info.Pane.Dispose();info.Authentication?.Dispose();info.Authentication=authentication;var args=authentication.Arguments();info.Dot.Fill=Brushes.Gray;info.Pane=CreatePane(tab,SshTools.Executable,args);tab.Content=info.Pane;UpdateWorkspace();}
+        try{var authentication=await SshAuthentication.Create(info.Profile,this);if(!sessions.TryGetValue(tab,out var current)||!ReferenceEquals(info,current)){authentication.Dispose();return;}info.Pane.Dispose();info.Forwarding?.Dispose();info.Authentication?.Dispose();info.Authentication=authentication;var args=authentication.Arguments(false);info.Dot.Fill=Brushes.Gray;info.Pane=CreatePane(tab,SshTools.Executable,args);tab.Content=info.Pane;info.Forwarding=new SshForwardManager(this,info.Profile);_=info.Forwarding.StartAfterLogin(authentication);UpdateWorkspace();}
         catch(Exception ex){AppDialog.Show(this,ex.Message,"无法重新连接");}
     }
     private void CloseTab(TabItem tab,bool confirm=true)
     {
         if(!sessions.TryGetValue(tab,out var info))return;
         if(confirm&&!smoke&&SettingsStore.Current.ConfirmClose&&info.Pane.Running&&AppDialog.Show(this,"结束“"+info.Title+"”中的会话？","关闭会话",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
-        info.Pane.Dispose();info.CodexEnvironment?.Dispose();info.Authentication?.Dispose();info.Association?.Dispose();foreach(var association in codexAssociations.Where(association=>association.Target.Id==info.Id).ToArray())association.Dispose();sessions.Remove(tab);tabs.Items.Remove(tab);UpdateWorkspace();
+        info.Pane.Dispose();info.CodexEnvironment?.Dispose();info.Forwarding?.Dispose();info.Authentication?.Dispose();info.Association?.Dispose();foreach(var association in codexAssociations.Where(association=>association.Target.Id==info.Id).ToArray())association.Dispose();sessions.Remove(tab);tabs.Items.Remove(tab);UpdateWorkspace();
     }
     private async void EditProfile(ServerProfile? original)
     {
@@ -273,14 +289,17 @@ public sealed partial class MainWindow : Window
             if(!firstScreen.Contains("MYTERM_WEBVIEW_OK")||firstScreen.Contains("MYTERM_SECOND_OK"))throw new Exception("Tab isolation failed");
             await DesktopChecks.Run(this,pane,second);
             SwitchTab(1);if(tabs.SelectedIndex!=1)throw new Exception("Next tab shortcut target");SwitchTab(-1);if(tabs.SelectedIndex!=0)throw new Exception("Previous tab shortcut target");SwitchTab(-1);if(tabs.SelectedIndex!=1)throw new Exception("Reverse tab wrap");
+            if(mainMenu.Items.Count!=6||settingsButton.Parent is not MenuItem||importButton.Parent is not MenuItem||diagnosticsMenu.Parent is not MenuItem||aboutMenu.Parent is not MenuItem)throw new Exception("Windows command menu structure is incomplete");
+            if(quickForwardButton.IsEnabled||sftpButton.IsEnabled)throw new Exception("SSH-only commands must be unavailable without a selected SSH server");
             if(codexButton.Visibility!=Visibility.Visible||sftpButton.Visibility!=Visibility.Visible)throw new Exception("Codex/SFTP toolbar entry missing");DesktopChecks.Capture(this,Path.Combine(AppContext.BaseDirectory,"workspace-smoke.png"));
             var rename=new RenameTabWindow("Original"){Owner=this};
             rename.Loaded+=(_,_)=>{var content=(StackPanel)rename.Content;content.Children.OfType<TextBox>().Single().Text="新的标签页";content.Children.OfType<StackPanel>().Single().Children.OfType<Button>().Single(button=>button.IsDefault).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));};
             if(rename.ShowDialog()!=true||rename.TabTitle!="新的标签页")throw new Exception("Tab rename dialog");
             var connectionWindow=new CodexConnectionWindow(_=>false){Owner=this};connectionWindow.Loaded+=(_,_)=>{var categories=(ListBox)connectionWindow.FindName("codexCategories");if(categories.Items.Count!=3)throw new Exception("Codex configuration requires three macOS-style sections");for(int i=0;i<3;i++){categories.SelectedIndex=i;connectionWindow.UpdateLayout();DesktopChecks.Capture(connectionWindow,Path.Combine(AppContext.BaseDirectory,"codex-settings-"+i+"-smoke.png"));}connectionWindow.Close();};connectionWindow.ShowDialog();
             var sftpWindow=new SftpWindow(new ServerProfile{Name="SFTP 界面验证",Host="example.invalid"}){Owner=this};sftpWindow.Loaded+=(_,_)=>{DesktopChecks.Capture(sftpWindow,Path.Combine(AppContext.BaseDirectory,"sftp-smoke.png"));sftpWindow.Close();};sftpWindow.ShowDialog();
+            var forwardWindow=new ForwardManagerWindow(new[]{new ForwardRuntime(this,new ServerProfile{Host="example.invalid"},new PortForward(),CancellationToken.None)}){Owner=this};forwardWindow.Loaded+=(_,_)=>{DesktopChecks.Capture(forwardWindow,Path.Combine(AppContext.BaseDirectory,"forwarding-smoke.png"));forwardWindow.Close();};forwardWindow.ShowDialog();
             var profileWindow=new ProfileDialog(new ServerProfile{Name="密码配置验证",Host="example.invalid",Authentication=AuthenticationMode.Password}){Owner=this};profileWindow.Loaded+=(_,_)=>{DesktopChecks.Capture(profileWindow,Path.Combine(AppContext.BaseDirectory,"ssh-settings-smoke.png"));profileWindow.Close();};profileWindow.ShowDialog();
-            var languageSettings=SettingsStore.Current;SettingsStore.Save(languageSettings with{Language=InterfaceLanguage.English});L10n.Refresh();if((string)codexButton.Content!="Codex integration")throw new Exception("English toolbar localization failed");DesktopChecks.Capture(this,Path.Combine(AppContext.BaseDirectory,"workspace-en-smoke.png"));SettingsStore.Save(languageSettings with{Language=InterfaceLanguage.Chinese});L10n.Refresh();if((string)codexButton.Content!="Codex 接入")throw new Exception("Chinese toolbar localization failed");DesktopChecks.Capture(this,Path.Combine(AppContext.BaseDirectory,"workspace-zh-smoke.png"));SettingsStore.Save(languageSettings);
+            var languageSettings=SettingsStore.Current;SettingsStore.Save(languageSettings with{Language=InterfaceLanguage.English});L10n.Refresh();if((string)codexButton.Content!="Codex integration"||(string)((MenuItem)mainMenu.Items[0]).Header!="_File")throw new Exception("English toolbar localization failed");DesktopChecks.Capture(this,Path.Combine(AppContext.BaseDirectory,"workspace-en-smoke.png"));var toolsMenu=(MenuItem)mainMenu.Items[4];toolsMenu.IsSubmenuOpen=true;await Task.Delay(150);DesktopChecks.Capture(this,Path.Combine(AppContext.BaseDirectory,"tools-menu-en-smoke.png"));toolsMenu.IsSubmenuOpen=false;SettingsStore.Save(languageSettings with{Language=InterfaceLanguage.Chinese});L10n.Refresh();if((string)codexButton.Content!="Codex 接入")throw new Exception("Chinese toolbar localization failed");DesktopChecks.Capture(this,Path.Combine(AppContext.BaseDirectory,"workspace-zh-smoke.png"));SettingsStore.Save(languageSettings);
             second.Dispose();pane.Dispose();File.WriteAllText(report,"PASS start page, independent tabs, settings persistence/live apply/cancel, Codex settings preservation, mintty key mappings, forward/reverse tab switching, rename dialog, Codex configuration/SSH association/local-work UI, English/Chinese switching, highlighting, selection and history memory budget, 120 pasted lines, 4000 Unicode output lines, final output drain");
             Application.Current.Shutdown(0);
         }catch(Exception ex){File.WriteAllText(report,"FAIL "+ex);Application.Current.Shutdown(1);}
