@@ -1,4 +1,4 @@
-# MyTerm Windows 0.6 user guide
+# MyTerm Windows 0.6.1 user guide
 
 [简体中文](README.zh-CN.md) · [Development guide](docs/DEVELOPMENT.en.md) · [Configuration checklist](docs/PARITY.en.md)
 
@@ -14,7 +14,7 @@ User settings, credentials and keys are stored separately from the executable.
 
 ## Language and preferences
 
-Use **Tools → Settings…**, then **Language / 语言**, to select System, Simplified Chinese or English. Save to update open application windows immediately.
+Use **Configuration → Settings…**, then **Language / 语言**, to select System, Simplified Chinese or English. Selecting a language updates open windows and saves immediately. Cancel or Close keeps this choice; other settings still require Save.
 Terminal output, filenames, server names and user input are not translated.
 
 The main settings sections follow macOS: Language, Theme and font, Output highlighting, Terminal behavior, Jump hosts, SSH passwords and SSH keys.
@@ -31,7 +31,7 @@ compression, timeouts, diagnostics and port forwarding are supported.
 Save a password in the connection editor or select **Remember password** in the authentication dialog.
 MyTerm owns its encrypted password records; Windows uses DPAPI CurrentUser protection.
 Blank password fields retain an existing record. Select the clear-password option and save to remove it.
-Use **Settings → SSH passwords** or **Tools → Password manager** to update, copy or delete saved passwords.
+Use **Settings → SSH passwords** or **Configuration → Password manager** to update, copy or delete saved passwords.
 Ordinary passwords are scoped to the connection/account identity. OTPs, private-key passphrases and host-key confirmations are not automatically saved.
 Rejected cached passwords stop being reused. Native SSH host-key verification remains enabled.
 
@@ -40,12 +40,12 @@ Library updates apply on the next connection; exported destination profiles reta
 Ambiguous prompts never receive a guessed destination password.
 
 SSH supports unauthenticated HTTP / SOCKS5 proxies. For jump chains, the proxy reaches the first hop.
-SSH and Codex proxy settings are separate. Local `-L`, remote `-R` and dynamic SOCKS `-D` rules start after the main SSH login. Open **Connection → Port forwarding manager** or the toolbar button to inspect each rule, disable it or retry a failed listener. Independent SSH channels use the same authentication/jumps/proxy configuration; they do not reuse a ControlMaster. A failed listener leaves the main terminal running. Closing SSH stops its forwarding channels. Listener readiness does not guarantee destination reachability.
+SSH and Codex proxy settings are separate. Local `-L`, remote `-R` and dynamic SOCKS `-D` rules start after the main SSH login. Open **Session → Port forwarding manager** or the toolbar button to inspect each rule, disable it or retry a failed listener. Independent SSH channels use the same authentication/jumps/proxy configuration; they do not reuse a ControlMaster. A failed listener leaves the main terminal running. Closing SSH stops its forwarding channels. Listener readiness does not guarantee destination reachability.
 X11 options are forwarded to native OpenSSH and additionally require a compatible Windows X server and xauth.
 
 ## SFTP
 
-Use the **SFTP** toolbar button, **Connection → SFTP file transfer**, or a server context menu.
+Use the **SFTP** toolbar button, **Session → SFTP file transfer**, or a server context menu.
 Select a server or SSH tab, then **Connect SFTP**.
 Windows opens an independent SSH subsystem connection using the same configuration and stored credentials; additional host-key or interactive prompts may appear.
 
@@ -58,7 +58,7 @@ Windows opens an independent SSH subsystem connection using the same configurati
 
 ## Codex integration
 
-Use **Tools → Codex integration** or the **Codex integration** toolbar button. There is no separate conversation sidebar.
+Use **Configuration → Codex integration** or the **Codex integration** toolbar button. There is no separate conversation sidebar.
 
 **Codex configuration** contains executable selection, sign-in/status checks, inherited or dedicated HTTP/SOCKS5 proxies, authentication and HTTPS diagnostics.
 SOCKS5 uses a loopback HTTP CONNECT bridge with random credentials and upstream destination DNS.
@@ -97,6 +97,15 @@ Split panes, ZMODEM, full backup migration, Codex SSH conversation management an
 
 ## Windows menus and trzsz
 
-File contains new sessions and import/export; Edit contains clipboard and connection editing; View contains sidebar/full screen; Connection contains SFTP, reconnect and port forwarding; Tools contains Codex, credentials, settings and diagnostics; Help contains the guide and About. The compact toolbar retains new/connect, SFTP, forwarding and Codex. Menu access keys and existing terminal shortcuts are preserved.
+Menus are ordered Configuration, Session, Edit, View, Help. Configuration contains settings (including fonts), passwords, keys, jump hosts, Codex settings and private-key permission repair. Session contains new sessions, connection editing/testing, imports/exports, SFTP, Codex access and forwarding. View controls the sidebar, toolbar, status bar and fullscreen. Help contains documentation, diagnostics and About. The compact toolbar retains new/connect, SFTP, Codex and forwarding.
 
 SSH tabs bundle official MIT-licensed trzsz-go 1.2.1. Run remote `trz` to upload or `tsz file` to download; install compatible trzsz commands on the remote host first. File/directory pickers and protocol progress come from the bundled component. Use the SSH terminal context menu to upload selected files/folders; confirm an empty shell prompt because the drag-upload protocol clears unsubmitted input and runs remote trz. Ctrl+C cancels the protocol. A jump server tmux may require `trzsz --relay ssh ...` on the onward connection. This is trzsz support, not ZMODEM support. Windows ZMODEM and physical tmux/device combinations remain unverified.
+
+## 0.6.1 SSH and dialog fixes
+
+Use **Configuration → SSH private-key permissions** (also available from the key manager and connection editor) to inspect a private key and repair its owner/access rules for the current Windows account. The tool backs up the original ACL metadata under KeyPermissionBackups, does not change key contents and does not elevate automatically. Imported app-owned keys receive private access rules.
+
+Authentication, connection-editor and Codex proxy password fields have a Show password switch. The password manager explicitly reveals the selected saved password; switching selection, deactivating or closing the window clears its plaintext display. Updating a saved password has a Save password button. Management windows have explicit Done/Close controls; SSH alias import has Import and Cancel.
+
+Use **Session → Test connection**, the connection editor or jump manager to authenticate through the configured SSH route. Detailed jump routes first test the first hop and its ability to reach the next SSH server, then authenticate to the destination through the complete chain. Native alias routes test the complete route. Tests execute no remote command and retain normal host-key verification. Multi-level chains remain supported; the editor shows their order with Move up/Move down controls.
+Language selection in Configuration → Settings → Language applies and saves immediately. Cancel/Close retains the language, while other unsaved settings remain unchanged. Restore defaults retains your current language.

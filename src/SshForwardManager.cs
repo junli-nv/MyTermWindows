@@ -75,7 +75,7 @@ internal sealed class ForwardManagerWindow : Window
         var list=new ListView{ItemsSource=rules};var columns=new GridView();columns.Columns.Add(new GridViewColumn{Header="规则",Width=470,DisplayMemberBinding=new Binding(nameof(ForwardRuntime.Description))});columns.Columns.Add(new GridViewColumn{Header="状态",Width=160,DisplayMemberBinding=new Binding(nameof(ForwardRuntime.State))});list.View=columns;
         var footer=new StackPanel{Margin=new Thickness(0,12,0,0)};DockPanel.SetDock(footer,Dock.Bottom);root.Children.Add(footer);var actions=new WrapPanel();footer.Children.Add(actions);
         foreach(var item in new[]{("启用 / 重试",(Action)(()=>{if(list.SelectedItem is ForwardRuntime entry)_=entry.Enable();})),("禁用",(Action)(()=>{if(list.SelectedItem is ForwardRuntime entry)entry.Disable();}))}){var button=new Button{Content=item.Item1,Margin=new Thickness(0,0,8,0)};button.Click+=(_,_)=>item.Item2();actions.Children.Add(button);}
-        var detail=new TextBox{IsReadOnly=true,TextWrapping=TextWrapping.Wrap,MaxHeight=110,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Margin=new Thickness(0,10,0,0)};footer.Children.Add(detail);
+        var detail=new TextBox{IsReadOnly=true,TextWrapping=TextWrapping.Wrap,MaxHeight=110,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Margin=new Thickness(0,10,0,0)};footer.Children.Add(detail);ManagementActions.AddDone(this,footer);
         list.SelectionChanged+=(_,_)=>{detail.SetBinding(TextBox.TextProperty,new Binding(nameof(ForwardRuntime.Diagnostic)){Source=list.SelectedItem,Mode=BindingMode.OneWay});};root.Children.Add(list);if(rules.Count>0)list.SelectedIndex=0;else detail.Text=L10n.T("此连接尚未配置端口转发，请编辑连接后重新连接。");SourceInitialized+=(_,_)=>UiTheme.ApplyTitleBar(this);
     }
 }

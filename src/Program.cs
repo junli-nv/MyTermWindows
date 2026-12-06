@@ -28,6 +28,7 @@ public static class Program
             if(args.Contains("--smoke-test")){File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"smoke-result.txt"),"FAIL dispatcher: "+e.Exception);Environment.Exit(1);}
             AppDialog.Show(e.Exception.Message,"MyTerm",MessageBoxButton.OK,MessageBoxImage.Error);e.Handled=true;
         };
+        if(args.Length==2&&args[0]=="--profile-connectivity-check"&&Guid.TryParse(args[1],out var profileId)){var profile=ProfileStore.Load().FirstOrDefault(item=>item.Id==profileId);if(profile==null)return 2;return app.Run(new SshConnectionTestWindow(profile,automated:true));}
         return app.Run(new MainWindow(args.Contains("--smoke-test")));
     }
 }

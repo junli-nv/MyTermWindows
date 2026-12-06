@@ -38,6 +38,7 @@ internal sealed class SshAuthentication : IDisposable
     private readonly string scope;
     private string? initialPassword;
     public bool IsAuthenticated{get;private set;}
+    public bool WaitingForInput{get;private set;}
     internal string ConnectionScope=>scope;
     private NamedPipeServerStream? waiting;
     private ServerProfile runtimeProfile;
@@ -143,13 +144,15 @@ internal sealed class SshAuthentication : IDisposable
             else store.Delete(account);
         }
         return await owner.Dispatcher.InvokeAsync(()=>{
-            if(ct.IsCancellationRequested)return null;
+            if(ct.IsCancellationRequested)return null;WaitingForInput=true;try{
             if(hint=="confirm"||prompt.Contains("Are you sure you want to continue connecting",StringComparison.OrdinalIgnoreCase))return AppDialog.Show(owner,prompt,"SSH 主机指纹确认",MessageBoxButton.YesNo,MessageBoxImage.Question)==MessageBoxResult.Yes?"yes":null;
             var dialog=new SshPasswordWindow(profile.DisplayName,prompt,password,repeat){Owner=owner};
             using var registration=ct.Register(()=>owner.Dispatcher.BeginInvoke(()=>dialog.Close()));
             if(dialog.ShowDialog()!=true)return null;
             if(password&&dialog.Remember)lock(pending)pending[account]=dialog.Answer;
             return dialog.Answer;
+
+            }finally{WaitingForInput=false;}
         });
     }
     public void Authenticated()
@@ -186,11 +189,11 @@ internal static class SshAskpass
 
 internal sealed class SshPasswordWindow : Window
 {
-    private readonly PasswordBox password=new(){MinHeight=34};
+    private readonly RevealablePasswordBox password=new(){MinHeight=34};
     private readonly CheckBox remember=new(){Content="记住此密码（登录成功后保存到 MyTerm）",IsChecked=true,Margin=new Thickness(0,12,0,0)};
     public string Answer=>password.Password;
     public bool Remember=>remember.IsChecked==true;
-    public SshPasswordWindow(string title,string prompt,bool allowRemember,bool rejected=false)
+    public SshPasswordWindow(string title,string prompt,bool allowRemember,bool rejected=false,string? submitLabel=null)
     {
         Title=title+" · SSH 认证";Width=480;SizeToContent=SizeToContent.Height;ResizeMode=ResizeMode.NoResize;WindowStartupLocation=WindowStartupLocation.CenterOwner;ShowInTaskbar=false;
         var root=new StackPanel{Margin=new Thickness(24)};Content=root;
@@ -198,7 +201,7 @@ internal sealed class SshPasswordWindow : Window
         root.Children.Add(new TextBlock{Text=prompt,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,14,0,12)});root.Children.Add(password);
         if(allowRemember)root.Children.Add(remember);
         var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,20,0,0)};
-        var cancel=new Button{Content="取消",IsCancel=true,Margin=new Thickness(0,0,8,0)};var connect=new Button{Content="继续",IsDefault=true,Style=(Style)FindResource("PrimaryButton")};connect.Click+=(_,_)=>DialogResult=true;buttons.Children.Add(cancel);buttons.Children.Add(connect);root.Children.Add(buttons);
+        var cancel=new Button{Content="取消",IsCancel=true,Margin=new Thickness(0,0,8,0)};var connect=new Button{Content=submitLabel??"继续",IsDefault=true,Style=(Style)FindResource("PrimaryButton")};connect.Click+=(_,_)=>DialogResult=true;buttons.Children.Add(cancel);buttons.Children.Add(connect);root.Children.Add(buttons);
         Loaded+=(_,_)=>password.Focus();SourceInitialized+=(_,_)=>UiTheme.ApplyTitleBar(this);
     }
 }

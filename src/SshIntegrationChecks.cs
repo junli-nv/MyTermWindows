@@ -28,10 +28,10 @@ public static class SshIntegrationChecks
             }
             File.Copy(key+".pub",authorized);
             int Port(){var listener=new TcpListener(IPAddress.Loopback,0);listener.Start();int p=((IPEndPoint)listener.LocalEndpoint).Port;listener.Stop();return p;}
-            var ports=new[]{Port(),Port(),Port()};
-            while(ports.Distinct().Count()!=3)ports=[Port(),Port(),Port()];
+            var ports=new[]{Port(),Port(),Port(),Port()};
+            while(ports.Distinct().Count()!=4)ports=[Port(),Port(),Port(),Port()];
             bool Listening(int port){try{using var client=new TcpClient();var task=client.ConnectAsync(IPAddress.Loopback,port);return task.Wait(100)&&client.Connected;}catch{return false;}}
-            for(int i=0;i<3;i++){
+            for(int i=0;i<ports.Length;i++){
                 string config=Path.Combine(directory,"sshd-"+i+".conf");
                 File.WriteAllText(config,"Port "+ports[i]+"\nListenAddress 127.0.0.1\nHostKey "+Q(hostKey)+"\nAuthorizedKeysFile "+Q(authorized)+"\nPidFile "+Q(Path.Combine(directory,"pid-"+i))+"\nStrictModes no\nPubkeyAuthentication yes\nPasswordAuthentication yes\nAllowTcpForwarding yes\nSubsystem sftp internal-sftp\nAllowUsers "+user+"\nLogLevel ERROR\n");
                 var info=new ProcessStartInfo(Path.Combine(bin,"sshd.exe")){UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true,CreateNoWindow=true};
@@ -46,6 +46,7 @@ public static class SshIntegrationChecks
             string clientConfig=Path.Combine(directory,"SSH config with spaces");
             File.WriteAllText(clientConfig,"Host gate-a\n HostName 127.0.0.1\n Port "+ports[0]+"\nHost gate-b\n HostName 127.0.0.1\n Port "+ports[1]+"\nHost test-target\n HostName 127.0.0.1\n Port "+ports[2]+"\nHost *\n User "+user+"\n IdentityFile "+Q(key)+"\n IdentitiesOnly yes\n UserKnownHostsFile "+Q(known)+"\n StrictHostKeyChecking yes\n BatchMode yes\n ConnectTimeout 5\n ConnectionAttempts 1\n LogLevel ERROR\n");
             File.AppendAllText(clientConfig,"\nHost inherited-target\n HostName 127.0.0.1\n Port "+ports[2]+"\n ProxyJump gate-a,gate-b\n");
+            File.AppendAllText(clientConfig,"\nHost gate-c\n HostName 127.0.0.1\n Port "+ports[3]+"\n");
             var alias=new ServerProfile{Host="test-target",ConfigFile=clientConfig,Authentication=AuthenticationMode.Key};
             var direct=alias with{Host="127.0.0.1",User=user,Port=ports[2],KeyFile=key};
             var owner=new Window();
@@ -54,6 +55,7 @@ public static class SshIntegrationChecks
             Echo(alias,"real SSH config alias connection");
             Echo(alias with{JumpHost="gate-a"},"real single ProxyJump");
             Echo(alias with{JumpHost="gate-a,gate-b"},"real two-level ProxyJump");
+            Echo(alias with{JumpHost="gate-a,gate-b,gate-c"},"real three-level ProxyJump");
             Echo(alias,"real reconnect after completed session");
             Echo(alias with{Host="inherited-target"},"real inherited ProxyJump with space-containing configuration path");
             var identity=SshIdentity.Resolve(alias).GetAwaiter().GetResult();
@@ -64,6 +66,8 @@ public static class SshIntegrationChecks
                 EchoAuthenticated(proxied with{Host="inherited-target"},"real proxy combined with inherited jump route");
             }
             EchoAuthenticated(alias with{DetailedJumps=new([JumpServer.From(alias with{Id=Guid.NewGuid(),Host="gate-a"}),JumpServer.From(alias with{Id=Guid.NewGuid(),Host="gate-b"})])},"real detailed jump route preserves hop identities/configured keys");
+            var connected=SshConnectionProbe.Run(alias,owner,CancellationToken.None).GetAwaiter().GetResult();Check(connected.Success&&connected.Authenticated,"connection test authenticates without executing a remote command");
+            var forwarded=SshConnectionProbe.Run(alias with{Host="gate-a"},owner,CancellationToken.None,"127.0.0.1",ports[2]).GetAwaiter().GetResult();Check(forwarded.Success&&forwarded.Forwarded,"jump test verifies authenticated forwarding and target SSH banner");
             using(var authentication=new SshAuthentication(alias,identity,owner)){
                 var start=new ProcessStartInfo(SshTools.Executable){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};
                 foreach(var arg in authentication.Options.Concat(alias.SshOptions(false)).Concat(["--",alias.Host,"echo AUTH_CHANNEL_OK"]))start.ArgumentList.Add(arg);

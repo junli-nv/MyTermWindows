@@ -108,7 +108,7 @@ public sealed record ServerProfile
 public static class ProfileStore
 {
     private const int MaxFileBytes = 2 * 1024 * 1024;
-    public static string DirectoryPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MyTermWindows");
+    public static string DirectoryPath => Environment.GetCommandLineArgs().Contains("--smoke-test")?Path.Combine(AppContext.BaseDirectory,"smoke-profile-data"):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MyTermWindows");
     public static string DefaultPath => Path.Combine(DirectoryPath, "servers.json");
     public static List<ServerProfile> Load(string? path = null)
     {

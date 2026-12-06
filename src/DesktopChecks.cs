@@ -50,6 +50,22 @@ internal static class DesktopChecks
         };
         draft.ShowDialog();if(failure!=null)throw failure;
         Check(SettingsStore.Current.FontSize==18,"cancel preserves current settings");
+        var beforeLanguage=SettingsStore.Current;var instant=new SettingsWindow{Owner=owner};
+        instant.Loaded+=(_,_)=>{
+            try{
+                var choice=(ComboBox)instant.FindName("interfaceLanguage");var draftSize=(TextBox)instant.FindName("terminalSize");draftSize.Text="invalid unsaved draft";
+                foreach(var selected in new[]{InterfaceLanguage.Chinese,InterfaceLanguage.English,InterfaceLanguage.System,InterfaceLanguage.Chinese}){
+                    choice.SelectedIndex=(int)selected;
+                    Check(SettingsStore.Current.Language==selected&&SettingsStore.LoadFrom(SettingsStore.FilePath).Language==selected,"language selection applies and persists immediately: "+selected);
+                    Check(SettingsStore.Current.FontSize==beforeLanguage.FontSize&&draftSize.Text=="invalid unsaved draft","language autosave preserves unrelated unsaved and persisted settings");
+                    Check(instant.Title==L10n.T("MyTerm 设置"),"open settings window changes language immediately");
+                }
+                instant.DialogResult=false;
+            }catch(Exception ex){failure=ex;instant.Close();}
+        };
+        instant.ShowDialog();if(failure!=null)throw failure;
+        Check(SettingsStore.Current.Language==InterfaceLanguage.Chinese&&SettingsStore.Current.FontSize==beforeLanguage.FontSize,"cancel keeps the chosen language without saving other drafts");
+        var reopened=new SettingsWindow{Owner=owner};reopened.Loaded+=(_,_)=>{try{Check(((ComboBox)reopened.FindName("interfaceLanguage")).SelectedIndex==(int)InterfaceLanguage.Chinese,"reopened settings retain the immediately saved language");}catch(Exception ex){failure=ex;}reopened.Close();};reopened.ShowDialog();if(failure!=null)throw failure;SettingsStore.Save(beforeLanguage);
         var keys=await first.EvaluateForCheck(@"(()=>{
             const e=(code,ctrlKey=false,shiftKey=false,altKey=false)=>({code,ctrlKey,shiftKey,altKey,metaKey:false});
             const action=window.mytermKeyAction;

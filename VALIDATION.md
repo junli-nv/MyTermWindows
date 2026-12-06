@@ -1,4 +1,4 @@
-# Windows 0.6 validation / 验证
+# Windows 0.6.1 validation / 验证
 
 - [English](docs/VALIDATION.en.md)
 - [简体中文](docs/VALIDATION.zh-CN.md)

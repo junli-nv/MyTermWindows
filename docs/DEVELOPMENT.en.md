@@ -8,7 +8,7 @@ Use Windows x64, .NET SDK 10, Windows OpenSSH Client and WebView2 Runtime. Depen
 
 ```powershell
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v0.6
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v0.6.1
 ./build/install-local.ps1
 ./run.ps1
 ```

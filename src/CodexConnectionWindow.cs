@@ -7,7 +7,7 @@ namespace MyTerm.Windows;
 internal sealed class CodexConnectionWindow : Window
 {
     private readonly TextBox executable=new(),directory=new(),host=new(),port=new(),username=new();
-    private readonly PasswordBox password=new(){MinHeight=33,Padding=new Thickness(8,5,8,5)};
+    private readonly RevealablePasswordBox password=new(){MinHeight=33,Padding=new Thickness(8,5,8,5)};
     private readonly ComboBox mode=new(){ItemsSource=new[]{"继承启动环境","HTTP 代理","SOCKS5 代理"}};
     private readonly TextBlock status=new(){TextWrapping=TextWrapping.Wrap};
     private readonly CancellationTokenSource lifetime=new();
@@ -23,7 +23,7 @@ internal sealed class CodexConnectionWindow : Window
         var rail=new Border{Child=navigation,BorderThickness=new Thickness(0,0,1,0)};rail.SetResourceReference(BackgroundProperty,"PanelBrush");rail.SetResourceReference(Border.BorderBrushProperty,"BorderBrush");root.Children.Add(rail);
         var right=new DockPanel{Margin=new Thickness(28,22,28,22)};Grid.SetColumn(right,1);root.Children.Add(right);
         var footer=new DockPanel{LastChildFill=true,Margin=new Thickness(0,16,0,0)};DockPanel.SetDock(footer,Dock.Bottom);right.Children.Add(footer);
-        var save=Button("保存连接设置",()=>{Save();},true);DockPanel.SetDock(save,Dock.Right);footer.Children.Add(save);status.Margin=new Thickness(0,0,16,0);status.VerticalAlignment=VerticalAlignment.Center;footer.Children.Add(status);
+        var close=Button("关闭",Close);close.IsCancel=true;close.Margin=new Thickness(8,0,0,0);DockPanel.SetDock(close,Dock.Right);footer.Children.Add(close);var save=Button("保存连接设置",()=>{if(Save())status.Text="设置已保存。";},true);DockPanel.SetDock(save,Dock.Right);footer.Children.Add(save);status.Margin=new Thickness(0,0,16,0);status.VerticalAlignment=VerticalAlignment.Center;footer.Children.Add(status);
         var pageHost=new Grid();right.Children.Add(pageHost);
         StackPanel Page(string title,string description){var body=new StackPanel{Margin=new Thickness(0,0,12,8)};body.Children.Add(new TextBlock{Text=title,FontSize=24,FontWeight=FontWeights.SemiBold});body.Children.Add(Note(description));var scroll=new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Visibility=Visibility.Collapsed};pages.Add(scroll);pageHost.Children.Add(scroll);return body;}
         var configuration=Page("Codex 配置","管理本机 Codex CLI、账号与专用网络代理。");

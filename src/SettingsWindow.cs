@@ -21,6 +21,7 @@ public sealed class SettingsWindow : Window
     private readonly HighlightEditor highlightEditor=new();
     private readonly CheckBox historyEnabled=new(){Content="全局默认：自动保存会话日志"},historyCompressed=new(){Content="使用 gzip 快速压缩（推荐）"};
     private readonly TextBox historyLines=new(),historyMemory=new(),historyFile=new(),historyTotal=new();
+    private bool loadingDraft,applyingLanguage;
     public SettingsWindow()
     {
         NameScope.SetNameScope(this,new NameScope());
@@ -99,28 +100,38 @@ public sealed class SettingsWindow : Window
         about.Children.Add(Note("设置与 SSH 连接配置分开保存。密码和私钥内容不会写入应用设置。"));
         var openFolder=new Button{Content="打开配置目录",HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,10,0,0)};about.Children.Add(openFolder);
         openFolder.Click+=(_,_)=>{try{Process.Start(new ProcessStartInfo(ProfileStore.DirectoryPath){UseShellExecute=true});}catch(Exception ex){error.Text=ex.Message;}};
-        var languagePage=Page("语言 / Language","界面支持简体中文与 English，保存后立即切换。");Field(languagePage,"界面语言 / Interface language",Named("interfaceLanguage",language));
+        var languagePage=Page("语言 / Language","选择后立即切换并自动保存，无需点击保存设置。关闭或取消设置窗口也会保留语言选择。");Field(languagePage,"界面语言 / Interface language",Named("interfaceLanguage",language));
         var highlightingPage=Page("输出着色","按 macOS 规则配置关键词颜色，保持终端原文不变。");highlightingPage.Children.Add(highlightEditor);
         var jumpsPage=Page("跳板机管理","保存和复用跳板机配置，可在 SSH 连接中选择。");var manageJumps=new Button{Content="打开跳板机管理…",HorizontalAlignment=HorizontalAlignment.Left};jumpsPage.Children.Add(manageJumps);manageJumps.Click+=(_,_)=>new JumpManagerWindow{Owner=this}.ShowDialog();
         var keyPage=Page("SSH 密钥","管理应用内的 SSH 私钥副本与公钥。");var manageKeys=new Button{Content="打开 SSH 密钥管理…",HorizontalAlignment=HorizontalAlignment.Left};keyPage.Children.Add(manageKeys);manageKeys.Click+=(_,_)=>new SshKeyWindow{Owner=this}.ShowDialog();
         int[] pageOrder=[8,0,9,5,10,6,11,1,2,3,4,7];navigation.SelectionChanged+=(_,_)=>{for(int i=0;i<pages.Count;i++)pages[i].Visibility=navigation.SelectedIndex>=0&&pageOrder[navigation.SelectedIndex]==i?Visibility.Visible:Visibility.Collapsed;};navigation.SelectedIndex=0;
         foreach(var c in new[]{appTheme,terminalTheme,font})c.SelectionChanged+=(_,_)=>UpdatePreview();
         size.TextChanged+=(_,_)=>UpdatePreview();font.AddHandler(TextBox.TextChangedEvent,new TextChangedEventHandler((_,_)=>UpdatePreview()));
-        reset.Click+=(_,_)=>{LoadDraft(new());error.Text="默认值已填入；保存后生效。";};
+        reset.Click+=(_,_)=>{LoadDraft(new(){Language=SettingsStore.Current.Language});error.Text="默认值已填入；保存后生效。语言保持当前选择。";};
         save.Click+=(_,_)=>{try{SettingsStore.Save(ReadDraft());DialogResult=true;}catch(Exception ex){error.Text=ex.Message;}};
         LoadDraft(SettingsStore.Current);error.Text=SettingsStore.LoadError??"";
+        language.SelectionChanged+=(_,_)=>{
+            if(loadingDraft||applyingLanguage||language.SelectedIndex<0)return;
+            var selected=(InterfaceLanguage)language.SelectedIndex;if(selected==SettingsStore.Current.Language)return;
+            applyingLanguage=true;
+            try{SettingsStore.Save(SettingsStore.Current with{Language=selected});error.Text="";}
+            catch(Exception ex){language.SelectedIndex=(int)SettingsStore.Current.Language;error.Text=ex.Message;}
+            finally{applyingLanguage=false;}
+        };
     }
     private T Named<T>(string name,T control) where T:FrameworkElement{control.Name=name;RegisterName(name,control);return control;}
     private static TextBlock Note(string text){var block=new TextBlock{Text=text,TextWrapping=TextWrapping.Wrap,FontSize=12,Margin=new Thickness(0,6,0,9)};block.SetResourceReference(TextBlock.ForegroundProperty,"MutedBrush");return block;}
     private static void Field(StackPanel parent,string label,Control control){parent.Children.Add(new TextBlock{Text=label,Margin=new Thickness(0,14,0,6)});control.HorizontalAlignment=HorizontalAlignment.Stretch;control.MinHeight=31;parent.Children.Add(control);}
     private void LoadDraft(AppSettings value)
     {
+        loadingDraft=true;try{
         copyOnSelect.IsChecked=value.CopyOnSelect;middlePaste.IsChecked=value.MiddleClickPaste;rightClick.SelectedIndex=(int)value.RightClick;clipboardKeys.IsChecked=value.ClipboardShortcuts;ctrlShiftKeys.IsChecked=value.CtrlShiftShortcuts;windowsKeys.IsChecked=value.WindowsClipboardShortcuts;zoomKeys.IsChecked=value.ZoomShortcuts;zoomMouse.IsChecked=value.ZoomMouse;scrollbarVisible.IsChecked=value.ShowScrollbar;scrollOnInput.IsChecked=value.ScrollOnInput;scrollModifier.SelectedIndex=(int)value.ScrollModifier;closeOnExit.IsChecked=value.CloseOnExit;
         appTheme.SelectedIndex=(int)value.Theme;terminalTheme.SelectedIndex=(int)value.TerminalTheme;font.Text=value.FontFamily;size.Text=value.FontSize.ToString();scrollback.Text=value.Scrollback.ToString();
         language.SelectedIndex=(int)value.Language;
         palette.SelectedIndex=Array.IndexOf(TerminalAppearance.PresetIds,value.Appearance.Preset);foreground.Text=value.Appearance.Foreground;background.Text=value.Appearance.Background;cursorColor.Text=value.Appearance.Cursor;cursorTextColor.Text=value.Appearance.CursorText;selectionColor.Text=value.Appearance.Selection;selectionTextColor.Text=value.Appearance.SelectionText;ansiColors.Text=value.Appearance.AnsiColors;brightBold.IsChecked=value.Appearance.BrightBold;selectionMode.SelectedIndex=(int)value.Selection;alternateScroll.SelectedIndex=(int)value.AlternateScroll;disableBell.IsChecked=value.DisableBell;highlightEditor.Load(value.Highlighting);
         historyEnabled.IsChecked=value.History.Enabled;historyCompressed.IsChecked=value.History.Compressed;historyLines.Text=value.History.MaximumLines.ToString();historyMemory.Text=value.History.MemoryMiB.ToString();historyFile.Text=value.History.FileMiB.ToString();historyTotal.Text=value.History.TotalMiB.ToString();
         cursor.SelectedIndex=(int)value.CursorStyle;blink.IsChecked=value.CursorBlink;shell.SelectedIndex=(int)value.LocalShell;directory.Text=value.LocalDirectory;confirm.IsChecked=value.ConfirmClose;UpdatePreview();
+        }finally{loadingDraft=false;}
     }
     private AppSettings ReadDraft()
     {

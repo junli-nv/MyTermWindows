@@ -1,4 +1,4 @@
-# Windows 0.6 validation
+# Windows 0.6.1 validation
 
 [简体中文](VALIDATION.zh-CN.md) · [Development](DEVELOPMENT.en.md)
 
@@ -27,3 +27,10 @@ The isolated SSH suite now exercises upload interruption/reconnect/resume, downl
 These checks use isolated Windows OpenSSH. Linux/tmux paths, directory-heavy trzsz sessions, protocol cancellation timing, X11 graphics and every SFTP implementation still need field validation. Non-posix-rename compatibility replacement and successful backup cleanup are tested by disabling the optional capability on the real SFTP client; a failed rollback is not yet injected. Existing 0.5 real Codex network-probe evidence is historical; unchanged Codex deterministic checks still run.
 
 The SSH fixture uses a configuration filename containing spaces. Real one/two-hop, inherited-jump and first-hop proxy paths exercise the application authentication/launch code. This retains the failing baseline from native implicit ProxyJump path splitting.
+
+## 0.6.1 regression scope
+
+All automated SSH tests use isolated loopback servers and synthetic keys; saved customer profiles are never regression fixtures. The real SSH suite includes three-level ProxyJump, authenticated connectivity without a remote command, and first-hop forwarding verified by an SSH handshake. Core checks prove a permissive disposable key is rejected by native ssh-keygen, repair its ACL, verify unchanged key bytes and ACL metadata backup, then load the same key successfully. Ordinary non-key files are refused without ACL changes.
+
+Desktop checks verify the exact Configuration / Session / Edit / View / Help menu order, English translations, toolbar/status visibility switches, management Done buttons, password reveal/edit/hide, clearing plaintext on deactivation/close/selection change, and the private-key permissions UI. Smoke profiles and credentials live in an isolated test directory, never the user's normal profile store.
+Language regression selects Chinese, English and System without saving, checks immediate UI and on-disk changes, preserves an invalid unrelated draft, and verifies Cancel/reopen retain the chosen language.

@@ -52,7 +52,7 @@ public sealed class ProfileDialog : Window
         var keyBrowse=Button("选择私钥…");keyBrowse.HorizontalAlignment=HorizontalAlignment.Left;keyPanel.Children.Add(keyBrowse);
         var passwordPanel=new StackPanel();authentication.Children.Add(passwordPanel);
         passwordPanel.Children.Add(new TextBlock{Text="SSH 密码（留空沿用已保存密码）",Margin=new Thickness(0,8,0,5)});
-        var password=new PasswordBox{MinHeight=34};passwordPanel.Children.Add(password);
+        var password=new RevealablePasswordBox{MinHeight=34};passwordPanel.Children.Add(password);
         var rememberPassword=new CheckBox{Content="在 MyTerm 中保存密码",IsChecked=true};passwordPanel.Children.Add(rememberPassword);
         var passwordNote=new TextBlock{Text="密码单独加密保存在本机，不写入连接导出。密钥口令和验证码不会自动保存。",Foreground=(Brush)FindResource("MutedBrush"),FontSize=12,TextWrapping=TextWrapping.Wrap};passwordPanel.Children.Add(passwordNote);
         var clearPassword=new CheckBox{Content="保存时清除此连接已保存的密码"};passwordPanel.Children.Add(clearPassword);
@@ -60,13 +60,16 @@ public sealed class ProfileDialog : Window
         mode.SelectionChanged+=(_,_)=>AuthVisibility();AuthVisibility();
         keyBrowse.Click+=(_,_)=>{var managed=Path.Combine(ProfileStore.DirectoryPath,"Keys");var p=new OpenFileDialog{Title=L10n.T("选择 SSH 私钥"),InitialDirectory=Directory.Exists(managed)?managed:Path.GetDirectoryName(SshTools.DefaultConfig)!};if(p.ShowDialog(this)==true)key.Text=p.FileName;};
         var keyManager=Button("SSH 密钥管理…");keyManager.HorizontalAlignment=HorizontalAlignment.Left;keyManager.Margin=new Thickness(5,8,0,0);keyPanel.Children.Add(keyManager);keyManager.Click+=(_,_)=>new SshKeyWindow{Owner=this}.ShowDialog();
-        var jumps=Section("跳板机 / ProxyJump","按实际连接顺序填写。支持 SSH 别名或 user@host:port，多级用逗号或换行分隔；各跳板的密钥与用户名可在 SSH 配置中设置。",true);
+        var permissions=Button("检查 / 修复私钥权限…");keyPanel.Children.Add(permissions);permissions.Click+=(_,_)=>new SshKeyPermissionWindow(string.IsNullOrWhiteSpace(key.Text)?null:key.Text){Owner=this}.ShowDialog();
+        var testConnection=Button("测试连接…");authentication.Children.Add(testConnection);
+        var jumps=Section("跳板链 / ProxyJump（支持多级）","按实际连接顺序填写。支持 SSH 别名或 user@host:port，多级用逗号或换行分隔；各跳板的密钥与用户名可在 SSH 配置中设置。",true);
         var jump=Field(jumps,"跳板路径（可选）",original?.JumpHost??"","例如 bastion-a,bastion-b");jump.AcceptsReturn=true;jump.MinHeight=60;jump.TextWrapping=TextWrapping.Wrap;
         var detailed=new System.Collections.ObjectModel.ObservableCollection<JumpServer>(original?.DetailedJumps??[]);var route=new ListBox{ItemsSource=detailed,MinHeight=70,MaxHeight=140,Margin=new Thickness(0,8,0,8)};jumps.Children.Add(route);
-        var library=new ComboBox{Margin=new Thickness(0,4,0,8),DisplayMemberPath=nameof(ServerProfile.DisplayName)};try{library.ItemsSource=JumpLibrary.Load();}catch{library.ItemsSource=Array.Empty<ServerProfile>();}jumps.Children.Add(library);
+        var library=new ComboBox{Margin=new Thickness(0,4,0,8),DisplayMemberPath=nameof(ServerProfile.DisplayName)};try{library.ItemsSource=JumpLibrary.Load();}catch{library.ItemsSource=Array.Empty<ServerProfile>();}jumps.Children.Add(library);if(library.Items.Count>0)library.SelectedIndex=0;var routeNote=new TextBlock{TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,6,0,6)};jumps.Children.Add(routeNote);void UpdateRouteNote()=>L10n.SetUserText(routeNote,"已配置 {0} 级跳板，按列表顺序连接。",detailed.Count);detailed.CollectionChanged+=(_,_)=>UpdateRouteNote();UpdateRouteNote();if(jumps.Parent is Expander expander)expander.IsExpanded=detailed.Count>0||!string.IsNullOrWhiteSpace(original?.JumpHost);
         var hopActions=new WrapPanel();jumps.Children.Add(hopActions);
         var addHop=Button("从跳板机库添加");addHop.Click+=(_,_)=>{if(library.SelectedItem is ServerProfile selected&&detailed.Count<10&&detailed.All(hop=>hop.Id!=selected.Id)){detailed.Add(JumpServer.From(selected));jump.Clear();}};hopActions.Children.Add(addHop);
         var upHop=Button("上移");upHop.Click+=(_,_)=>{if(route.SelectedItem is JumpServer selected&&detailed.IndexOf(selected)>0)detailed.Move(detailed.IndexOf(selected),detailed.IndexOf(selected)-1);};hopActions.Children.Add(upHop);
+        var downHop=Button("下移");downHop.Click+=(_,_)=>{if(route.SelectedItem is JumpServer selected&&detailed.IndexOf(selected)<detailed.Count-1)detailed.Move(detailed.IndexOf(selected),detailed.IndexOf(selected)+1);};hopActions.Children.Add(downHop);
         var removeHop=Button("移除");removeHop.Click+=(_,_)=>{if(route.SelectedItem is JumpServer selected)detailed.Remove(selected);};hopActions.Children.Add(removeHop);
         var manageHops=Button("跳板机管理…");manageHops.Click+=(_,_)=>{new JumpManagerWindow{Owner=this}.ShowDialog();library.ItemsSource=JumpLibrary.Load();};hopActions.Children.Add(manageHops);
         var advanced=Section("SSH 配置与高级选项","未显式填写的连接参数由 Windows OpenSSH 解析，包括 Host、Include 和通配规则。",true);
@@ -89,12 +92,13 @@ public sealed class ProfileDialog : Window
             var p=new ServerProfile{Id=original?.Id??Guid.NewGuid(),Name=name.Text.Trim(),Group=group.Text.Trim(),Host=host.Text.Trim(),User=user.Text.Trim(),Port=Number(port),KeyFile=key.Text.Trim(),JumpHost=jumpValue,ConfigFile=config.Text.Trim(),Authentication=(AuthenticationMode)mode.SelectedIndex,KeepAlive=keep.IsChecked==true,Compression=compression.IsChecked,DebugLogging=debug.IsChecked==true,ConnectTimeout=Number(timeout)};
             p.DetailedJumps=new ValueList<JumpServer>(detailed);p.HistoryLogging=(SessionLogging)logPolicy.SelectedIndex;p.Proxy=(SshNetworkProxy)proxyMode.SelectedIndex;p.ProxyHost=proxyHost.Text.Trim();p.ProxyPort=Number(proxyPort);p.X11=(X11Mode)x11.SelectedIndex;p.XDisplay=display.Text.Trim();p.Forwards=forwards.Read();p.TabFontFamily=tabFont.Text.Trim();p.TabFontSize=Number(tabSize);p.TabAppearance=overrideColors.IsChecked==true?new TerminalAppearance{Preset=TerminalAppearance.PresetIds[Math.Max(0,tabPreset.SelectedIndex)],Foreground=tabFg.Text.Trim(),Background=tabBg.Text.Trim()}:null;p.Validate();return p;
         }
+        testConnection.Click+=(_,_)=>{try{new SshConnectionTestWindow(Read(),password.Password){Owner=this}.ShowDialog();}catch(Exception ex){error.Text=ex.Message;}};
         void Finish(bool open){try{Result=Read();SuppliedPassword=mode.SelectedIndex!=2?password.Password:"";PasswordToSave=rememberPassword.IsChecked==true?SuppliedPassword:"";ClearSavedPassword=clearPassword.IsChecked==true;ConnectRequested=open;DialogResult=true;}catch(Exception ex){error.Text=ex.Message;scroll.ScrollToBottom();}}
         Closed+=(_,_)=>password.Clear();
         save.Click+=(_,_)=>Finish(false);connect.Click+=(_,_)=>Finish(true);
         check.Click+=async(_,_)=>{
             check.IsEnabled=false;
-            try{var output=await SshTools.Evaluate(Read());var window=new Window{Owner=this,Title=L10n.T("SSH 有效配置（未建立连接）"),Width=650,Height=460,WindowStartupLocation=WindowStartupLocation.CenterOwner,Content=new TextBox{Text=output,IsReadOnly=true,FontFamily=new FontFamily("Consolas"),Margin=new Thickness(18),VerticalScrollBarVisibility=ScrollBarVisibility.Auto,TextWrapping=TextWrapping.Wrap}};window.ShowDialog();}
+            try{var output=await SshTools.Evaluate(Read());var window=ManagementActions.Text(this,L10n.T("SSH 有效配置（未建立连接）"),output,650,460);window.ShowDialog();}
             catch(Exception ex){error.Text=ex.Message;scroll.ScrollToBottom();}finally{check.IsEnabled=true;}
         };
     }
@@ -110,7 +114,9 @@ public sealed class AliasPicker : Window
         Title=L10n.T("导入 SSH 配置");Width=440;Height=500;WindowStartupLocation=WindowStartupLocation.CenterOwner;
         var root=new DockPanel();Content=root;
         var label=new TextBlock{Text="选择要导入的 Host 别名；连接参数继续由 OpenSSH 读取。",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(18)};DockPanel.SetDock(label,Dock.Top);root.Children.Add(label);
-        var button=new Button{Content="导入所选别名",Margin=new Thickness(18),Style=(Style)FindResource("PrimaryButton")};DockPanel.SetDock(button,Dock.Bottom);root.Children.Add(button);
+        var actions=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(18)};DockPanel.SetDock(actions,Dock.Bottom);root.Children.Add(actions);
+        var cancel=new Button{Content="取消",IsCancel=true,Margin=new Thickness(0,0,8,0)};cancel.Click+=(_,_)=>Close();actions.Children.Add(cancel);
+        var button=new Button{Content="导入所选别名",IsDefault=true,Style=(Style)FindResource("PrimaryButton")};actions.Children.Add(button);
         list.ItemsSource=aliases;list.SelectAll();root.Children.Add(list);button.Click+=(_,_)=>{if(list.SelectedItems.Count>0)DialogResult=true;};
     }
 }

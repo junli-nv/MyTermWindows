@@ -21,6 +21,7 @@ public static class CoreChecks
             ProfileChecks.Run(Check);
             CodexChecks.Run(Check);
             SshFeatureChecks.Run(Check);
+            SshKeyPermissionChecks.Run(Check);
             SshConfigChecks.Run(Check);
             SettingsChecks.Run(Check);
             InputChecks.Run(Check);
