@@ -1,0 +1,97 @@
+using System.Diagnostics;
+using System.IO;
+using System.Text.RegularExpressions;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+namespace MyTerm.Windows;
+internal static class DesktopChecks
+{
+    public static async Task Run(Window owner,TerminalPane first,TerminalPane second)
+    {
+        var lines=new List<string>();var report=Path.Combine(AppContext.BaseDirectory,"desktop-details.txt");
+        void Check(bool ok,string name){if(!ok)throw new Exception(name);lines.Add("PASS "+name);File.WriteAllLines(report,lines);}
+        async Task<bool> Until(Func<Task<bool>> predicate,int seconds=9){var time=Stopwatch.StartNew();while(time.Elapsed.TotalSeconds<seconds){if(await predicate())return true;await Task.Delay(80);}return false;}
+        var original=SettingsStore.Current;
+        SettingsStore.Save(original with{CodexDirectory=Path.GetTempPath(),CodexProxyMode=CodexProxyMode.Http,CodexProxyHost="127.0.0.1",CodexProxyPort=12345});
+        var dialog=new SettingsWindow{Owner=owner};Exception? failure=null;
+        dialog.Loaded+=(_,_)=>{
+            try{
+                var navigation=(ListBox)dialog.FindName("settingsCategories");
+                Check(navigation.Items.Count==7,"settings has mintty-style categories");
+                for(int i=0;i<7;i++){navigation.SelectedIndex=i;dialog.UpdateLayout();}
+                ((ComboBox)dialog.FindName("appTheme")).SelectedIndex=1;
+                ((ComboBox)dialog.FindName("terminalTheme")).SelectedIndex=0;
+                ((ComboBox)dialog.FindName("terminalFont")).Text="Consolas";
+                ((TextBox)dialog.FindName("terminalSize")).Text="18";
+                ((TextBox)dialog.FindName("terminalScrollback")).Text="16000";
+                ((ComboBox)dialog.FindName("terminalCursor")).SelectedIndex=1;
+                ((CheckBox)dialog.FindName("cursorBlink")).IsChecked=false;
+                ((ComboBox)dialog.FindName("localShell")).SelectedIndex=1;
+                navigation.SelectedIndex=2;dialog.UpdateLayout();
+                Capture(dialog,Path.Combine(AppContext.BaseDirectory,"settings-smoke.png"));
+                ((Button)dialog.FindName("saveSettings")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            }catch(Exception ex){failure=ex;dialog.Close();}
+        };
+        var saved=dialog.ShowDialog();if(failure!=null)throw failure;
+        Check(saved==true&&SettingsStore.Current.FontSize==18,"settings dialog saves through real controls");
+        Check(SettingsStore.Current.CodexProxyPort==12345&&SettingsStore.Current.CodexDirectory==Path.GetTempPath(),"ordinary settings save preserves separate Codex configuration");
+        Check(SettingsStore.LoadFrom(SettingsStore.FilePath)==SettingsStore.Current,"settings survive reload");
+        Check(await Until(async()=>{var a=await first.ReadOptions();var b=await second.ReadOptions();return a.GetProperty("fontSize").GetInt32()==18&&b.GetProperty("fontSize").GetInt32()==18&&a.GetProperty("scrollback").GetInt32()==16000&&a.GetProperty("cursorStyle").GetString()=="bar"&&!a.GetProperty("cursorBlink").GetBoolean()&&a.GetProperty("background").GetString()=="#FAFAFC";}),"font, buffer, cursor and theme apply to both live tabs");
+        var draft=new SettingsWindow{Owner=owner};
+        draft.Loaded+=(_,_)=>{
+            try{
+                ((TextBox)draft.FindName("terminalSize")).Text="27";
+                ((Button)draft.FindName("restoreSettings")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Check(SettingsStore.Current.FontSize==18&&((TextBox)draft.FindName("terminalSize")).Text=="12","restore defaults does not apply before save");
+            }catch(Exception ex){failure=ex;}
+            draft.DialogResult=false;
+        };
+        draft.ShowDialog();if(failure!=null)throw failure;
+        Check(SettingsStore.Current.FontSize==18,"cancel preserves current settings");
+        var keys=await first.EvaluateForCheck(@"(()=>{
+            const e=(code,ctrlKey=false,shiftKey=false,altKey=false)=>({code,ctrlKey,shiftKey,altKey,metaKey:false});
+            const action=window.mytermKeyAction;
+            return action(e('Insert',true))==='copy'&&action(e('Insert',false,true))==='paste'&&
+            action(e('KeyC',true))===null&&action(e('KeyV',true))===null&&
+            action(e('KeyC',true,true))===null&&action(e('PageUp',false,true))==='pageUp'&&
+            action(e('Equal',true))==='zoomIn'&&action(e('ContextMenu'))==='menu'&&
+            action(e('Tab',true))==='nextTab'&&action(e('Tab',true,true))==='previousTab'&&
+            action(e('KeyW',true))===null&&action(e('KeyW',true,true))==='closeTab'&&
+            action(e('KeyV',true),{...preferences,windowsClipboardShortcuts:true})==='paste'&&
+            action(e('KeyC',true,true),{...preferences,windowsClipboardShortcuts:true})==='interrupt';
+        })()");
+        Check(keys=="true","mintty clipboard, scrolling, zoom and optional Windows key mappings");
+        await first.PasteText(string.Join("\r\n",Enumerable.Range(1,120).Select(i=>"echo PASTE_"+i+"_中文"))+"\r\n");
+        var pasteComplete=await Until(async()=>Regex.Matches(await first.ReadScreen(),@"(?m)^PASTE_[0-9]+_中文\s*$").Count==120);
+        if(!pasteComplete)File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"paste-failure.txt"),await first.ReadScreen());
+        Check(pasteComplete,"120-line CRLF paste executes and renders every line");
+        first.SendInput("for /L %i in (1,1,4000) do @echo OUTPUT_%i_中文\r");
+        Check(await Until(async()=>Regex.Matches(await first.ReadScreen(),@"(?m)^OUTPUT_[0-9]+_中文\s*$").Count==4000,14),"4000 numbered Unicode output lines render without gaps");
+        var rendered=await first.ReadScreen();
+        var ids=Regex.Matches(rendered,@"(?m)^OUTPUT_([0-9]+)_中文\s*$").Select(m=>int.Parse(m.Groups[1].Value)).ToHashSet();
+        Check(ids.SetEquals(Enumerable.Range(1,4000)),"output sequence contains every numbered line");
+        var wrapped="WRAPPED_"+string.Concat(Enumerable.Repeat("中文abc😀",80))+"_END";
+        first.SendInput("echo "+wrapped+"\r");
+        async Task<bool> HasLogicalLine(){var literal=System.Text.Json.JsonSerializer.Serialize(wrapped);return await first.EvaluateForCheck("(()=>{terminal.selectAll();const value=terminal.getSelection();terminal.clearSelection();return value.includes("+literal+");})()")=="true";}
+        if(!await Until(HasLogicalLine)){
+            File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"wrap-screen.txt"),await first.ReadScreen());
+            File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"wrap-buffer.json"),await first.EvaluateForCheck("JSON.stringify(Array.from({length:terminal.buffer.active.length},(_,i)=>({text:terminal.buffer.active.getLine(i)?.translateToString(true),wrapped:terminal.buffer.active.getLine(i)?.isWrapped})).slice(-30))"));
+            throw new Exception("wrapped Chinese and emoji copy as one logical line");
+        }
+        Check(true,"wrapped Chinese and emoji copy as one logical line");
+        double width=owner.Width;owner.Width=1000;await Task.Delay(500);
+        Check(await Until(HasLogicalLine),"resize preserves wrapped Unicode output and copy boundaries");owner.Width=width;
+        second.SendInput("echo FINAL_OUTPUT_BEFORE_EXIT&exit 0\r");
+        Check(await Until(()=>Task.FromResult(second.Stopped)),"session exit waits until output is drained");
+        Check((await second.ReadScreen()).Contains("FINAL_OUTPUT_BEFORE_EXIT"),"final output remains visible after exit");
+        SettingsStore.Save(original);
+        Check(SettingsStore.Current.LocalShell==LocalShell.WindowsPowerShell,"test settings restored in isolated test file");
+    }
+    internal static void Capture(Window window,string path)
+    {
+        window.UpdateLayout();var target=new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth),(int)Math.Ceiling(window.ActualHeight),96,96,PixelFormats.Pbgra32);
+        target.Render(window);var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(target));using var file=File.Create(path);encoder.Save(file);
+    }
+}

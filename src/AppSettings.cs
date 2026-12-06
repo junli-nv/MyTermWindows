@@ -1,0 +1,112 @@
+using System.IO;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+namespace MyTerm.Windows;
+public enum AppTheme { System, Light, Dark }
+public enum TerminalTheme { FollowApplication, Dark, Light }
+public enum LocalShell { WindowsPowerShell, CommandPrompt, PowerShell7 }
+public enum TerminalCursor { Block, Bar, Underline }
+public enum RightClickAction { Menu, Paste, Enter }
+public enum ScrollModifier { Shift, Alt, Control, Off }
+public enum CodexProxyMode { Inherited, Http, Socks5 }
+public sealed record AppSettings
+{
+    public AppTheme Theme {get;init;}=AppTheme.System;
+    public TerminalTheme TerminalTheme {get;init;}=TerminalTheme.Dark;
+    public string FontFamily {get;init;}="Lucida Console";
+    public int FontSize {get;init;}=12;
+    public int Scrollback {get;init;}=10000;
+    public bool CursorBlink {get;init;}=true;
+    public TerminalCursor CursorStyle {get;init;}=TerminalCursor.Block;
+    public LocalShell LocalShell {get;init;}=LocalShell.WindowsPowerShell;
+    public string LocalDirectory {get;init;}="";
+    public string CodexExecutable {get;init;}="";
+    public string CodexDirectory {get;init;}="";
+    public CodexProxyMode CodexProxyMode {get;init;}
+    public string CodexProxyHost {get;init;}="127.0.0.1";
+    public int CodexProxyPort {get;init;}
+    public string CodexProxyUsername {get;init;}="";
+    public string CodexProxyPasswordProtected {get;init;}="";
+    public bool ConfirmClose {get;init;}=true;
+    public bool CloseOnExit {get;init;}=false;
+    public bool CopyOnSelect {get;init;}=true;
+    public bool MiddleClickPaste {get;init;}=true;
+    public RightClickAction RightClick {get;init;}=RightClickAction.Menu;
+    public bool ClipboardShortcuts {get;init;}=true;
+    public bool CtrlShiftShortcuts {get;init;}=false;
+    public bool WindowsClipboardShortcuts {get;init;}=false;
+    public bool ZoomShortcuts {get;init;}=true;
+    public bool ZoomMouse {get;init;}=true;
+    public bool ShowScrollbar {get;init;}=true;
+    public bool ScrollOnInput {get;init;}=true;
+    public ScrollModifier ScrollModifier {get;init;}=ScrollModifier.Shift;
+    public bool TerminalIsDark(bool appDark)=>TerminalTheme switch{TerminalTheme.Dark=>true,TerminalTheme.Light=>false,_=>appDark};
+    public void Validate()
+    {
+        if(!Enum.IsDefined(Theme)||!Enum.IsDefined(TerminalTheme)||!Enum.IsDefined(LocalShell)||!Enum.IsDefined(CursorStyle)||!Enum.IsDefined(RightClick)||!Enum.IsDefined(ScrollModifier))
+            throw new ArgumentException("设置包含不支持的选项。");
+        if(string.IsNullOrWhiteSpace(FontFamily)||FontFamily.Length>100||FontFamily.Any(char.IsControl))
+            throw new ArgumentException("请选择有效的终端字体。");
+        if(FontSize is <8 or >40)throw new ArgumentException("字号须为 8–40 的整数。");
+        if(Scrollback is <500 or >100000)throw new ArgumentException("滚动缓冲须为 500–100,000 行。");
+        if(LocalDirectory==null||LocalDirectory.Any(char.IsControl))throw new ArgumentException("起始目录无效。");
+        if(CodexExecutable==null||CodexDirectory==null||CodexExecutable.Any(char.IsControl)||CodexDirectory.Any(char.IsControl))throw new ArgumentException("Codex 路径无效。");
+        CodexProxy.Validate(this);
+        if(LocalDirectory.Length>0&&!Directory.Exists(ServerProfile.ExpandPath(LocalDirectory)))
+            throw new ArgumentException("本地终端起始目录不存在。");
+        if(!File.Exists(ShellPath))throw new ArgumentException("未找到所选 Shell；请先安装 PowerShell 7，或选择系统自带的 Shell。");
+    }
+    [JsonIgnore] public string WorkingDirectory=>LocalDirectory.Length==0?Environment.GetFolderPath(Environment.SpecialFolder.UserProfile):ServerProfile.ExpandPath(LocalDirectory);
+    [JsonIgnore] public string ShellPath=>LocalShell switch {
+        LocalShell.CommandPrompt=>Path.Combine(Environment.SystemDirectory,"cmd.exe"),
+        LocalShell.PowerShell7=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"PowerShell","7","pwsh.exe"),
+        _=>Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe")
+    };
+    [JsonIgnore] public string[] ShellArguments=>LocalShell==LocalShell.CommandPrompt?["/d"]:["-NoLogo"];
+}
+public static class SettingsStore
+{
+    private static readonly JsonSerializerOptions json=new(){WriteIndented=true,Converters={new JsonStringEnumConverter(allowIntegerValues:false)}};
+    public static AppSettings Current {get;private set;}=new();
+    public static string FilePath {get;private set;}=Path.Combine(ProfileStore.DirectoryPath,"settings.json");
+    public static string? LoadError {get;private set;}
+    public static event Action? Changed;
+    public static void Initialize(bool isolated=false)
+    {
+        LoadError=null;Current=new();
+        FilePath=isolated?Path.Combine(AppContext.BaseDirectory,"smoke-settings","settings.json"):Path.Combine(ProfileStore.DirectoryPath,"settings.json");
+        if(isolated)return;
+        try{Current=LoadFrom(FilePath);}catch(Exception ex){LoadError="设置读取失败，已暂用默认设置；原文件保留。"+Environment.NewLine+ex.Message;}
+    }
+    public static AppSettings LoadFrom(string path)
+    {
+        if(!File.Exists(path))return new();
+        if(new FileInfo(path).Length>65536)throw new InvalidDataException("设置文件过大。");
+        var value=JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path,Encoding.UTF8),json)??throw new InvalidDataException("设置文件为空。");
+        value.Validate();return value;
+    }
+    public static void SaveTo(AppSettings value,string path)
+    {
+        value.Validate();var full=Path.GetFullPath(path);Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        var temp=full+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try{File.WriteAllText(temp,JsonSerializer.Serialize(value,json),new UTF8Encoding(false));File.Move(temp,full,true);}
+        finally{if(File.Exists(temp))File.Delete(temp);}
+    }
+    public static void Save(AppSettings value)
+    {
+        SaveTo(value,FilePath);Current=value;LoadError=null;Changed?.Invoke();
+    }
+}
+public static class TerminalPalette
+{
+    public static Dictionary<string,string> For(bool dark)=>dark?new(){
+        ["background"]="#000000",["foreground"]="#BFBFBF",["cursor"]="#BFBFBF",["selectionBackground"]="#334D70",
+        ["black"]="#000000",["red"]="#BF0000",["green"]="#00BF00",["yellow"]="#BFBF00",
+        ["blue"]="#0000BF",["magenta"]="#BF00BF",["cyan"]="#00BFBF",["white"]="#BFBFBF"
+    }:new(){
+        ["background"]="#FAFAFC",["foreground"]="#252529",["cursor"]="#007AFF",["selectionBackground"]="#C7DDFA",
+        ["black"]="#252529",["red"]="#B42318",["green"]="#187340",["yellow"]="#946200",
+        ["blue"]="#155CC4",["magenta"]="#8540A6",["cyan"]="#087D8B",["white"]="#D8DBE2"
+    };
+}
