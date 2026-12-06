@@ -8,7 +8,7 @@ Use Windows x64, .NET SDK 10, Windows OpenSSH Client and WebView2 Runtime. Depen
 
 ```powershell
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v0.6.1
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.0.0
 ./build/install-local.ps1
 ./run.ps1
 ```
@@ -46,8 +46,23 @@ Preserve SFTP temporary staging, atomic replacement capability checks, protocol 
 
 Run the published executable with `--self-test` for core/native checks and `--smoke-test` from an interactive desktop for WebView2/UI checks. Reports are written beside the executable; use a disposable output directory. Optional administrative `--ssh-integration <WindowsUser>` uses temporary loopback sshd instances and ephemeral keys without changing the system SSH service. See [validation](VALIDATION.en.md).
 
-Add English resources for new Chinese UI strings. Preserve user data, filenames and terminal output verbatim. `build/import-locales.ps1` needs a local macOS reference checkout; normal builds do not.
+Add English resources for new Chinese UI strings. Preserve user data, filenames and terminal output verbatim. `build/check-locales.ps1` validates the checked-in standalone translation dictionaries.
 
-Publish only to the separate MyTermWindows repository; the macOS reference is read-only. Portable packages must include Locales, Terminal, Docs, helpers, native DLLs and licenses. Package evidence separately, record SHA256 hashes and check the [parity matrix](PARITY.en.md). Credentials/publication state never belong in source. The owner-specific GitHub uploader is intentionally excluded from source releases.
+Publish only to the independent MyTermWindows repository. Portable packages must include Locales, Terminal, Docs, helpers, native DLLs and licenses. Package evidence separately, record SHA256 hashes and check the [parity matrix](PARITY.en.md). Credentials/publication state never belong in source. The owner-specific GitHub uploader is intentionally excluded from source releases.
 
 Windows jump paths use SshJumpProxy.cs via the askpass helper: quote native child arguments and directly inherit duplicated binary stdio handles. This avoids implicit OpenSSH ProxyJump splitting -F paths containing spaces. Create suspended, assign the kill-on-close job, then resume. Preserve original credential scopes and first-hop proxy behavior.
+
+## Mandatory SSH jump acceptance
+
+SSH multi-level jumping is required. Do not declare a feature fixed/completed from configuration parsing, a successful jump-host login, or a successful connection probe alone. Reproduce the reported failure, retain the failing regression, and verify the corrected published portable executable through the production path: SshAuthentication → trzsz wrapper → ConPTY → ProxyCommand helper → ordered jump hosts → destination terminal.
+
+Cover single, two and three jump hosts; both native alias routes and the saved detailed jump-host library; explicit per-hop identities and space-containing configuration/install paths. Check actual destination authentication, terminal output and interactive input/response, reconnect, cancellation and child-process cleanup. Preserve host-key checking and first-hop proxy routing. Test failures must be investigated and rerun after a concrete correction; never substitute a weaker check or report completion with the reported failure unresolved.
+
+Use isolated loopback SSH servers and synthetic credentials first. Customer infrastructure may only be used for a specifically authorized test and must never become an automated regression fixture. Report exactly what was tested, the results, and remaining unverified behavior. Publish matching source, portable binaries and evidence, replace the local installation safely, and keep Chinese/English documentation in sync.
+## Independent Windows development and version policy
+
+MyTermWindows is a standalone Windows project. Its roadmap, configuration/data formats, releases and versions evolve independently. Do not inspect, synchronize or align another platform repository unless explicitly requested. Historical parity audits remain archival evidence, not current requirements. All translations needed to build are checked into src/Locales; build/check-locales.ps1 reads only this repository and never imports another project.
+
+Stable releases begin with 1.0.0. Use major.minor.patch, with minor and patch each in 0..12. After 1.0.12 use 1.1.0; after 1.12.12 use 2.0.0. The project rejects out-of-range minor/patch values during build. Do not infer this project's version from any other platform.
+
+Local terminal defaults, Cygwin root and optional WSL distribution live in AppSettings. Preserve child-only Cygwin environment settings when duplicating a session. Use installed Cygwin for real rendered-shell regression when available. WSL argument/config tests are not proof of Linux-session support; record actual availability and do not automatically install distributions or change system defaults.

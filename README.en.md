@@ -1,4 +1,4 @@
-# MyTerm Windows 0.6.1 user guide
+# MyTerm Windows 1.0.0 user guide
 
 [简体中文](README.zh-CN.md) · [Development guide](docs/DEVELOPMENT.en.md) · [Configuration checklist](docs/PARITY.en.md)
 
@@ -101,7 +101,7 @@ Menus are ordered Configuration, Session, Edit, View, Help. Configuration contai
 
 SSH tabs bundle official MIT-licensed trzsz-go 1.2.1. Run remote `trz` to upload or `tsz file` to download; install compatible trzsz commands on the remote host first. File/directory pickers and protocol progress come from the bundled component. Use the SSH terminal context menu to upload selected files/folders; confirm an empty shell prompt because the drag-upload protocol clears unsubmitted input and runs remote trz. Ctrl+C cancels the protocol. A jump server tmux may require `trzsz --relay ssh ...` on the onward connection. This is trzsz support, not ZMODEM support. Windows ZMODEM and physical tmux/device combinations remain unverified.
 
-## 0.6.1 SSH and dialog fixes
+## 1.0.0 SSH and dialog fixes
 
 Use **Configuration → SSH private-key permissions** (also available from the key manager and connection editor) to inspect a private key and repair its owner/access rules for the current Windows account. The tool backs up the original ACL metadata under KeyPermissionBackups, does not change key contents and does not elevate automatically. Imported app-owned keys receive private access rules.
 
@@ -109,3 +109,12 @@ Authentication, connection-editor and Codex proxy password fields have a Show pa
 
 Use **Session → Test connection**, the connection editor or jump manager to authenticate through the configured SSH route. Detailed jump routes first test the first hop and its ability to reach the next SSH server, then authenticate to the destination through the complete chain. Native alias routes test the complete route. Tests execute no remote command and retain normal host-key verification. Multi-level chains remain supported; the editor shows their order with Move up/Move down controls.
 Language selection in Configuration → Settings → Language applies and saves immediately. Cancel/Close retains the language, while other unsaved settings remain unchanged. Restore defaults retains your current language.
+
+## Default local terminal, Cygwin and optional WSL
+
+Open Configuration → Settings → Terminal → Default local shell. Choose Windows PowerShell, Command Prompt, PowerShell 7, Cygwin Bash or WSL, then Save. New local terminal and Ctrl+T follow this preference. Session → New Cygwin terminal / New WSL terminal open that shell once without changing your default.
+
+Cygwin must already be installed. MyTerm detects registered installations and C:\cygwin64 / C:\cygwin, or accepts the root you choose (containing bin/bash.exe and bin/cygwin1.dll). Bash runs embedded with --login -i; no external mintty is used. PATH and TERM changes apply only to the shell process. A configured Windows starting directory is retained through login; blank uses Cygwin's home directory.
+
+WSL is optional and must have an installed distribution. Leave the distribution field blank for the system default or enter an installed name; Detect WSL distributions lists available names. The app checks availability before opening and never installs WSL or changes its default distribution. Requires a wsl.exe supporting --cd; blank starting directory uses Linux home. This machine has no usable WSL distribution, so actual Linux-session interaction is not yet verified. See https://learn.microsoft.com/en-us/windows/wsl/basic-commands and https://www.cygwin.com/cygwin-ug-net/setup-env.html.
+Application theme: Configuration → Settings → Theme and font. Follow Windows app color reads application mode, which can differ from system/taskbar mode. Choose Dark explicitly to use dark controls independently; terminal colors have a separate setting.

@@ -17,7 +17,7 @@ public sealed partial class MainWindow : Window
     private string? profileLoadError;
     private readonly Dictionary<Guid,SftpWindow> sftpWindows=[];
     private readonly List<CodexSshAssociation> codexAssociations=[];
-    private sealed class SessionTab { public Guid Id=Guid.NewGuid();public required TerminalPane Pane;public ServerProfile? Profile;public required string Title;public required Ellipse Dot;public required TextBlock Label;public required string Executable;public required string[] Arguments;public string? WorkingDirectory;public CodexLaunchEnvironment? CodexEnvironment;public SshAuthentication? Authentication;public SshForwardManager? Forwarding;public CodexSshAssociation? Association;public string? CodexAction;public string Status="正在启动"; }
+    private sealed class SessionTab { public Guid Id=Guid.NewGuid();public required TerminalPane Pane;public ServerProfile? Profile;public required string Title;public required Ellipse Dot;public required TextBlock Label;public required string Executable;public required string[] Arguments;public string? WorkingDirectory;public IReadOnlyDictionary<string,string>? LocalEnvironment;public CodexLaunchEnvironment? CodexEnvironment;public SshAuthentication? Authentication;public SshForwardManager? Forwarding;public CodexSshAssociation? Association;public string? CodexAction;public string Status="正在启动"; }
     private SessionTab? Current=>tabs.SelectedItem is TabItem tab&&sessions.TryGetValue(tab,out var s)?s:null;
     public MainWindow(bool smoke=false)
     {
@@ -29,6 +29,8 @@ public sealed partial class MainWindow : Window
         view.Filter=o=>o is ServerProfile p&&(p.DisplayName+" "+p.Endpoint+" "+p.Group).Contains(search.Text,StringComparison.OrdinalIgnoreCase);
         servers.ItemsSource=profiles;search.TextChanged+=(_,_)=>view.Refresh();
         Title="MyTerm "+System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3);
+        newWslMenu.Click+=(_,_)=>OpenLocal(SettingsStore.Current with{LocalShell=LocalShell.Wsl});
+        newCygwinMenu.Click+=(_,_)=>OpenCygwin();
         settingsButton.Click+=(_,_)=>OpenSettings();
         codexSettingsMenu.Click+=(_,_)=>OpenCodexSettings();
         toggleToolbarMenu.Click+=(_,_)=>commandToolbar.Visibility=toggleToolbarMenu.IsChecked?Visibility.Visible:Visibility.Collapsed;
@@ -94,7 +96,7 @@ public sealed partial class MainWindow : Window
         connectionTestMenu.IsEnabled=Current?.Profile!=null||servers.SelectedItem is ServerProfile;
         SetStatus(Current?.Status??profileLoadError??"就绪");
     }
-    private TerminalPane Open(string title,string executable,string[] args,ServerProfile? profile=null,string? workingDirectory=null,CodexLaunchEnvironment? codexEnvironment=null,string? codexAction=null,SshAuthentication? authentication=null,CodexSshAssociation? association=null)
+    private TerminalPane Open(string title,string executable,string[] args,ServerProfile? profile=null,string? workingDirectory=null,CodexLaunchEnvironment? codexEnvironment=null,string? codexAction=null,SshAuthentication? authentication=null,CodexSshAssociation? association=null,IReadOnlyDictionary<string,string>? localEnvironment=null)
     {
         var tab=new TabItem();var dot=new Ellipse{Width=6,Height=6,Fill=Brushes.Gray,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,7,0)};
         L10n.Exclude(tab);
@@ -104,7 +106,7 @@ public sealed partial class MainWindow : Window
         header.Children.Add(dot);header.Children.Add(label);
         var close=new Button{Content="×",Padding=new Thickness(5,0,5,0),MinHeight=21,Margin=new Thickness(10,0,0,0),Style=(Style)FindResource("GhostButton"),ToolTip="关闭会话"};close.Click+=(_,_)=>CloseTab(tab);
         header.Children.Add(close);tab.Header=header;
-        var info=new SessionTab{Pane=null!,Profile=profile,Title=title,Dot=dot,Label=label,Executable=executable,Arguments=args.ToArray(),WorkingDirectory=workingDirectory??(profile==null?SettingsStore.Current.WorkingDirectory:null),CodexEnvironment=codexEnvironment,CodexAction=codexAction,Authentication=authentication,Association=association};sessions[tab]=info;
+        var info=new SessionTab{Pane=null!,Profile=profile,Title=title,Dot=dot,Label=label,Executable=executable,Arguments=args.ToArray(),WorkingDirectory=workingDirectory??(profile==null?SettingsStore.Current.WorkingDirectory:null),CodexEnvironment=codexEnvironment,CodexAction=codexAction,Authentication=authentication,Association=association,LocalEnvironment=localEnvironment};sessions[tab]=info;
         var tabMenu=new ContextMenu();
         AddMenu(tabMenu,"重命名标签页…",()=>RenameTab(tab));
         AddMenu(tabMenu,"复制会话",()=>DuplicateSession(tab));
@@ -119,7 +121,7 @@ public sealed partial class MainWindow : Window
     private TerminalPane CreatePane(TabItem tab,string exe,string[] args)
     {
         var info=sessions[tab];
-        var pane=new TerminalPane(exe,args,s=>{info.Status=s;tab.ToolTip=info.Title+"\n"+(info.Profile?.Endpoint is string endpoint?endpoint+"\n":"")+s;if(tabs.SelectedItem==tab)UpdateWorkspace();},info.WorkingDirectory,info.Authentication?.Environment??info.CodexEnvironment?.Variables,info.Profile!=null,info.CodexEnvironment!=null,info.Profile?.HistoryLogging??SessionLogging.FollowGlobal,info.Profile);
+        var pane=new TerminalPane(exe,args,s=>{info.Status=s;tab.ToolTip=info.Title+"\n"+(info.Profile?.Endpoint is string endpoint?endpoint+"\n":"")+s;if(tabs.SelectedItem==tab)UpdateWorkspace();},info.WorkingDirectory,info.Authentication?.Environment??info.CodexEnvironment?.Variables??info.LocalEnvironment,info.Profile!=null,info.CodexEnvironment!=null,info.Profile?.HistoryLogging??SessionLogging.FollowGlobal,info.Profile);
         pane.SettingsRequested+=OpenSettings;
         pane.WindowActionRequested+=action=>{if(action=="fullscreen")ToggleFullscreen();else if(action=="newLocal")OpenLocal();else if(action=="nextTab")SwitchTab(1);else if(action=="previousTab")SwitchTab(-1);else if(action=="closeTab")CloseTab(tab);};
         pane.Started+=()=>{info.Dot.Fill=new SolidColorBrush(Color.FromRgb(72,180,132));};
@@ -141,7 +143,7 @@ public sealed partial class MainWindow : Window
         if(info.CodexAction!=null){OpenCodex(info.CodexAction,info.WorkingDirectory);return;}
         if(info.Association!=null){AppDialog.Show(this,"请从 Codex 接入选择 SSH 目标以创建新的关联。","Codex SSH 接入");return;}
         if(info.Profile!=null){Connect(info.Profile);return;}
-        try{Open(info.Title,info.Executable,info.Arguments,info.Profile is null?null:info.Profile with{},info.WorkingDirectory);}
+        try{Open(info.Title,info.Executable,info.Arguments,info.Profile is null?null:info.Profile with{},info.WorkingDirectory,localEnvironment:info.LocalEnvironment);}
         catch(Exception ex){AppDialog.Show(this,ex.Message,"无法复制会话",MessageBoxButton.OK,MessageBoxImage.Warning);}
     }
     private void RenameTab(TabItem tab)
@@ -189,7 +191,9 @@ public sealed partial class MainWindow : Window
         }catch(Exception ex){environment?.Dispose();AppDialog.Show(this,ex.Message,"无法启动 Codex",MessageBoxButton.OK,MessageBoxImage.Warning);return false;}
     }
     private void OpenSftp(){var profile=Current?.Profile??servers.SelectedItem as ServerProfile;if(profile==null){AppDialog.Show(this,"请先选择服务器或切换到 SSH 标签。","SFTP 文件传输");return;}if(sftpWindows.TryGetValue(profile.Id,out var existing)){existing.Activate();return;}var window=new SftpWindow(profile){Owner=this};sftpWindows.Add(profile.Id,window);window.Closed+=(_,_)=>sftpWindows.Remove(profile.Id);window.Show();}
-    private void OpenLocal(){try{var settings=SettingsStore.Current;settings.Validate();Open("本地终端 "+(++sequence),settings.ShellPath,settings.ShellArguments);}catch(Exception ex){AppDialog.Show(this,ex.Message,"无法打开本地终端");}}
+    private void OpenLocal()=>OpenLocal(SettingsStore.Current);
+    private void OpenCygwin()=>OpenLocal(SettingsStore.Current with{LocalShell=LocalShell.Cygwin});
+    private async void OpenLocal(AppSettings settings){try{settings.Validate();if(settings.LocalShell==LocalShell.Wsl)await WslIntegration.EnsureAvailable(settings);Open((settings.LocalShell switch{LocalShell.Cygwin=>"Cygwin ",LocalShell.Wsl=>"WSL ",_=>"本地终端 "})+(++sequence),settings.ShellPath,settings.ShellArguments,workingDirectory:settings.WorkingDirectory,localEnvironment:settings.LocalShell==LocalShell.Cygwin?CygwinIntegration.EnvironmentFor(settings):null);}catch(Exception ex){AppDialog.Show(this,ex.Message,"无法打开本地终端");}}
     private void Connect(){if(servers.SelectedItem is ServerProfile p)Connect(p);}
     private async void Connect(ServerProfile profile,string? suppliedPassword=null)
     {

@@ -8,7 +8,7 @@
 
 ```powershell
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v0.6.1
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.0.0
 ./build/install-local.ps1
 ./run.ps1
 ```
@@ -51,3 +51,18 @@ MCP 使用随机凭据和 CurrentUserOnly 管道，每次仅暴露一个所选 S
 只发布到独立 MyTermWindows 仓库，macOS 仓库只读。发行包带齐 Locales、Terminal、Docs、辅助 EXE、原生 DLL、许可证；验证另打包并记录 SHA256。宣称兼容前检查[对照表](PARITY.zh-CN.md)。凭据和发布状态不进源码；所有者专用上传脚本也不上传。
 
 Windows 跳板由 SshJumpProxy.cs 经认证辅助程序转接：正确引用原生参数，直接继承复制的二进制标准句柄，避免 OpenSSH 隐式 ProxyJump 拆分带空格的 -F 路径。子进程先挂起、绑定退出即终止的 Job，再恢复；保留原密码身份和首跳代理。
+
+## SSH 跳板强制验收标准
+
+SSH 必须支持多级跳转。不能仅凭配置解析、跳板机登录成功或连接探测通过就宣称修复/完成。必须复现报告的故障、保留失败回归，并用最终发布的便携程序验证正式启动路径：SshAuthentication → trzsz 包装 → ConPTY → ProxyCommand 辅助程序 → 有序跳板链 → 目标终端。
+
+覆盖单级、二级、三级跳转，包含原生别名路径和已保存的详细跳板机库、每跳独立身份、含空格的配置/安装路径。验证实际目标认证、终端输出与输入响应、重新连接、取消及子进程清理；保留主机密钥校验和首跳代理。测试失败必须调查、作出具体修正后重跑，不能降级检查或在报告的故障未解决时宣布完成。
+
+优先使用隔离回环 SSH 服务器和合成凭据。客户主机只允许用于明确授权的那次测试，不能成为自动回归夹具。交付须准确记录实际测试内容、结果和未验证行为；发布匹配的源码/便携包/证据，安全替换本机程序，并同步维护中英文文档。
+## Windows 独立开发与版本规范
+
+MyTermWindows 是独立 Windows 项目。路线、配置/数据格式、发布与版本号各自发展；未经明确要求，不检查、同步或对齐其他平台仓库。旧功能对照审查仅作历史记录，不构成当前需求。构建所需翻译均保存在 src/Locales；build/check-locales.ps1 只读取本仓库，不导入其他项目。
+
+正式版从 1.0.0 开始，采用“主版本.小版本.补丁版本”，小版本号与补丁号均为 0..12。1.0.12 后为 1.1.0，1.12.12 后为 2.0.0。构建会拒绝超出范围的版本；版本号不跟随任何其他平台。
+
+默认本地 Shell、Cygwin 安装目录和可选 WSL 发行版保存在 AppSettings。复制会话须保留仅对子进程生效的 Cygwin 环境。存在 Cygwin 时用真实内嵌 Shell 回归。WSL 参数/配置测试不代表 Linux 会话已验证；须记录实际可用性，不自动安装发行版或修改系统默认设置。

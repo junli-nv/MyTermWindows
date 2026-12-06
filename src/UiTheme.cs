@@ -13,6 +13,7 @@ public static class UiTheme
     public static void Initialize(Application app)
     {
         app.Resources.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("/MyTerm.Windows;component/Theme.xaml",UriKind.Relative)});
+        app.Resources.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("/MyTerm.Windows;component/Theme.Controls.xaml",UriKind.Relative)});
         Apply();
         SettingsStore.Changed+=Apply;
         UserPreferenceChangedEventHandler systemChanged=(_,_)=>{

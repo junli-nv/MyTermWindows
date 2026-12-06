@@ -1,4 +1,4 @@
-# MyTerm Windows 0.6.1 使用说明
+# MyTerm Windows 1.0.0 使用说明
 
 [English](README.en.md) · [开发指南](docs/DEVELOPMENT.zh-CN.md) · [逐项配置对照](docs/PARITY.zh-CN.md)
 
@@ -91,10 +91,18 @@ SFTP 上传和下载现在都支持断开后续传。保留 `.myterm-part-*` 及
 
 -L/-R/-D 在主 SSH 登录后分别启动。通过“会话 → 端口转发管理…”或工具栏查看状态、禁用、重试；监听失败不关闭主终端，关闭主 SSH 会停止全部规则。Windows 使用独立 SSH 通道，沿用认证/跳板/代理配置，不宣称复用了 ControlMaster；额外交互认证可能再次提示。监听成功不代表目标服务可达。
 
-## 0.6.1 SSH 与窗口修复
+## 1.0.0 SSH 与窗口修复
 
 通过 **配置 → SSH 私钥权限…**（密钥管理和连接编辑中也有入口）检查并修复私钥所有者和访问权限。修复前将原 ACL 元数据备份到 KeyPermissionBackups，不修改私钥内容，不自动提权。导入到应用内的新密钥自动限制访问权限。
 
 认证、连接编辑和 Codex 代理密码框提供“显示密码”。密码管理可以主动查看所选记录；切换条目、窗口失焦或关闭时清除明文显示。更新密码提供“保存密码”按钮。各管理窗口补齐“完成/关闭”，SSH 别名导入提供“导入/取消”。
 
 通过 **会话 → 测试连接…**、连接编辑或跳板机管理执行实际认证测试。详细跳板链先验证首跳登录及到下一台 SSH 服务器的转发，再通过完整跳板链验证目标登录；原生别名路径整体测试。不执行远端命令，保留主机密钥验证。支持多级跳板，连接编辑器显示链路顺序并提供上移/下移。
+## 默认本地终端、Cygwin 与可选 WSL
+
+进入“配置 → 设置 → 终端 → 默认本地 Shell”，选择 Windows PowerShell、命令提示符、PowerShell 7、Cygwin Bash 或 WSL 后保存。“新建本地终端”和 Ctrl+T 使用该默认项。“会话 → 新建 Cygwin 终端 / 新建 WSL 终端”仅临时打开对应 Shell，不改变默认配置。
+
+Cygwin 需预先安装。自动检测注册安装路径及 C:\cygwin64 / C:\cygwin，也可选择包含 bin/bash.exe 和 bin/cygwin1.dll 的根目录。使用 --login -i 在应用内打开 Bash，不启动外部 mintty。PATH/TERM 仅对该子进程生效；设置了 Windows 起始目录时登录后仍保留该目录，留空使用 Cygwin 主目录。
+
+WSL 是可选项，需要已经安装的 Linux 发行版。发行版留空使用系统默认，也可填写已安装名称；“检测 WSL 发行版”显示可用列表。打开前检查可用性，不自动安装、不修改系统默认发行版。需要支持 --cd 的 wsl.exe；起始目录留空进入 Linux 主目录。本机没有可用 WSL 发行版，因此尚未验证真实 Linux 会话交互。官方说明：https://learn.microsoft.com/en-us/windows/wsl/basic-commands 与 https://www.cygwin.com/cygwin-ug-net/setup-env.html。
+应用主题：配置 → 设置 → 主题与字体。跟随 Windows 应用颜色读取应用模式，与系统/任务栏模式可以不同；可直接选择深色让应用独立使用深色控件，终端配色另有独立选项。

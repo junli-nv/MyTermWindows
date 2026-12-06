@@ -188,6 +188,7 @@ public sealed class TerminalPane : Grid, IDisposable
     private static void RefreshMemoryBudget(){foreach(var pane in activePanes.ToArray())if(!pane.disposed&&pane.ready&&!pane.Dispatcher.HasShutdownStarted)pane.Dispatcher.BeginInvoke(pane.ApplySettings);}
     public async Task<JsonElement> ReadOptions()=>JsonSerializer.Deserialize<JsonElement>(await browser.ExecuteScriptAsync("({fontSize:terminal.options.fontSize,scrollback:terminal.options.scrollback,cursorStyle:terminal.options.cursorStyle,cursorBlink:terminal.options.cursorBlink,background:terminal.options.theme.background})"));
     internal Task<string> EvaluateForCheck(string script)=>browser.ExecuteScriptAsync(script);
+    internal async Task CaptureForCheck(string path){using var stream=File.Create(path);await browser.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);}
     public Task PasteText(string text)=>browser.ExecuteScriptAsync("window.mytermPaste("+JsonSerializer.Serialize(text)+")");
     public void SendInput(string text)=>session.Write(text);
     public async Task<string> ReadScreen()

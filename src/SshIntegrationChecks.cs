@@ -13,9 +13,9 @@ public static class SshIntegrationChecks
     {
         var report=new StringBuilder();var servers=new List<Process>();var logs=new List<Task<string>>();
         string directory=Path.Combine(AppContext.BaseDirectory,"ssh-fixture-"+Guid.NewGuid().ToString("N"));
-        void Check(bool ok,string name){if(!ok)throw new Exception(name);report.AppendLine("PASS "+name);}
+        void Check(bool ok,string name){if(!ok)throw new Exception(name);report.AppendLine("PASS "+name);File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"ssh-integration-result.txt"),report.ToString());}
         try{
-            if(!WindowsIdentity.GetCurrent().IsSystem)throw new Exception("Isolated Windows sshd checks require SYSTEM; run via the temporary test task.");
+            // The fixture is loopback-only and runs under the invoking account; no service or scheduled task is installed.
             Directory.CreateDirectory(directory);
             var acl=new DirectorySecurity();acl.SetAccessRuleProtection(true,false);
             foreach(var sid in new[]{WellKnownSidType.LocalSystemSid,WellKnownSidType.BuiltinAdministratorsSid})acl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(sid,null),FileSystemRights.FullControl,InheritanceFlags.ContainerInherit|InheritanceFlags.ObjectInherit,PropagationFlags.None,AccessControlType.Allow));
@@ -66,6 +66,32 @@ public static class SshIntegrationChecks
                 EchoAuthenticated(proxied with{Host="inherited-target"},"real proxy combined with inherited jump route");
             }
             EchoAuthenticated(alias with{DetailedJumps=new([JumpServer.From(alias with{Id=Guid.NewGuid(),Host="gate-a"}),JumpServer.From(alias with{Id=Guid.NewGuid(),Host="gate-b"})])},"real detailed jump route preserves hop identities/configured keys");
+            void TerminalEcho(ServerProfile profile,string name){
+                using var authentication=SshAuthentication.Create(profile,owner).GetAwaiter().GetResult();
+                var launch=TrzszSupport.Wrap(SshTools.Executable,authentication.Arguments(false).Concat(["echo MYTERM_TERMINAL_ROUTE_OK"]).ToArray());
+                using var terminal=new ConPtySession();using var exited=new ManualResetEventSlim();var output=new StringBuilder();terminal.Output+=bytes=>{lock(output)output.Append(Encoding.UTF8.GetString(bytes));};terminal.Exited+=_=>exited.Set();
+                terminal.Start(launch.Executable,launch.Arguments,directory,authentication.Environment);
+                if(!exited.Wait(20000))throw new Exception(name+" timed out: "+output);
+                lock(output){if(!output.ToString().Contains("MYTERM_TERMINAL_ROUTE_OK"))throw new Exception(name+": "+output);}
+                Check(authentication.IsAuthenticated,name);
+            }
+            TerminalEcho(alias with{JumpHost="gate-a",DebugLogging=true},"trzsz terminal with authenticated single jump");
+            TerminalEcho(alias with{JumpHost="gate-a,gate-b"},"trzsz terminal with authenticated two-level jump");
+            TerminalEcho(alias with{JumpHost="gate-a,gate-b,gate-c"},"trzsz terminal with authenticated three-level jump");
+            TerminalEcho(alias with{DetailedJumps=new([JumpServer.From(alias with{Id=Guid.NewGuid(),Host="gate-a"})]),DebugLogging=true},"trzsz terminal with detailed single jump");
+            TerminalEcho(alias with{DetailedJumps=new([JumpServer.From(alias with{Id=Guid.NewGuid(),Host="gate-a"}),JumpServer.From(alias with{Id=Guid.NewGuid(),Host="gate-b"})])},"trzsz terminal with detailed two-level jump");
+            TerminalEcho(alias with{DetailedJumps=new([JumpServer.From(alias with{Id=Guid.NewGuid(),Host="gate-a"}),JumpServer.From(alias with{Id=Guid.NewGuid(),Host="gate-b"}),JumpServer.From(alias with{Id=Guid.NewGuid(),Host="gate-c"})])},"trzsz terminal with detailed three-level jump");
+            foreach(bool socks in new[]{false,true}){using var proxy=new LoopbackProxyFixture(socks,ports);TerminalEcho(alias with{JumpHost="gate-a,gate-b,gate-c",Proxy=socks?SshNetworkProxy.Socks5:SshNetworkProxy.Http,ProxyHost="127.0.0.1",ProxyPort=proxy.Port},"trzsz three-level terminal over "+(socks?"SOCKS5":"HTTP"));Check(proxy.Destinations.Contains(ports[0]),"terminal proxy reaches the first hop");}
+            int ActiveFixtureConnections()=>System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpConnections().Count(connection=>ports.Contains(connection.RemoteEndPoint.Port)&&connection.State==System.Net.NetworkInformation.TcpState.Established);
+            int baseline=ActiveFixtureConnections();
+            using(var authentication=SshAuthentication.Create(alias with{JumpHost="gate-a,gate-b,gate-c"},owner).GetAwaiter().GetResult()){
+                using var terminal=new ConPtySession();var launch=TrzszSupport.Wrap(SshTools.Executable,authentication.Arguments(false));terminal.Start(launch.Executable,launch.Arguments,directory,authentication.Environment);
+                var wait=Stopwatch.StartNew();while(!authentication.IsAuthenticated&&terminal.IsRunning&&wait.Elapsed<TimeSpan.FromSeconds(15))Thread.Sleep(50);
+                Check(authentication.IsAuthenticated&&terminal.IsRunning,"three-level terminal authenticates before cancellation");terminal.Dispose();
+                wait.Restart();while(ActiveFixtureConnections()>baseline&&wait.Elapsed<TimeSpan.FromSeconds(8))Thread.Sleep(80);
+                Check(ActiveFixtureConnections()<=baseline,"cancelling terminal closes all fixture jump TCP connections");
+            }
+            TerminalEcho(alias with{JumpHost="gate-a,gate-b,gate-c"},"three-level terminal reconnects after cancellation");
             var connected=SshConnectionProbe.Run(alias,owner,CancellationToken.None).GetAwaiter().GetResult();Check(connected.Success&&connected.Authenticated,"connection test authenticates without executing a remote command");
             var forwarded=SshConnectionProbe.Run(alias with{Host="gate-a"},owner,CancellationToken.None,"127.0.0.1",ports[2]).GetAwaiter().GetResult();Check(forwarded.Success&&forwarded.Forwarded,"jump test verifies authenticated forwarding and target SSH banner");
             using(var authentication=new SshAuthentication(alias,identity,owner)){
@@ -108,6 +134,12 @@ public static class SshIntegrationChecks
                 Check(prompt,"real password challenge, cancelled before submitting any password");
                 password.Dispose();Check(!password.IsRunning,"cancel authentication cleans SSH process");
             }
+            if(Environment.UserInteractive&&Process.GetCurrentProcess().SessionId>0){
+                SshTerminalDesktopCheck.Run(alias with{JumpHost="gate-a,gate-b"},Check,"two-level alias");
+                var desktopRoute=alias with{DetailedJumps=new([JumpServer.From(alias with{Id=Guid.NewGuid(),Host="gate-a"}),JumpServer.From(alias with{Id=Guid.NewGuid(),Host="gate-b"}),JumpServer.From(alias with{Id=Guid.NewGuid(),Host="gate-c"})])};
+                SshTerminalDesktopCheck.Run(desktopRoute,Check,"three-level library");
+                SshTerminalDesktopCheck.Run(desktopRoute,Check,"three-level reconnect");
+            }else report.AppendLine("SKIP rendered SSH terminal requires an interactive user session");
             report.AppendLine("ALL LIVE SSH CHECKS PASSED");
             return 0;
         }catch(Exception ex){report.AppendLine("FAIL "+ex);return 1;}

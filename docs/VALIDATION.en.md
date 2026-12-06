@@ -1,4 +1,4 @@
-# Windows 0.6.1 validation
+# Windows 1.0.0 validation
 
 [简体中文](VALIDATION.zh-CN.md) · [Development](DEVELOPMENT.en.md)
 
@@ -36,3 +36,14 @@ Desktop checks verify the exact Configuration / Session / Edit / View / Help men
 Language regression selects Chinese, English and System without saving, checks immediate UI and on-disk changes, preserves an invalid unrelated draft, and verifies Cancel/reopen retain the chosen language.
 
 The trzsz upload fixture waits for both final size and readable hash-equivalent contents: Windows may retain the receiver's exclusive file handle briefly after the final write.
+
+## 1.0.0 terminal jump fix
+
+Reproduced the production-path failure: Windows OpenSSH launches the GUI ProxyCommand helper with null stderr under trzsz/ConPTY. Duplicating that handle aborted the helper before the first jump, producing kex_exchange_identification / UNKNOWN port 65535 even though the redirected connection probe passed. The helper now attaches to the parent console, preserves binary stdin/stdout, recovers stderr and keeps the nested SSH child on that console. Headless callers have a valid NUL stderr fallback; native diagnostic writes cannot throw a secondary invalid-handle exception.
+
+The current-user loopback regression installs no SYSTEM task/service. It covers one/two/three alias or detailed library hops through authentication/trzsz/ConPTY/helper, HTTP/SOCKS5 at the first hop, cancellation closing all fixture TCP connections, and reconnect. Actual rendered WebView2 terminals execute input in the destination shell over a two-hop alias and three-hop library route, reconnect and close cleanly. Input echo cannot satisfy the independent output-line assertion. Captures use WebView2 preview because WPF bitmap capture cannot include the child browser surface.
+
+Fixture data is isolated from saved customer profiles. These tests use temporary loopback Windows OpenSSH and synthetic keys. They do not prove every remote server configuration or successful password-authenticated multihop login. See mandatory SSH acceptance criteria in the developer guide.
+Cygwin/WSL scope: core checks cover saved optional installation/distribution choices, missing explicit Cygwin refusal, WSL argument boundaries and UTF-16-list parsing. Desktop checks use the actual installed Cygwin Bash, an isolated HOME, a Unicode/space starting directory and executed output, then exit. WSL has no usable distribution on this machine; actual Linux shell interaction remains unverified.
+
+Theme checks separately exercise Dark, Light and Windows application-color System mode, with real dropdown/menu surface assertions and captures. Windows system/taskbar color can differ from application color; Follow Windows uses application color. Native OS file pickers remain OS-managed.

@@ -10,7 +10,7 @@ public sealed class SettingsWindow : Window
     private readonly ComboBox appTheme=new(),terminalTheme=new(),font=new(){IsEditable=true,IsTextSearchEnabled=true},cursor=new(),shell=new();
     private readonly CheckBox copyOnSelect=new(){Content="选中即复制"},middlePaste=new(){Content="中键粘贴（Shift+中键复制）"},clipboardKeys=new(){Content="Ctrl+Insert 复制 / Shift+Insert 粘贴"},ctrlShiftKeys=new(){Content="启用 Ctrl+Shift+C/V 复制粘贴"},windowsKeys=new(){Content="Windows 风格 Ctrl+C/V（Ctrl+Shift+C 中断）"},zoomKeys=new(){Content="Ctrl+加号 / 减号 / 0 缩放字号"},zoomMouse=new(){Content="Ctrl+滚轮缩放字号"},scrollbarVisible=new(){Content="显示右侧滚动条"},scrollOnInput=new(){Content="输入时滚动到底部"},closeOnExit=new(){Content="正常退出后自动关闭标签"};
     private readonly ComboBox rightClick=new(),scrollModifier=new(),language=new(){ItemsSource=new[]{"跟随系统","简体中文","English"}};
-    private readonly TextBox size=new(),scrollback=new(),directory=new();
+    private readonly TextBox size=new(),scrollback=new(),directory=new(),cygwinRoot=new(),wslDistribution=new();
     private readonly CheckBox blink=new(){Content="光标闪烁"},confirm=new(){Content="关闭仍在运行的会话前询问"};
     private readonly TextBlock error=new(){Foreground=Brushes.IndianRed,TextWrapping=TextWrapping.Wrap,MaxHeight=70};
     private readonly TextBlock sample=new(){Text="MyTerm > ssh production\n连接已建立 · 中文 / UTF-8\n$ echo Hello, Windows!\nHello, Windows!",LineHeight=25};
@@ -56,11 +56,11 @@ public sealed class SettingsWindow : Window
             host.Children.Add(view);pages.Add(view);return body;
         }
         var appearance=Page("外观","应用主题与终端配色可分别设置，保存后立即生效。");
-        appTheme.ItemsSource=new[]{"跟随 Windows","浅色","深色"};Named("appTheme",appTheme);
+        appTheme.ItemsSource=new[]{"跟随 Windows 应用颜色","浅色","深色"};Named("appTheme",appTheme);
         terminalTheme.ItemsSource=new[]{"跟随应用主题","深色","浅色"};Named("terminalTheme",terminalTheme);
         Field(appearance,"应用主题",appTheme);Field(appearance,"终端配色",terminalTheme);
         Field(appearance,"配色预设",palette);palette.SelectionChanged+=(_,_)=>{foreach(var field in new[]{foreground,background,cursorColor,cursorTextColor,selectionColor,selectionTextColor,ansiColors})field.Clear();UpdatePreview();};
-        appearance.Children.Add(Note("跟随 Windows 时，系统切换深浅色后 MyTerm 会同步更新。"));
+        appearance.Children.Add(Note("跟随 Windows 时以系统设置中的“应用模式”为准，系统模式与应用模式可以不同。"));
         var terminal=Page("文字","字体、光标与滚动缓冲会应用到已打开的终端，无需断开连接。");
         font.ItemsSource=Fonts.SystemFontFamilies.Select(f=>f.Source).Distinct().Order(StringComparer.CurrentCultureIgnoreCase).ToArray();Named("terminalFont",font);
         Field(appearance,"字体",font);Field(appearance,"字号（8–40）",Named("terminalSize",size));
@@ -82,8 +82,10 @@ public sealed class SettingsWindow : Window
         scrollModifier.ItemsSource=new[]{"Shift","Alt","Ctrl","关闭"};Named("scrollModifier",scrollModifier);Field(window,"滚动修饰键",scrollModifier);
         window.Children.Add(Note("配合方向键、PageUp / PageDown、Home / End 浏览历史输出。"));
         var general=Page("终端","本地 Shell 和起始目录用于新打开的本地终端。");
-        shell.ItemsSource=new[]{"Windows PowerShell","命令提示符（cmd）","PowerShell 7（需安装）"};Named("localShell",shell);
-        Field(general,"默认本地 Shell",shell);Field(general,"起始目录（留空使用用户目录）",Named("localDirectory",directory));
+        shell.ItemsSource=new[]{"Windows PowerShell","命令提示符（cmd）","PowerShell 7（需安装）","Cygwin Bash（需安装）","WSL（可选，需安装发行版）"};Named("localShell",shell);
+        Field(general,"默认本地 Shell",shell);Field(general,"Cygwin 安装目录（留空自动检测）",Named("cygwinRoot",cygwinRoot));
+        var cygwinActions=new WrapPanel();general.Children.Add(cygwinActions);Button findCygwin=new Button{Content="检测 Cygwin",Margin=new Thickness(0,4,8,8)},browseCygwin=new Button{Content="选择 Cygwin 目录…",Margin=new Thickness(0,4,0,8)};cygwinActions.Children.Add(findCygwin);cygwinActions.Children.Add(browseCygwin);findCygwin.Click+=(_,_)=>{cygwinRoot.Text=CygwinIntegration.ResolveRoot();error.Text=cygwinRoot.Text.Length>0?"":"未检测到 Cygwin，请选择安装目录。";};browseCygwin.Click+=(_,_)=>{var picker=new OpenFolderDialog{Title=L10n.T("选择 Cygwin 安装目录")};if(picker.ShowDialog(this)==true)cygwinRoot.Text=picker.FolderName;};general.Children.Add(Note("Cygwin 使用内嵌 Bash 登录终端；需自行安装，不会启动外部 mintty。"));
+        Field(general,"起始目录（留空使用用户目录）",Named("localDirectory",directory));Field(general,"WSL 发行版（留空使用默认）",Named("wslDistribution",wslDistribution));var detectWsl=new Button{Content="检测 WSL 发行版",HorizontalAlignment=HorizontalAlignment.Left};general.Children.Add(detectWsl);detectWsl.Click+=async(_,_)=>{detectWsl.IsEnabled=false;try{var names=await WslIntegration.Distributions();error.Text=names.Length==0?L10n.T("未检测到可用 WSL 发行版，请先安装 WSL 和 Linux 发行版。"):string.Join(", ",names);}catch(Exception ex){error.Text=ex.Message;}finally{detectWsl.IsEnabled=true;}};general.Children.Add(Note("WSL 为可选功能，使用已安装的发行版；不会自动安装或修改系统默认发行版。"));
         var browse=new Button{Content="选择目录…",HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,4,0,14)};
         general.Children.Add(browse);Named("confirmClose",confirm);window.Children.Add(confirm);Named("scrollOnInput",scrollOnInput);general.Children.Add(scrollOnInput);
         general.Children.Add(new TextBlock{Text="会话日志与历史",FontSize=16,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,22,0,10)});general.Children.Add(historyEnabled);general.Children.Add(historyCompressed);Field(general,"单会话最大行数",historyLines);Field(general,"历史内存预算（MiB；0 表示仅限制行数）",historyMemory);Field(general,"单文件上限（MiB）",historyFile);Field(general,"日志总容量（MiB）",historyTotal);general.Children.Add(Note("自动记录默认关闭。内存预算在终端间均分，是估算的回看内容限制，不是应用总内存上限。日志按未压缩数据轮转，总容量按磁盘实际大小清理旧记录。"));var openHistory=new Button{Content="管理会话日志…",HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,12,0,0)};general.Children.Add(openHistory);openHistory.Click+=(_,_)=>new HistoryWindow{Owner=this}.ShowDialog();
@@ -94,14 +96,14 @@ public sealed class SettingsWindow : Window
         var about=Page("关于","MyTerm for Windows");
         about.Children.Add(new Image{Source=new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/MyTerm.Windows;component/Assets/MyTerm.png")),Width=64,Height=64,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,18,0,12)});
         about.Children.Add(new TextBlock{Text="MyTerm Windows "+Assembly.GetExecutingAssembly().GetName().Version?.ToString(3),FontSize=17,FontWeight=FontWeights.SemiBold});
-        about.Children.Add(Note("WPF · Windows OpenSSH · ConPTY\n与 macOS MyTerm 使用相同的原版图标。"));
+        about.Children.Add(Note("WPF · Windows OpenSSH · ConPTY"));
         about.Children.Add(new TextBlock{Text="应用设置",FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,20,0,6)});
         about.Children.Add(new TextBox{Text=SettingsStore.FilePath,IsReadOnly=true,TextWrapping=TextWrapping.Wrap});
         about.Children.Add(Note("设置与 SSH 连接配置分开保存。密码和私钥内容不会写入应用设置。"));
         var openFolder=new Button{Content="打开配置目录",HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,10,0,0)};about.Children.Add(openFolder);
         openFolder.Click+=(_,_)=>{try{Process.Start(new ProcessStartInfo(ProfileStore.DirectoryPath){UseShellExecute=true});}catch(Exception ex){error.Text=ex.Message;}};
         var languagePage=Page("语言 / Language","选择后立即切换并自动保存，无需点击保存设置。关闭或取消设置窗口也会保留语言选择。");Field(languagePage,"界面语言 / Interface language",Named("interfaceLanguage",language));
-        var highlightingPage=Page("输出着色","按 macOS 规则配置关键词颜色，保持终端原文不变。");highlightingPage.Children.Add(highlightEditor);
+        var highlightingPage=Page("输出着色","配置关键词颜色，保持终端原文不变。");highlightingPage.Children.Add(highlightEditor);
         var jumpsPage=Page("跳板机管理","保存和复用跳板机配置，可在 SSH 连接中选择。");var manageJumps=new Button{Content="打开跳板机管理…",HorizontalAlignment=HorizontalAlignment.Left};jumpsPage.Children.Add(manageJumps);manageJumps.Click+=(_,_)=>new JumpManagerWindow{Owner=this}.ShowDialog();
         var keyPage=Page("SSH 密钥","管理应用内的 SSH 私钥副本与公钥。");var manageKeys=new Button{Content="打开 SSH 密钥管理…",HorizontalAlignment=HorizontalAlignment.Left};keyPage.Children.Add(manageKeys);manageKeys.Click+=(_,_)=>new SshKeyWindow{Owner=this}.ShowDialog();
         int[] pageOrder=[8,0,9,5,10,6,11,1,2,3,4,7];navigation.SelectionChanged+=(_,_)=>{for(int i=0;i<pages.Count;i++)pages[i].Visibility=navigation.SelectedIndex>=0&&pageOrder[navigation.SelectedIndex]==i?Visibility.Visible:Visibility.Collapsed;};navigation.SelectedIndex=0;
@@ -130,13 +132,13 @@ public sealed class SettingsWindow : Window
         language.SelectedIndex=(int)value.Language;
         palette.SelectedIndex=Array.IndexOf(TerminalAppearance.PresetIds,value.Appearance.Preset);foreground.Text=value.Appearance.Foreground;background.Text=value.Appearance.Background;cursorColor.Text=value.Appearance.Cursor;cursorTextColor.Text=value.Appearance.CursorText;selectionColor.Text=value.Appearance.Selection;selectionTextColor.Text=value.Appearance.SelectionText;ansiColors.Text=value.Appearance.AnsiColors;brightBold.IsChecked=value.Appearance.BrightBold;selectionMode.SelectedIndex=(int)value.Selection;alternateScroll.SelectedIndex=(int)value.AlternateScroll;disableBell.IsChecked=value.DisableBell;highlightEditor.Load(value.Highlighting);
         historyEnabled.IsChecked=value.History.Enabled;historyCompressed.IsChecked=value.History.Compressed;historyLines.Text=value.History.MaximumLines.ToString();historyMemory.Text=value.History.MemoryMiB.ToString();historyFile.Text=value.History.FileMiB.ToString();historyTotal.Text=value.History.TotalMiB.ToString();
-        cursor.SelectedIndex=(int)value.CursorStyle;blink.IsChecked=value.CursorBlink;shell.SelectedIndex=(int)value.LocalShell;directory.Text=value.LocalDirectory;confirm.IsChecked=value.ConfirmClose;UpdatePreview();
+        cursor.SelectedIndex=(int)value.CursorStyle;blink.IsChecked=value.CursorBlink;shell.SelectedIndex=(int)value.LocalShell;cygwinRoot.Text=value.CygwinRoot;wslDistribution.Text=value.WslDistribution;directory.Text=value.LocalDirectory;confirm.IsChecked=value.ConfirmClose;UpdatePreview();
         }finally{loadingDraft=false;}
     }
     private AppSettings ReadDraft()
     {
         if(!int.TryParse(size.Text,out int fontSize)||!int.TryParse(scrollback.Text,out int lines))throw new ArgumentException("字号与滚动缓冲必须是整数。");
-        return SettingsStore.Current with{History=ReadHistory(),Appearance=ReadAppearance(),Highlighting=highlightEditor.Read(),Selection=(TerminalSelection)selectionMode.SelectedIndex,AlternateScroll=(AlternateScroll)alternateScroll.SelectedIndex,DisableBell=disableBell.IsChecked==true,Language=(InterfaceLanguage)language.SelectedIndex,CopyOnSelect=copyOnSelect.IsChecked==true,MiddleClickPaste=middlePaste.IsChecked==true,RightClick=(RightClickAction)rightClick.SelectedIndex,ClipboardShortcuts=clipboardKeys.IsChecked==true,CtrlShiftShortcuts=ctrlShiftKeys.IsChecked==true,WindowsClipboardShortcuts=windowsKeys.IsChecked==true,ZoomShortcuts=zoomKeys.IsChecked==true,ZoomMouse=zoomMouse.IsChecked==true,ShowScrollbar=scrollbarVisible.IsChecked==true,ScrollOnInput=scrollOnInput.IsChecked==true,ScrollModifier=(ScrollModifier)scrollModifier.SelectedIndex,CloseOnExit=closeOnExit.IsChecked==true,Theme=(AppTheme)appTheme.SelectedIndex,TerminalTheme=(TerminalTheme)terminalTheme.SelectedIndex,FontFamily=font.Text.Trim(),FontSize=fontSize,Scrollback=lines,CursorStyle=(TerminalCursor)cursor.SelectedIndex,CursorBlink=blink.IsChecked==true,LocalShell=(LocalShell)shell.SelectedIndex,LocalDirectory=directory.Text.Trim(),ConfirmClose=confirm.IsChecked==true};
+        return SettingsStore.Current with{History=ReadHistory(),Appearance=ReadAppearance(),Highlighting=highlightEditor.Read(),Selection=(TerminalSelection)selectionMode.SelectedIndex,AlternateScroll=(AlternateScroll)alternateScroll.SelectedIndex,DisableBell=disableBell.IsChecked==true,Language=(InterfaceLanguage)language.SelectedIndex,CopyOnSelect=copyOnSelect.IsChecked==true,MiddleClickPaste=middlePaste.IsChecked==true,RightClick=(RightClickAction)rightClick.SelectedIndex,ClipboardShortcuts=clipboardKeys.IsChecked==true,CtrlShiftShortcuts=ctrlShiftKeys.IsChecked==true,WindowsClipboardShortcuts=windowsKeys.IsChecked==true,ZoomShortcuts=zoomKeys.IsChecked==true,ZoomMouse=zoomMouse.IsChecked==true,ShowScrollbar=scrollbarVisible.IsChecked==true,ScrollOnInput=scrollOnInput.IsChecked==true,ScrollModifier=(ScrollModifier)scrollModifier.SelectedIndex,CloseOnExit=closeOnExit.IsChecked==true,Theme=(AppTheme)appTheme.SelectedIndex,TerminalTheme=(TerminalTheme)terminalTheme.SelectedIndex,FontFamily=font.Text.Trim(),FontSize=fontSize,Scrollback=lines,CursorStyle=(TerminalCursor)cursor.SelectedIndex,CursorBlink=blink.IsChecked==true,LocalShell=(LocalShell)shell.SelectedIndex,LocalDirectory=directory.Text.Trim(),CygwinRoot=cygwinRoot.Text.Trim(),WslDistribution=wslDistribution.Text.Trim(),ConfirmClose=confirm.IsChecked==true};
     }
     private TerminalAppearance ReadAppearance(){var value=new TerminalAppearance{Preset=TerminalAppearance.PresetIds[Math.Max(0,palette.SelectedIndex)],Foreground=foreground.Text.Trim(),Background=background.Text.Trim(),Cursor=cursorColor.Text.Trim(),CursorText=cursorTextColor.Text.Trim(),Selection=selectionColor.Text.Trim(),SelectionText=selectionTextColor.Text.Trim(),AnsiColors=ansiColors.Text.Trim(),BrightBold=brightBold.IsChecked==true};value.Validate();return value;}
     private HistoryPreferences ReadHistory(){int Number(TextBox field)=>int.TryParse(field.Text,out int number)?number:throw new ArgumentException("历史限制必须是整数。");var value=new HistoryPreferences{Enabled=historyEnabled.IsChecked==true,Compressed=historyCompressed.IsChecked==true,MaximumLines=Number(historyLines),MemoryMiB=Number(historyMemory),FileMiB=Number(historyFile),TotalMiB=Number(historyTotal)};value.Validate();return value;}

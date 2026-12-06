@@ -112,6 +112,8 @@ internal static class DesktopChecks
         second.SendInput("echo FINAL_OUTPUT_BEFORE_EXIT&exit 0\r");
         Check(await Until(()=>Task.FromResult(second.Stopped)),"session exit waits until output is drained");
         Check((await second.ReadScreen()).Contains("FINAL_OUTPUT_BEFORE_EXIT"),"final output remains visible after exit");
+        await CygwinDesktopCheck.Run(owner,Check);
+        await ThemeDesktopChecks.Run(owner,Check);
         SettingsStore.Save(original);
         Check(SettingsStore.Current.LocalShell==LocalShell.WindowsPowerShell,"test settings restored in isolated test file");
     }
