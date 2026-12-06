@@ -12,6 +12,7 @@ public enum ScrollModifier { Shift, Alt, Control, Off }
 public enum CodexProxyMode { Inherited, Http, Socks5 }
 public sealed record AppSettings
 {
+    public InterfaceLanguage Language {get;init;}=InterfaceLanguage.System;
     public AppTheme Theme {get;init;}=AppTheme.System;
     public TerminalTheme TerminalTheme {get;init;}=TerminalTheme.Dark;
     public string FontFamily {get;init;}="Lucida Console";
@@ -19,6 +20,12 @@ public sealed record AppSettings
     public int Scrollback {get;init;}=10000;
     public bool CursorBlink {get;init;}=true;
     public TerminalCursor CursorStyle {get;init;}=TerminalCursor.Block;
+    public TerminalAppearance Appearance{get;init;}=new();
+    public HighlightPreferences Highlighting{get;init;}=new();
+    public TerminalSelection Selection{get;init;}=TerminalSelection.Drag;
+    public AlternateScroll AlternateScroll{get;init;}=AlternateScroll.Fast;
+    public bool DisableBell{get;init;}=true;
+    public HistoryPreferences History{get;init;}=new();
     public LocalShell LocalShell {get;init;}=LocalShell.WindowsPowerShell;
     public string LocalDirectory {get;init;}="";
     public string CodexExecutable {get;init;}="";
@@ -28,6 +35,7 @@ public sealed record AppSettings
     public int CodexProxyPort {get;init;}
     public string CodexProxyUsername {get;init;}="";
     public string CodexProxyPasswordProtected {get;init;}="";
+    public CodexExecutionPreferences CodexExecution{get;init;}=new();
     public bool ConfirmClose {get;init;}=true;
     public bool CloseOnExit {get;init;}=false;
     public bool CopyOnSelect {get;init;}=true;
@@ -44,7 +52,7 @@ public sealed record AppSettings
     public bool TerminalIsDark(bool appDark)=>TerminalTheme switch{TerminalTheme.Dark=>true,TerminalTheme.Light=>false,_=>appDark};
     public void Validate()
     {
-        if(!Enum.IsDefined(Theme)||!Enum.IsDefined(TerminalTheme)||!Enum.IsDefined(LocalShell)||!Enum.IsDefined(CursorStyle)||!Enum.IsDefined(RightClick)||!Enum.IsDefined(ScrollModifier))
+        if(!Enum.IsDefined(Language)||!Enum.IsDefined(Theme)||!Enum.IsDefined(TerminalTheme)||!Enum.IsDefined(LocalShell)||!Enum.IsDefined(CursorStyle)||!Enum.IsDefined(RightClick)||!Enum.IsDefined(ScrollModifier))
             throw new ArgumentException("设置包含不支持的选项。");
         if(string.IsNullOrWhiteSpace(FontFamily)||FontFamily.Length>100||FontFamily.Any(char.IsControl))
             throw new ArgumentException("请选择有效的终端字体。");
@@ -53,6 +61,8 @@ public sealed record AppSettings
         if(LocalDirectory==null||LocalDirectory.Any(char.IsControl))throw new ArgumentException("起始目录无效。");
         if(CodexExecutable==null||CodexDirectory==null||CodexExecutable.Any(char.IsControl)||CodexDirectory.Any(char.IsControl))throw new ArgumentException("Codex 路径无效。");
         CodexProxy.Validate(this);
+        if(CodexExecution==null)throw new ArgumentException("Codex 执行设置无效。");CodexExecution.Validate();
+        if(Appearance==null||Highlighting==null||History==null||!Enum.IsDefined(Selection)||!Enum.IsDefined(AlternateScroll))throw new ArgumentException("终端设置无效。");Appearance.Validate();Highlighting.Validate();History.Validate();
         if(LocalDirectory.Length>0&&!Directory.Exists(ServerProfile.ExpandPath(LocalDirectory)))
             throw new ArgumentException("本地终端起始目录不存在。");
         if(!File.Exists(ShellPath))throw new ArgumentException("未找到所选 Shell；请先安装 PowerShell 7，或选择系统自带的 Shell。");

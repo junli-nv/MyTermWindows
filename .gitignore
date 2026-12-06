@@ -14,3 +14,7 @@ start-codex*
 build/*result*
 build/validation-*
 *.zip
+
+build/github-release*
+build/release-notes-*
+build/*token*

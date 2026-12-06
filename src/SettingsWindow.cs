@@ -9,17 +9,23 @@ public sealed class SettingsWindow : Window
 {
     private readonly ComboBox appTheme=new(),terminalTheme=new(),font=new(){IsEditable=true,IsTextSearchEnabled=true},cursor=new(),shell=new();
     private readonly CheckBox copyOnSelect=new(){Content="选中即复制"},middlePaste=new(){Content="中键粘贴（Shift+中键复制）"},clipboardKeys=new(){Content="Ctrl+Insert 复制 / Shift+Insert 粘贴"},ctrlShiftKeys=new(){Content="启用 Ctrl+Shift+C/V 复制粘贴"},windowsKeys=new(){Content="Windows 风格 Ctrl+C/V（Ctrl+Shift+C 中断）"},zoomKeys=new(){Content="Ctrl+加号 / 减号 / 0 缩放字号"},zoomMouse=new(){Content="Ctrl+滚轮缩放字号"},scrollbarVisible=new(){Content="显示右侧滚动条"},scrollOnInput=new(){Content="输入时滚动到底部"},closeOnExit=new(){Content="正常退出后自动关闭标签"};
-    private readonly ComboBox rightClick=new(),scrollModifier=new();
+    private readonly ComboBox rightClick=new(),scrollModifier=new(),language=new(){ItemsSource=new[]{"跟随系统","简体中文","English"}};
     private readonly TextBox size=new(),scrollback=new(),directory=new();
     private readonly CheckBox blink=new(){Content="光标闪烁"},confirm=new(){Content="关闭仍在运行的会话前询问"};
     private readonly TextBlock error=new(){Foreground=Brushes.IndianRed,TextWrapping=TextWrapping.Wrap,MaxHeight=70};
     private readonly TextBlock sample=new(){Text="MyTerm > ssh production\n连接已建立 · 中文 / UTF-8\n$ echo Hello, Windows!\nHello, Windows!",LineHeight=25};
     private readonly Border preview=new(){Padding=new Thickness(18),CornerRadius=new CornerRadius(7),Margin=new Thickness(0,12,0,0)};
+    private readonly ComboBox palette=new(){ItemsSource=TerminalAppearance.PresetNames},selectionMode=new(){ItemsSource=new[]{"拖动选择（mintty）","单击选词","双击选词"}},alternateScroll=new(){ItemsSource=new[]{"标准滚动","快速滚动","按页翻动"}};
+    private readonly CheckBox brightBold=new(){Content="粗体使用明亮 ANSI 颜色"},disableBell=new(){Content="禁用终端响铃"};
+    private readonly TextBox foreground=new(),background=new(),cursorColor=new(),cursorTextColor=new(),selectionColor=new(),selectionTextColor=new(),ansiColors=new(){TextWrapping=TextWrapping.Wrap,MinHeight=70};
+    private readonly HighlightEditor highlightEditor=new();
+    private readonly CheckBox historyEnabled=new(){Content="全局默认：自动保存会话日志"},historyCompressed=new(){Content="使用 gzip 快速压缩（推荐）"};
+    private readonly TextBox historyLines=new(),historyMemory=new(),historyFile=new(),historyTotal=new();
     public SettingsWindow()
     {
         NameScope.SetNameScope(this,new NameScope());
         Style=(Style)FindResource(typeof(Window));
-        Title="MyTerm 设置";Width=900;Height=670;MinWidth=780;MinHeight=550;WindowStartupLocation=WindowStartupLocation.CenterOwner;
+        Title=L10n.T("MyTerm 设置");Width=900;Height=670;MinWidth=780;MinHeight=550;WindowStartupLocation=WindowStartupLocation.CenterOwner;
         SourceInitialized+=(_,_)=>UiTheme.ApplyTitleBar(this);
         var root=new DockPanel();Content=root;
         var heading=new StackPanel{Margin=new Thickness(25,20,25,14)};
@@ -37,7 +43,7 @@ public sealed class SettingsWindow : Window
         var grid=new Grid{Margin=new Thickness(16,0,24,0)};
         grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(145)});grid.ColumnDefinitions.Add(new ColumnDefinition());
         root.Children.Add(grid);
-        var navigation=Named("settingsCategories",new ListBox{ItemsSource=new[]{"外观","文字","按键","鼠标","窗口","终端","关于"},Margin=new Thickness(0,0,16,0)});
+        var navigation=Named("settingsCategories",new ListBox{ItemsSource=new[]{"语言","主题与字体","输出着色","终端行为","跳板机管理","SSH 密码","SSH 密钥","光标与缓冲","按键","鼠标","窗口","关于"},Margin=new Thickness(0,0,16,0)});
         grid.Children.Add(navigation);
         var host=new Grid();Grid.SetColumn(host,1);grid.Children.Add(host);
         var pages=new List<ScrollViewer>();
@@ -52,19 +58,22 @@ public sealed class SettingsWindow : Window
         appTheme.ItemsSource=new[]{"跟随 Windows","浅色","深色"};Named("appTheme",appTheme);
         terminalTheme.ItemsSource=new[]{"跟随应用主题","深色","浅色"};Named("terminalTheme",terminalTheme);
         Field(appearance,"应用主题",appTheme);Field(appearance,"终端配色",terminalTheme);
+        Field(appearance,"配色预设",palette);palette.SelectionChanged+=(_,_)=>{foreach(var field in new[]{foreground,background,cursorColor,cursorTextColor,selectionColor,selectionTextColor,ansiColors})field.Clear();UpdatePreview();};
         appearance.Children.Add(Note("跟随 Windows 时，系统切换深浅色后 MyTerm 会同步更新。"));
         var terminal=Page("文字","字体、光标与滚动缓冲会应用到已打开的终端，无需断开连接。");
         font.ItemsSource=Fonts.SystemFontFamilies.Select(f=>f.Source).Distinct().Order(StringComparer.CurrentCultureIgnoreCase).ToArray();Named("terminalFont",font);
-        Field(terminal,"字体",font);Field(terminal,"字号（8–40）",Named("terminalSize",size));
+        Field(appearance,"字体",font);Field(appearance,"字号（8–40）",Named("terminalSize",size));
         Field(terminal,"滚动缓冲（500–100,000 行）",Named("terminalScrollback",scrollback));
         terminal.Children.Add(Note("调小缓冲行数会丢弃最早的终端输出。"));
         cursor.ItemsSource=new[]{"方块","竖线","下划线"};Named("terminalCursor",cursor);Field(terminal,"光标形状",cursor);
-        Named("cursorBlink",blink);terminal.Children.Add(blink);preview.Child=sample;terminal.Children.Add(preview);
+        Named("cursorBlink",blink);terminal.Children.Add(blink);preview.Child=sample;appearance.Children.Add(preview);
+        var customColors=new StackPanel();foreach(var field in new[]{("前景文字",foreground),("背景",background),("光标",cursorColor),("光标文字",cursorTextColor),("选择背景",selectionColor),("选择文字",selectionTextColor)}){Field(customColors,field.Item1+" · #RRGGBB",field.Item2);field.Item2.TextChanged+=(_,_)=>UpdatePreview();}Field(customColors,"ANSI 16 色（逗号分隔 #RRGGBB；留空使用预设）",ansiColors);customColors.Children.Add(brightBold);appearance.Children.Add(new Expander{Header="自定义颜色与 ANSI 色板",Content=customColors,Margin=new Thickness(0,14,0,0)});
         var keys=Page("按键","沿用 mintty 的剪贴板快捷键；也可切换为 Windows 风格。");
         foreach(var item in new[]{("clipboardKeys",clipboardKeys),("ctrlShiftKeys",ctrlShiftKeys),("windowsKeys",windowsKeys),("zoomKeys",zoomKeys)}){Named(item.Item1,item.Item2);keys.Children.Add(item.Item2);}
         keys.Children.Add(Note("默认 Ctrl+C 发送中断。启用 Windows 风格后，使用 Ctrl+Shift+C 发送中断。\nAlt+Enter 全屏 · Alt+F2 本地终端 · Ctrl+Tab 切换标签。"));
         var mouse=Page("鼠标","拖动选择；Alt+拖动矩形选择；双击选择词；三击选择整行。");
         foreach(var item in new[]{("copyOnSelect",copyOnSelect),("middlePaste",middlePaste),("zoomMouse",zoomMouse)}){Named(item.Item1,item.Item2);mouse.Children.Add(item.Item2);}
+        Field(mouse,"文本选择方式",selectionMode);Field(mouse,"全屏终端滚动",alternateScroll);mouse.Children.Add(disableBell);mouse.Children.Add(Note("快速滚动发送 4 倍方向键，按页模式发送 Page Up / Page Down；内置 Codex 始终使用标准滚动。"));
         rightClick.ItemsSource=new[]{"菜单","粘贴","回车"};Named("rightClick",rightClick);Field(mouse,"右键操作",rightClick);
         mouse.Children.Add(Note("Vim / tmux 接管鼠标时，按住 Shift 使用终端自己的选择与菜单。"));
         var window=Page("窗口","设置滚动条、关闭确认与会话结束行为。");
@@ -76,7 +85,11 @@ public sealed class SettingsWindow : Window
         Field(general,"默认本地 Shell",shell);Field(general,"起始目录（留空使用用户目录）",Named("localDirectory",directory));
         var browse=new Button{Content="选择目录…",HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,4,0,14)};
         general.Children.Add(browse);Named("confirmClose",confirm);window.Children.Add(confirm);Named("scrollOnInput",scrollOnInput);general.Children.Add(scrollOnInput);
-        browse.Click+=(_,_)=>{var picker=new OpenFolderDialog{Title="选择本地终端起始目录"};if(picker.ShowDialog(this)==true)directory.Text=picker.FolderName;};
+        general.Children.Add(new TextBlock{Text="会话日志与历史",FontSize=16,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,22,0,10)});general.Children.Add(historyEnabled);general.Children.Add(historyCompressed);Field(general,"单会话最大行数",historyLines);Field(general,"历史内存预算（MiB；0 表示仅限制行数）",historyMemory);Field(general,"单文件上限（MiB）",historyFile);Field(general,"日志总容量（MiB）",historyTotal);general.Children.Add(Note("自动记录默认关闭。内存预算在终端间均分，是估算的回看内容限制，不是应用总内存上限。日志按未压缩数据轮转，总容量按磁盘实际大小清理旧记录。"));var openHistory=new Button{Content="管理会话日志…",HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,12,0,0)};general.Children.Add(openHistory);openHistory.Click+=(_,_)=>new HistoryWindow{Owner=this}.ShowDialog();
+        browse.Click+=(_,_)=>{var picker=new OpenFolderDialog{Title=L10n.T("选择本地终端起始目录")};if(picker.ShowDialog(this)==true)directory.Text=picker.FolderName;};
+        var credentialsPage=Page("密码","管理 MyTerm 自己保存的 SSH 密码，与连接导出分开存储。");
+        credentialsPage.Children.Add(Note("密码使用 Windows 当前用户加密。可在新建或编辑 SSH 连接时保存，也可在登录认证窗口中勾选“记住此密码”。验证码和私钥口令不会自动保存。"));
+        var manageCredentials=new Button{Content="打开密码管理…",HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,16,0,0)};credentialsPage.Children.Add(manageCredentials);manageCredentials.Click+=(_,_)=>new CredentialWindow{Owner=this}.ShowDialog();
         var about=Page("关于","MyTerm for Windows");
         about.Children.Add(new Image{Source=new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/MyTerm.Windows;component/Assets/MyTerm.png")),Width=64,Height=64,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,18,0,12)});
         about.Children.Add(new TextBlock{Text="MyTerm Windows "+Assembly.GetExecutingAssembly().GetName().Version?.ToString(3),FontSize=17,FontWeight=FontWeights.SemiBold});
@@ -86,7 +99,11 @@ public sealed class SettingsWindow : Window
         about.Children.Add(Note("设置与 SSH 连接配置分开保存。密码和私钥内容不会写入应用设置。"));
         var openFolder=new Button{Content="打开配置目录",HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,10,0,0)};about.Children.Add(openFolder);
         openFolder.Click+=(_,_)=>{try{Process.Start(new ProcessStartInfo(ProfileStore.DirectoryPath){UseShellExecute=true});}catch(Exception ex){error.Text=ex.Message;}};
-        navigation.SelectionChanged+=(_,_)=>{for(int i=0;i<pages.Count;i++)pages[i].Visibility=i==navigation.SelectedIndex?Visibility.Visible:Visibility.Collapsed;};navigation.SelectedIndex=0;
+        var languagePage=Page("语言 / Language","界面支持简体中文与 English，保存后立即切换。");Field(languagePage,"界面语言 / Interface language",Named("interfaceLanguage",language));
+        var highlightingPage=Page("输出着色","按 macOS 规则配置关键词颜色，保持终端原文不变。");highlightingPage.Children.Add(highlightEditor);
+        var jumpsPage=Page("跳板机管理","保存和复用跳板机配置，可在 SSH 连接中选择。");var manageJumps=new Button{Content="打开跳板机管理…",HorizontalAlignment=HorizontalAlignment.Left};jumpsPage.Children.Add(manageJumps);manageJumps.Click+=(_,_)=>new JumpManagerWindow{Owner=this}.ShowDialog();
+        var keyPage=Page("SSH 密钥","管理应用内的 SSH 私钥副本与公钥。");var manageKeys=new Button{Content="打开 SSH 密钥管理…",HorizontalAlignment=HorizontalAlignment.Left};keyPage.Children.Add(manageKeys);manageKeys.Click+=(_,_)=>new SshKeyWindow{Owner=this}.ShowDialog();
+        int[] pageOrder=[8,0,9,5,10,6,11,1,2,3,4,7];navigation.SelectionChanged+=(_,_)=>{for(int i=0;i<pages.Count;i++)pages[i].Visibility=navigation.SelectedIndex>=0&&pageOrder[navigation.SelectedIndex]==i?Visibility.Visible:Visibility.Collapsed;};navigation.SelectedIndex=0;
         foreach(var c in new[]{appTheme,terminalTheme,font})c.SelectionChanged+=(_,_)=>UpdatePreview();
         size.TextChanged+=(_,_)=>UpdatePreview();font.AddHandler(TextBox.TextChangedEvent,new TextChangedEventHandler((_,_)=>UpdatePreview()));
         reset.Click+=(_,_)=>{LoadDraft(new());error.Text="默认值已填入；保存后生效。";};
@@ -100,18 +117,23 @@ public sealed class SettingsWindow : Window
     {
         copyOnSelect.IsChecked=value.CopyOnSelect;middlePaste.IsChecked=value.MiddleClickPaste;rightClick.SelectedIndex=(int)value.RightClick;clipboardKeys.IsChecked=value.ClipboardShortcuts;ctrlShiftKeys.IsChecked=value.CtrlShiftShortcuts;windowsKeys.IsChecked=value.WindowsClipboardShortcuts;zoomKeys.IsChecked=value.ZoomShortcuts;zoomMouse.IsChecked=value.ZoomMouse;scrollbarVisible.IsChecked=value.ShowScrollbar;scrollOnInput.IsChecked=value.ScrollOnInput;scrollModifier.SelectedIndex=(int)value.ScrollModifier;closeOnExit.IsChecked=value.CloseOnExit;
         appTheme.SelectedIndex=(int)value.Theme;terminalTheme.SelectedIndex=(int)value.TerminalTheme;font.Text=value.FontFamily;size.Text=value.FontSize.ToString();scrollback.Text=value.Scrollback.ToString();
+        language.SelectedIndex=(int)value.Language;
+        palette.SelectedIndex=Array.IndexOf(TerminalAppearance.PresetIds,value.Appearance.Preset);foreground.Text=value.Appearance.Foreground;background.Text=value.Appearance.Background;cursorColor.Text=value.Appearance.Cursor;cursorTextColor.Text=value.Appearance.CursorText;selectionColor.Text=value.Appearance.Selection;selectionTextColor.Text=value.Appearance.SelectionText;ansiColors.Text=value.Appearance.AnsiColors;brightBold.IsChecked=value.Appearance.BrightBold;selectionMode.SelectedIndex=(int)value.Selection;alternateScroll.SelectedIndex=(int)value.AlternateScroll;disableBell.IsChecked=value.DisableBell;highlightEditor.Load(value.Highlighting);
+        historyEnabled.IsChecked=value.History.Enabled;historyCompressed.IsChecked=value.History.Compressed;historyLines.Text=value.History.MaximumLines.ToString();historyMemory.Text=value.History.MemoryMiB.ToString();historyFile.Text=value.History.FileMiB.ToString();historyTotal.Text=value.History.TotalMiB.ToString();
         cursor.SelectedIndex=(int)value.CursorStyle;blink.IsChecked=value.CursorBlink;shell.SelectedIndex=(int)value.LocalShell;directory.Text=value.LocalDirectory;confirm.IsChecked=value.ConfirmClose;UpdatePreview();
     }
     private AppSettings ReadDraft()
     {
         if(!int.TryParse(size.Text,out int fontSize)||!int.TryParse(scrollback.Text,out int lines))throw new ArgumentException("字号与滚动缓冲必须是整数。");
-        return SettingsStore.Current with{CopyOnSelect=copyOnSelect.IsChecked==true,MiddleClickPaste=middlePaste.IsChecked==true,RightClick=(RightClickAction)rightClick.SelectedIndex,ClipboardShortcuts=clipboardKeys.IsChecked==true,CtrlShiftShortcuts=ctrlShiftKeys.IsChecked==true,WindowsClipboardShortcuts=windowsKeys.IsChecked==true,ZoomShortcuts=zoomKeys.IsChecked==true,ZoomMouse=zoomMouse.IsChecked==true,ShowScrollbar=scrollbarVisible.IsChecked==true,ScrollOnInput=scrollOnInput.IsChecked==true,ScrollModifier=(ScrollModifier)scrollModifier.SelectedIndex,CloseOnExit=closeOnExit.IsChecked==true,Theme=(AppTheme)appTheme.SelectedIndex,TerminalTheme=(TerminalTheme)terminalTheme.SelectedIndex,FontFamily=font.Text.Trim(),FontSize=fontSize,Scrollback=lines,CursorStyle=(TerminalCursor)cursor.SelectedIndex,CursorBlink=blink.IsChecked==true,LocalShell=(LocalShell)shell.SelectedIndex,LocalDirectory=directory.Text.Trim(),ConfirmClose=confirm.IsChecked==true};
+        return SettingsStore.Current with{History=ReadHistory(),Appearance=ReadAppearance(),Highlighting=highlightEditor.Read(),Selection=(TerminalSelection)selectionMode.SelectedIndex,AlternateScroll=(AlternateScroll)alternateScroll.SelectedIndex,DisableBell=disableBell.IsChecked==true,Language=(InterfaceLanguage)language.SelectedIndex,CopyOnSelect=copyOnSelect.IsChecked==true,MiddleClickPaste=middlePaste.IsChecked==true,RightClick=(RightClickAction)rightClick.SelectedIndex,ClipboardShortcuts=clipboardKeys.IsChecked==true,CtrlShiftShortcuts=ctrlShiftKeys.IsChecked==true,WindowsClipboardShortcuts=windowsKeys.IsChecked==true,ZoomShortcuts=zoomKeys.IsChecked==true,ZoomMouse=zoomMouse.IsChecked==true,ShowScrollbar=scrollbarVisible.IsChecked==true,ScrollOnInput=scrollOnInput.IsChecked==true,ScrollModifier=(ScrollModifier)scrollModifier.SelectedIndex,CloseOnExit=closeOnExit.IsChecked==true,Theme=(AppTheme)appTheme.SelectedIndex,TerminalTheme=(TerminalTheme)terminalTheme.SelectedIndex,FontFamily=font.Text.Trim(),FontSize=fontSize,Scrollback=lines,CursorStyle=(TerminalCursor)cursor.SelectedIndex,CursorBlink=blink.IsChecked==true,LocalShell=(LocalShell)shell.SelectedIndex,LocalDirectory=directory.Text.Trim(),ConfirmClose=confirm.IsChecked==true};
     }
+    private TerminalAppearance ReadAppearance(){var value=new TerminalAppearance{Preset=TerminalAppearance.PresetIds[Math.Max(0,palette.SelectedIndex)],Foreground=foreground.Text.Trim(),Background=background.Text.Trim(),Cursor=cursorColor.Text.Trim(),CursorText=cursorTextColor.Text.Trim(),Selection=selectionColor.Text.Trim(),SelectionText=selectionTextColor.Text.Trim(),AnsiColors=ansiColors.Text.Trim(),BrightBold=brightBold.IsChecked==true};value.Validate();return value;}
+    private HistoryPreferences ReadHistory(){int Number(TextBox field)=>int.TryParse(field.Text,out int number)?number:throw new ArgumentException("历史限制必须是整数。");var value=new HistoryPreferences{Enabled=historyEnabled.IsChecked==true,Compressed=historyCompressed.IsChecked==true,MaximumLines=Number(historyLines),MemoryMiB=Number(historyMemory),FileMiB=Number(historyFile),TotalMiB=Number(historyTotal)};value.Validate();return value;}
     private void UpdatePreview()
     {
         try{
             bool dark=(TerminalTheme)terminalTheme.SelectedIndex switch{TerminalTheme.Dark=>true,TerminalTheme.Light=>false,_=>UiTheme.IsDark((AppTheme)appTheme.SelectedIndex)};
-            var colors=TerminalPalette.For(dark);preview.Background=new SolidColorBrush((Color)ColorConverter.ConvertFromString(colors["background"]));
+            var colors=ReadAppearance().Palette(dark);preview.Background=new SolidColorBrush((Color)ColorConverter.ConvertFromString(colors["background"]));
             sample.Foreground=new SolidColorBrush((Color)ColorConverter.ConvertFromString(colors["foreground"]));
             sample.FontFamily=new FontFamily(string.IsNullOrWhiteSpace(font.Text)?"Consolas":font.Text);
             if(int.TryParse(size.Text,out int n)&&n is >=8 and <=40)sample.FontSize=n;

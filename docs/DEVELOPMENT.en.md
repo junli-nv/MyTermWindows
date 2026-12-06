@@ -1,0 +1,51 @@
+# Windows developer guide
+
+[简体中文](DEVELOPMENT.zh-CN.md) · [User guide](../README.en.md) · [Parity](PARITY.en.md)
+
+## Build and install
+
+Use Windows x64, .NET SDK 10, Windows OpenSSH Client and WebView2 Runtime. Dependencies are pinned in `src/packages.lock.json`.
+
+```powershell
+dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v0.5
+./build/install-local.ps1
+./run.ps1
+```
+
+`build.ps1 -Publish` also builds and replaces the local installation, preferring `tools/dotnet/dotnet.exe` if present. Installation stages files, retains the previous version and points the desktop shortcut to `dist/MyTermWindows/MyTerm.Windows.exe`. Close the installed app first: replacement refuses to terminate active SSH sessions. AppData is independent of program updates.
+
+## Architecture
+
+| Area | Files and contract |
+| --- | --- |
+| Application | Program.cs, MainWindow.cs/XAML; helper modes precede WPF/console initialization |
+| Terminal | ConPtySession.cs, TerminalPane.cs, Terminal/terminal.js; ConPTY + WebView2/xterm, Unicode 11 metadata |
+| Preferences | AppSettings.cs, SettingsWindow.cs, TerminalPreferences.cs; validate before atomic persistence |
+| Localization | L10n.cs, Locales/en*.json; Chinese canonical strings, English overlays, live switching |
+| Connections | Profiles.cs, ProfileDialog.cs, ConnectionLibraries.cs, SshNetworkOptions.cs; native OpenSSH resolution |
+| Authentication | SshCredentialStore.cs, SshAuthentication.cs; DPAPI records, authenticated per-session local pipes |
+| SFTP | SftpClient.cs, SftpWindow.cs; bounded SFTP v3 over independent OpenSSH subsystem |
+| Codex | CodexConnectionWindow.cs, CodexIntegration.cs, CodexProxy.cs, CodexSocksProxy.cs; native CLI, child-only proxy environment |
+| SSH MCP | CodexSshAssociation.cs, CodexExecutionPreferences.cs; explicit tab binding, consent, pagination, command queue |
+| Logs | SessionHistory.cs; bounded background writer, gzip and retention |
+
+Keep win-x64 publishing and bundled ConPTY. Copying only the executable is insufficient. WebView2 can alter standard handles: preserve their reset immediately before ConPTY child creation. Build and Publish both generate required MyTerm.Askpass.exe from the apphost.
+
+ProxyCommand must contain an actual quoted helper path: OpenSSH does not expand Windows environment variables there. LocalCommand uses shell expansion and differs. Detailed jump aliases use private temporary configuration files, cleaned on disposal.
+
+## Security and lifecycle
+
+Never commit or package passwords, PATs, key contents or Codex authentication. Never put secrets in arguments or diagnostics. Password records are scoped to profile/account/route, with DPAPI CurrentUser and restricted ACLs. OTPs/passphrases are not reusable passwords. Preserve native host-key checking.
+
+MCP uses random capabilities and CurrentUserOnly pipes. Each association exposes one selected SSH tab. History and execution require separate consent. Closing either tab revokes access. Each command requires confirmation; no persistent always-allow mode exists. Commands use independent SSH processes and do not share interactive terminal state. Defaults: 15 minutes, 20 commands, 4096 command bytes, 60 seconds, 1 MiB output. Jobs are serialized; fully delivered completed jobs may be reclaimed on the next execution. Cancellation cannot guarantee stopping detached remote processes.
+
+Preserve SFTP temporary staging, atomic replacement capability checks, protocol bounds, traversal protection and refusal to follow links recursively. Logs may contain sensitive terminal output despite encrypted credential storage.
+
+## Validation and release
+
+Run the published executable with `--self-test` for core/native checks and `--smoke-test` from an interactive desktop for WebView2/UI checks. Reports are written beside the executable; use a disposable output directory. Optional administrative `--ssh-integration <WindowsUser>` uses temporary loopback sshd instances and ephemeral keys without changing the system SSH service. See [validation](VALIDATION.en.md).
+
+Add English resources for new Chinese UI strings. Preserve user data, filenames and terminal output verbatim. `build/import-locales.ps1` needs a local macOS reference checkout; normal builds do not.
+
+Publish only to the separate MyTermWindows repository; the macOS reference is read-only. Portable packages must include Locales, Terminal, Docs, helpers, native DLLs and licenses. Package evidence separately, record SHA256 hashes and check the [parity matrix](PARITY.en.md). Credentials/publication state never belong in source. The owner-specific GitHub uploader is intentionally excluded from source releases.

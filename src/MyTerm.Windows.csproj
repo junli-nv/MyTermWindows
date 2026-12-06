@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework>
-    <UseWPF>true</UseWPF><ApplicationIcon>Assets\\MyTerm.ico</ApplicationIcon><Version>0.4.0</Version><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF><ApplicationIcon>Assets\\MyTerm.ico</ApplicationIcon><Version>0.5.0</Version><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <ApplicationManifest>app.manifest</ApplicationManifest><AssemblyName>MyTerm.Windows</AssemblyName>
     <ConptyRequiresx64Host>true</ConptyRequiresx64Host><ConptyRequiresARM64Host>true</ConptyRequiresARM64Host><Platforms>x64</Platforms><PlatformTarget>x64</PlatformTarget>
@@ -9,12 +9,22 @@
   <ItemGroup><Resource Include="Assets\\MyTerm.ico"/><Resource Include="Assets\\MyTerm.png"/></ItemGroup>
   <ItemGroup><PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" /><PackageReference Include="Microsoft.Windows.Console.ConPTY" Version="1.25.261109001" /></ItemGroup>
   <ItemGroup><Content Include="Terminal\**\*"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content></ItemGroup>
+  <ItemGroup><Content Include="Locales\**\*" CopyToOutputDirectory="PreserveNewest"/></ItemGroup>
   <ItemGroup>
     <None Include="..\README.md" Link="README.md" CopyToOutputDirectory="PreserveNewest"/>
+    <None Include="..\README.zh-CN.md" Link="README.zh-CN.md" CopyToOutputDirectory="PreserveNewest"/>
+    <None Include="..\README.en.md" Link="README.en.md" CopyToOutputDirectory="PreserveNewest"/>
+    <None Include="..\docs\**\*.md" Link="Docs\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
     <None Include="..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest"/>
     <None Include="..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest"/>
     <None Include="..\LICENSE.ConPTY" Link="LICENSE.ConPTY" CopyToOutputDirectory="PreserveNewest"/>
     <None Include="..\LICENSE.WebView2" Link="LICENSE.WebView2" CopyToOutputDirectory="PreserveNewest"/>
     <None Include="..\NOTICE.WebView2" Link="NOTICE.WebView2" CopyToOutputDirectory="PreserveNewest"/>
   </ItemGroup>
+  <Target Name="CopyAskpassForBuild" AfterTargets="Build">
+    <Copy SourceFiles="$(TargetDir)MyTerm.Windows.exe" DestinationFiles="$(TargetDir)MyTerm.Askpass.exe"/>
+  </Target>
+  <Target Name="CopyAskpassForPublish" AfterTargets="Publish">
+    <Copy SourceFiles="$(PublishDir)MyTerm.Windows.exe" DestinationFiles="$(PublishDir)MyTerm.Askpass.exe"/>
+  </Target>
 </Project>

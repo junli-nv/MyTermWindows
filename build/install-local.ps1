@@ -1,0 +1,27 @@
+param([string]$SourceDirectory)
+$ErrorActionPreference='Stop'
+$projectRoot=Split-Path $PSScriptRoot -Parent
+if(-not $SourceDirectory){$SourceDirectory=Join-Path $projectRoot 'dist\MyTermWindows-v0.5'}
+$SourceDirectory=[IO.Path]::GetFullPath($SourceDirectory)
+$distRoot=[IO.Path]::GetFullPath((Join-Path $projectRoot 'dist'))
+$target=Join-Path $distRoot 'MyTermWindows'
+$staging=Join-Path $distRoot ('MyTermWindows-next-'+[Guid]::NewGuid().ToString('N'))
+$backup=Join-Path $distRoot ('MyTermWindows-previous-'+(Get-Date -Format 'yyyyMMdd-HHmmss'))
+foreach($path in @($target,$staging,$backup)){if(-not ([IO.Path]::GetFullPath($path).StartsWith($distRoot+'\',[StringComparison]::OrdinalIgnoreCase))){throw 'Install path escapes intended dist directory'}}
+if(-not (Test-Path -LiteralPath (Join-Path $SourceDirectory 'MyTerm.Windows.exe'))){throw 'Validated source executable is missing'}
+$running=@(Get-CimInstance Win32_Process -Filter "Name='MyTerm.Windows.exe'" | Where-Object {$_.ExecutablePath -and $_.ExecutablePath.StartsWith($target+'\',[StringComparison]::OrdinalIgnoreCase)})
+if($running.Count -gt 0){throw 'MyTerm is running from the installation directory. Close it before replacing the program; active SSH sessions will not be terminated automatically.'}
+New-Item -ItemType Directory -Path $staging|Out-Null
+foreach($file in Get-ChildItem -LiteralPath $SourceDirectory -File){
+    if(($file.Extension -in @('.dll','.exe') -and $file.Name -notlike '*InputFixture*') -or $file.Name -match '\.(deps|runtimeconfig)\.json$' -or $file.Name -in @('README.md','README.zh-CN.md','README.en.md','THIRD-PARTY-NOTICES.md','LICENSE','LICENSE.ConPTY','LICENSE.WebView2','NOTICE.WebView2','dotnet-LICENSE.txt','dotnet-ThirdPartyNotices.txt')){Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $staging $file.Name)}
+}
+foreach($name in @('Terminal','Locales','Docs','x64','arm64','runtimes')){if(Test-Path -LiteralPath (Join-Path $SourceDirectory $name)){Copy-Item -LiteralPath (Join-Path $SourceDirectory $name) -Destination (Join-Path $staging $name) -Recurse}}
+if((Get-FileHash -LiteralPath (Join-Path $SourceDirectory 'MyTerm.Windows.exe')).Hash -ne (Get-FileHash -LiteralPath (Join-Path $staging 'MyTerm.Windows.exe')).Hash){throw 'Staged executable hash does not match source'}
+if(Test-Path -LiteralPath $target){Move-Item -LiteralPath $target -Destination $backup}
+try{Move-Item -LiteralPath $staging -Destination $target}catch{if(Test-Path -LiteralPath $backup){Move-Item -LiteralPath $backup -Destination $target};throw}
+$shell=New-Object -ComObject WScript.Shell
+$shortcutPath=Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'MyTerm Windows.lnk'
+$shortcut=$shell.CreateShortcut($shortcutPath)
+$shortcut.TargetPath=Join-Path $target 'MyTerm.Windows.exe';$shortcut.Arguments='';$shortcut.WorkingDirectory=$target;$shortcut.IconLocation=$shortcut.TargetPath+',0';$shortcut.Save()
+Write-Output ('Installed: '+$shortcut.TargetPath)
+Write-Output ('Version: '+(Get-Item -LiteralPath $shortcut.TargetPath).VersionInfo.FileVersion)

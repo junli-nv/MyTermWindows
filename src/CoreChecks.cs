@@ -20,6 +20,7 @@ public static class CoreChecks
             profile.Validate();Check(profile.SshArguments().Contains("2222")&&profile.SshArguments()[^2]=="--"&&profile.SshArguments()[^1]=="example.com","SSH argument boundaries");
             ProfileChecks.Run(Check);
             CodexChecks.Run(Check);
+            SshFeatureChecks.Run(Check);
             SshConfigChecks.Run(Check);
             SettingsChecks.Run(Check);
             InputChecks.Run(Check);

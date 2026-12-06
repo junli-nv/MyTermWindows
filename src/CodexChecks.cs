@@ -24,9 +24,6 @@ internal static class CodexChecks
         var arguments=CodexIntegration.TerminalArguments("codex.exe",directory);
         check(arguments.Contains("workspace-write")&&arguments.Contains("on-request")&&arguments.Contains(directory)&&!arguments.Any(arg=>arg.Contains("bypass")),"local Codex launch retains workspace sandbox and native approvals");
         check(CodexIntegration.TerminalArguments("codex.exe",directory,"login").TakeLast(2).SequenceEqual(new[]{"login","--device-auth"}),"Codex login uses device authentication");
-        var chat=CodexIntegration.ChatStartInfo("codex.exe",directory,"12345678-1234-1234-1234-123456789012");
-        check(chat.ArgumentList.Contains("read-only")&&chat.ArgumentList.Contains("resume")&&chat.ArgumentList[^1]=="-"&&chat.RedirectStandardInput,"Codex sidebar resumes its own thread and sends prompt over stdin");
-        check(CodexIntegration.ParseEvent("{\"type\":\"thread.started\",\"thread_id\":\"abc\"}").ThreadId=="abc"&&CodexIntegration.ParseEvent("{\"type\":\"item.completed\",\"item\":{\"type\":\"agent_message\",\"text\":\"中文\"}}").Text=="中文","Codex JSON event parsing preserves thread and Unicode answer");
         Socks(check,false).GetAwaiter().GetResult();Socks(check,true).GetAwaiter().GetResult();
         ChildEnvironment(check);
     }

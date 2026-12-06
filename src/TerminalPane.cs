@@ -19,6 +19,13 @@ public sealed class TerminalPane : Grid, IDisposable
     private readonly string executable;
     private readonly string workingDirectory;
     private readonly IReadOnlyDictionary<string,string>? environment;
+    private readonly bool remote,codex;
+    private readonly SessionLogging logging;
+    private static readonly HashSet<TerminalPane> activePanes=[];
+    private SessionHistory? history;
+    private HistoryPreferences? historyPreferences;
+    private int columns=120,rows=32;
+    private ServerProfile? appearanceProfile;
     public event Action? SettingsRequested;
     private readonly string[] arguments;
     private readonly Action<string> status;
@@ -34,10 +41,13 @@ public sealed class TerminalPane : Grid, IDisposable
     public event Action? Started;
     public event Action<string>? ObservedOutput;
     private readonly Decoder observerDecoder = Encoding.UTF8.GetDecoder();
-    public TerminalPane(string executable,string[] arguments,Action<string> status,string? workingDirectory=null,IReadOnlyDictionary<string,string>? environment=null)
+    public TerminalPane(string executable,string[] arguments,Action<string> status,string? workingDirectory=null,IReadOnlyDictionary<string,string>? environment=null,bool remote=false,bool codex=false,SessionLogging logging=SessionLogging.FollowGlobal,ServerProfile? appearanceProfile=null)
     {
         this.executable=executable; this.arguments=arguments; this.status=status;
         this.environment=environment;
+        this.remote=remote;this.codex=codex;
+        this.logging=logging;activePanes.Add(this);RefreshMemoryBudget();
+        this.appearanceProfile=appearanceProfile;
         this.workingDirectory=workingDirectory??Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         UiTheme.Changed+=ApplySettings;
         Children.Add(browser);
@@ -105,13 +115,14 @@ public sealed class TerminalPane : Grid, IDisposable
                     if(stopped){if(data is "r" or "R")ReconnectRequested?.Invoke();}
                     else await session.WriteAsync(data,cancellation.Token);
                     break;
-                case "resize":if(ready)session.Resize(root.GetProperty("cols").GetInt32(),root.GetProperty("rows").GetInt32());break;
+                case "resize":if(ready){columns=root.GetProperty("cols").GetInt32();rows=root.GetProperty("rows").GetInt32();session.Resize(columns,rows);RefreshMemoryBudget();}break;
                 case "ack":inFlight=false;FinishExitWhenDrained();break;
                 case "inputError":status(root.GetProperty("data").GetString()??"输入失败");break;
                 case "windowAction":WindowActionRequested?.Invoke(root.GetProperty("action").GetString()??"");break;
                 case "copy":var text=root.GetProperty("data").GetString();if(!string.IsNullOrEmpty(text))await ClipboardAccess.SetText(text);break;
                 case "contextMenu":ShowTerminalMenu(root.GetProperty("hasSelection").GetBoolean());break;
                 case "settingsRequest":SettingsRequested?.Invoke();break;
+                case "bell":if(!SettingsStore.Current.DisableBell)System.Media.SystemSounds.Beep.Play();break;
                 case "pasteRequest":Paste();break;
             }
         }catch(Exception ex){status("终端错误："+ex.Message);if(!session.IsRunning){stopped=true;Post(new{type="status",data=ex.Message});ProcessExited?.Invoke(-1);}}
@@ -123,6 +134,7 @@ public sealed class TerminalPane : Grid, IDisposable
         while(batch.Length<65536 && pending.TryDequeue(out var bytes)){batch.Write(bytes);slots.Release();}
         if(batch.Length==0){FinishExitWhenDrained();return;}
         var data=batch.ToArray();
+        history?.Append(data);
         if(ObservedOutput!=null) {
             var chars=new char[Encoding.UTF8.GetMaxCharCount(data.Length)];
             var count=observerDecoder.GetChars(data,chars,false);ObservedOutput(new string(chars,0,count));
@@ -133,6 +145,7 @@ public sealed class TerminalPane : Grid, IDisposable
     {
         if(disposed||inFlight||!pending.IsEmpty||pendingExit is not int code)return;
         pendingExit=null;stopped=true;timer.Stop();
+        history?.Dispose();history=null;
         Post(new{type="status",data=code==0?"会话已结束。":"连接已断开（退出码 "+code+"）。"});
         status(code==0?"会话已结束，输出已保留":"连接已断开 · 退出码 "+code+" · 按 R 重新连接");
         ProcessExited?.Invoke(code);
@@ -148,14 +161,21 @@ public sealed class TerminalPane : Grid, IDisposable
         var paste=new MenuItem{Header="粘贴",InputGestureText=SettingsStore.Current.WindowsClipboardShortcuts?"Ctrl+V":"Shift+Insert"};paste.Click+=(_,_)=>Paste();
         var all=new MenuItem{Header="全选"};all.Click+=(_,_)=>Post(new{type="selectAll"});
         menu.Items.Add(copy);menu.Items.Add(paste);menu.Items.Add(new Separator());menu.Items.Add(all);
+        var export=new MenuItem{Header="导出终端输出…"};export.Click+=async(_,_)=>{try{var picker=new Microsoft.Win32.SaveFileDialog{Title=L10n.T("导出终端输出"),Filter="Text (*.txt)|*.txt",FileName="terminal-output.txt"};if(picker.ShowDialog(Window.GetWindow(this))==true)File.WriteAllText(picker.FileName,await ReadScreen(),new UTF8Encoding(false));}catch(Exception ex){status(ex.Message);}};menu.Items.Add(export);
         menu.Items.Add(new Separator());var options=new MenuItem{Header="设置…"};options.Click+=(_,_)=>SettingsRequested?.Invoke();menu.Items.Add(options);
         menu.Closed+=(_,_)=>FocusTerminal();menu.IsOpen=true;
     }
     private void ApplySettings()
     {
         if(disposed||!ready)return;var s=SettingsStore.Current;
-        Post(new{type="settings",windowsBuild=Environment.OSVersion.Version.Build,nativeWrap=true,fontFamily=s.FontFamily,fontSize=s.FontSize,scrollback=s.Scrollback,cursorBlink=s.CursorBlink,cursorStyle=s.CursorStyle.ToString().ToLowerInvariant(),theme=TerminalPalette.For(s.TerminalIsDark(UiTheme.Dark)),copyOnSelect=s.CopyOnSelect,middleClickPaste=s.MiddleClickPaste,rightClick=s.RightClick.ToString().ToLowerInvariant(),clipboardShortcuts=s.ClipboardShortcuts,ctrlShiftShortcuts=s.CtrlShiftShortcuts,windowsClipboardShortcuts=s.WindowsClipboardShortcuts,zoomShortcuts=s.ZoomShortcuts,zoomMouse=s.ZoomMouse,showScrollbar=s.ShowScrollbar,scrollOnInput=s.ScrollOnInput,scrollModifier=s.ScrollModifier.ToString().ToLowerInvariant()});
+        bool logEnabled=!stopped&&(logging==SessionLogging.Always||logging==SessionLogging.FollowGlobal&&s.History.Enabled);
+        if(!logEnabled||historyPreferences!=s.History){history?.Dispose();history=null;}
+        if(logEnabled&&history==null){historyPreferences=s.History;history=new SessionHistory(s.History,message=>{if(!disposed)Dispatcher.BeginInvoke(()=>status(message));});}
+        Post(new{type="settings",windowsBuild=Environment.OSVersion.Version.Build,nativeWrap=true,fontFamily=appearanceProfile?.TabFontFamily.Length>0?appearanceProfile.TabFontFamily:s.FontFamily,fontSize=appearanceProfile?.TabFontSize>0?appearanceProfile.TabFontSize:s.FontSize,scrollback=EffectiveScrollback(s),cursorBlink=s.CursorBlink,cursorStyle=s.CursorStyle.ToString().ToLowerInvariant(),theme=(appearanceProfile?.TabAppearance??s.Appearance).Palette(s.TerminalIsDark(UiTheme.Dark)),brightBold=(appearanceProfile?.TabAppearance??s.Appearance).BrightBold,highlighting=s.Highlighting,remote=remote,codex=codex,selection=s.Selection.ToString().ToLowerInvariant(),alternateScroll=s.AlternateScroll.ToString().ToLowerInvariant(),copyOnSelect=s.CopyOnSelect,middleClickPaste=s.MiddleClickPaste,rightClick=s.RightClick.ToString().ToLowerInvariant(),clipboardShortcuts=s.ClipboardShortcuts,ctrlShiftShortcuts=s.CtrlShiftShortcuts,windowsClipboardShortcuts=s.WindowsClipboardShortcuts,zoomShortcuts=s.ZoomShortcuts,zoomMouse=s.ZoomMouse,showScrollbar=s.ShowScrollbar,scrollOnInput=s.ScrollOnInput,scrollModifier=s.ScrollModifier.ToString().ToLowerInvariant()});
     }
+    public void ApplyAppearance(ServerProfile profile){appearanceProfile=profile with{};ApplySettings();}
+    private int EffectiveScrollback(AppSettings settings){int configured=Math.Min(settings.Scrollback,settings.History.MaximumLines);if(settings.History.MemoryMiB==0)return configured;long perPane=settings.History.MemoryMiB*1048576L/Math.Max(1,activePanes.Count);return (int)Math.Clamp(perPane/(Math.Max(columns,2)*16L+64)-rows,0,configured);}
+    private static void RefreshMemoryBudget(){foreach(var pane in activePanes.ToArray())if(!pane.disposed&&pane.ready&&!pane.Dispatcher.HasShutdownStarted)pane.Dispatcher.BeginInvoke(pane.ApplySettings);}
     public async Task<JsonElement> ReadOptions()=>JsonSerializer.Deserialize<JsonElement>(await browser.ExecuteScriptAsync("({fontSize:terminal.options.fontSize,scrollback:terminal.options.scrollback,cursorStyle:terminal.options.cursorStyle,cursorBlink:terminal.options.cursorBlink,background:terminal.options.theme.background})"));
     internal Task<string> EvaluateForCheck(string script)=>browser.ExecuteScriptAsync(script);
     public Task PasteText(string text)=>browser.ExecuteScriptAsync("window.mytermPaste("+JsonSerializer.Serialize(text)+")");
@@ -175,6 +195,7 @@ public sealed class TerminalPane : Grid, IDisposable
     {
         if(disposed)return;disposed=true;
         timer.Stop();UiTheme.Changed-=ApplySettings;cancellation.Cancel();
+        history?.Dispose();history=null;activePanes.Remove(this);RefreshMemoryBudget();
         session.Dispose();browser.Dispose();
     }
 }

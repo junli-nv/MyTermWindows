@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
+using System.Windows;
 namespace MyTerm.Windows;
 public static class SshIntegrationChecks
 {
@@ -32,7 +33,7 @@ public static class SshIntegrationChecks
             bool Listening(int port){try{using var client=new TcpClient();var task=client.ConnectAsync(IPAddress.Loopback,port);return task.Wait(100)&&client.Connected;}catch{return false;}}
             for(int i=0;i<3;i++){
                 string config=Path.Combine(directory,"sshd-"+i+".conf");
-                File.WriteAllText(config,"Port "+ports[i]+"\nListenAddress 127.0.0.1\nHostKey "+Q(hostKey)+"\nAuthorizedKeysFile "+Q(authorized)+"\nPidFile "+Q(Path.Combine(directory,"pid-"+i))+"\nStrictModes no\nPubkeyAuthentication yes\nPasswordAuthentication yes\nAllowTcpForwarding yes\nAllowUsers "+user+"\nLogLevel ERROR\n");
+                File.WriteAllText(config,"Port "+ports[i]+"\nListenAddress 127.0.0.1\nHostKey "+Q(hostKey)+"\nAuthorizedKeysFile "+Q(authorized)+"\nPidFile "+Q(Path.Combine(directory,"pid-"+i))+"\nStrictModes no\nPubkeyAuthentication yes\nPasswordAuthentication yes\nAllowTcpForwarding yes\nSubsystem sftp internal-sftp\nAllowUsers "+user+"\nLogLevel ERROR\n");
                 var info=new ProcessStartInfo(Path.Combine(bin,"sshd.exe")){UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true,CreateNoWindow=true};
                 foreach(var a in new[]{"-D","-e","-f",config})info.ArgumentList.Add(a);
                 var process=Process.Start(info)!;servers.Add(process);logs.Add(process.StandardError.ReadToEndAsync());logs.Add(process.StandardOutput.ReadToEndAsync());
@@ -57,6 +58,34 @@ public static class SshIntegrationChecks
             Echo(alias with{JumpHost="gate-a"},"real single ProxyJump");
             Echo(alias with{JumpHost="gate-a,gate-b"},"real two-level ProxyJump");
             Echo(alias,"real reconnect after completed session");
+            var owner=new Window();var identity=SshIdentity.Resolve(alias).GetAwaiter().GetResult();
+            void EchoAuthenticated(ServerProfile profile,string name){using var authentication=SshAuthentication.Create(profile,owner).GetAwaiter().GetResult();var start=new ProcessStartInfo(SshTools.Executable){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};foreach(var arg in authentication.OptionsFor(false).Concat(["--",profile.Host.Trim('[',']'),"echo MYTERM_ROUTE_OK"]))start.ArgumentList.Add(arg);foreach(var pair in authentication.Environment)start.Environment[pair.Key]=pair.Value;using var process=Process.Start(start)!;var stdout=process.StandardOutput.ReadToEndAsync();var stderr=process.StandardError.ReadToEndAsync();if(!process.WaitForExit(20000)){process.Kill(true);throw new Exception(name+" timed out");}Task.WhenAll(stdout,stderr).GetAwaiter().GetResult();if(process.ExitCode!=0)throw new Exception(name+": "+stderr.Result);Check(stdout.Result.Contains("MYTERM_ROUTE_OK"),name);}
+            foreach(bool socks in new[]{false,true}){
+                using var proxy=new LoopbackProxyFixture(socks,ports);var proxied=alias with{Proxy=socks?SshNetworkProxy.Socks5:SshNetworkProxy.Http,ProxyHost="127.0.0.1",ProxyPort=proxy.Port};EchoAuthenticated(proxied,"real SSH over "+(socks?"SOCKS5":"HTTP")+" proxy");Check(proxy.Destinations.Contains(ports[2]),"proxy reaches target SSH endpoint");
+                EchoAuthenticated(proxied with{JumpHost="gate-a,gate-b"},"real proxied two-hop SSH route");Check(proxy.Destinations.Contains(ports[0]),"SSH proxy applies to first ProxyJump host");
+            }
+            EchoAuthenticated(alias with{DetailedJumps=new([JumpServer.From(alias with{Id=Guid.NewGuid(),Host="gate-a"}),JumpServer.From(alias with{Id=Guid.NewGuid(),Host="gate-b"})])},"real detailed jump route preserves hop identities/configured keys");
+            using(var authentication=new SshAuthentication(alias,identity,owner)){
+                var start=new ProcessStartInfo(SshTools.Executable){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};
+                foreach(var arg in authentication.Options.Concat(alias.SshOptions(false)).Concat(["--",alias.Host,"echo AUTH_CHANNEL_OK"]))start.ArgumentList.Add(arg);
+                foreach(var pair in authentication.Environment)start.Environment[pair.Key]=pair.Value;
+                using var process=Process.Start(start)!;var stdout=process.StandardOutput.ReadToEndAsync();var stderr=process.StandardError.ReadToEndAsync();
+                if(!process.WaitForExit(15000)){process.Kill(true);throw new Exception("SSH local authentication hook timed out");}
+                Task.WhenAll(stdout,stderr).GetAwaiter().GetResult();Check(process.ExitCode==0&&stdout.Result.Contains("AUTH_CHANNEL_OK"),"real SSH with private authentication environment");
+                Check(authentication.IsAuthenticated,"real SSH LocalCommand confirms login through authenticated named pipe");
+            }
+            using(var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(25)))
+            using(var sftp=SftpClient.Connect(alias,owner,timeout.Token).GetAwaiter().GetResult()){
+                var ct=timeout.Token;var remote=sftp.RealPath(directory.Replace('\\','/'),ct).GetAwaiter().GetResult();
+                var folder=SftpClient.Join(remote,"SFTP 中文目录");sftp.Mkdir(folder,ct).GetAwaiter().GetResult();
+                Check(sftp.List(remote,ct).GetAwaiter().GetResult().Any(entry=>entry.Name=="SFTP 中文目录"&&entry.IsDirectory),"real SFTP mkdir and Unicode directory listing");
+                var source=Path.Combine(directory,"upload-source.bin");var downloaded=Path.Combine(directory,"download-result.bin");var payload=System.Security.Cryptography.RandomNumberGenerator.GetBytes(120123);File.WriteAllBytes(source,payload);var destination=SftpClient.Join(folder,"测试 file 😀.bin");
+                var progress=new Progress<(ulong,ulong)>();sftp.Upload(source,destination,progress,ct).GetAwaiter().GetResult();var info=sftp.Stat(destination,ct).GetAwaiter().GetResult();Check(info?.Size==(ulong)payload.Length,"real SFTP upload closes and atomically commits file");
+                sftp.Download(destination,downloaded,(ulong)payload.Length,progress,ct).GetAwaiter().GetResult();Check(File.ReadAllBytes(downloaded).SequenceEqual(payload),"real SFTP binary upload/download hash round-trip");
+                var changed=payload.Concat(Encoding.UTF8.GetBytes("replace 中文")).ToArray();File.WriteAllBytes(source,changed);sftp.Upload(source,destination,progress,ct).GetAwaiter().GetResult();sftp.Download(destination,downloaded,(ulong)changed.Length,progress,ct).GetAwaiter().GetResult();Check(File.ReadAllBytes(downloaded).SequenceEqual(changed),"real SFTP atomic overwrite preserves complete replacement");
+                var renamed=SftpClient.Join(folder,"renamed.bin");sftp.Rename(destination,renamed,ct).GetAwaiter().GetResult();Check(sftp.Stat(renamed,ct).GetAwaiter().GetResult()!=null,"real SFTP rename");sftp.Delete(renamed,false,ct).GetAwaiter().GetResult();sftp.Delete(folder,true,ct).GetAwaiter().GetResult();Check(sftp.Stat(folder,ct).GetAwaiter().GetResult()==null,"real SFTP remove file and empty directory");
+            }
+            McpExecution(alias,owner,Check).GetAwaiter().GetResult();
             var output=new StringBuilder();using var exited=new ManualResetEventSlim();
             using(var interactive=new ConPtySession()){
                 interactive.Output+=bytes=>{lock(output)output.Append(Encoding.UTF8.GetString(bytes));};
@@ -84,5 +113,14 @@ public static class SshIntegrationChecks
             try{Directory.Delete(directory,true);}catch(Exception ex){report.AppendLine("Fixture cleanup: "+ex.Message);}
             File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"ssh-integration-result.txt"),report.ToString());
         }
+    }
+    private static async Task McpExecution(ServerProfile profile,Window owner,Action<bool,string> check)
+    {
+        var target=new CodexSshTarget(Guid.NewGuid(),"test",profile.Endpoint);int approvals=0;using var association=new CodexSshAssociation(owner,profile,target,()=>Task.FromResult(""),()=>true,"",false,true,(command,reason)=>{approvals++;return Task.FromResult(command=="echo MYTERM_MCP_EXEC_OK");});
+        async Task<CodexSshAssociation.McpBridgeReply> Call(string name,object arguments){using var timeout=new CancellationTokenSource(20000);using var pipe=new System.IO.Pipes.NamedPipeClientStream(".",association.PipeName,System.IO.Pipes.PipeDirection.InOut,System.IO.Pipes.PipeOptions.Asynchronous);await pipe.ConnectAsync(3000,timeout.Token);await AuthWire.Write(pipe,new CodexSshAssociation.McpBridgeRequest(association.Token,name,System.Text.Json.JsonSerializer.SerializeToElement(arguments)),timeout.Token);return await AuthWire.Read<CodexSshAssociation.McpBridgeReply>(pipe,timeout.Token);}
+        var rejected=await Call("execute_command",new{session_id=target.Id,command="echo REJECTED_TEST",reason="test"});check(System.Text.Json.JsonSerializer.Serialize(rejected.Value).Contains("rejected")&&approvals==1,"MCP execution respects explicit command rejection");
+        var started=await Call("execute_command",new{session_id=target.Id,command="echo MYTERM_MCP_EXEC_OK",reason="test approved fixture command"});if(started.Error!=null)throw new Exception(started.Error);var value=(System.Text.Json.JsonElement)started.Value!;var job=value.GetProperty("job_id").GetString();var clock=Stopwatch.StartNew();
+        while(clock.Elapsed<TimeSpan.FromSeconds(15)){var result=await Call("command_status",new{session_id=target.Id,job_id=job,offset=0});if(result.Error!=null)throw new Exception(result.Error);var status=(System.Text.Json.JsonElement)result.Value!;if(status.GetProperty("state").GetString() is not ("running" or "queued")){check(status.GetProperty("state").GetString()=="completed"&&status.GetProperty("output").GetString()!.Contains("MYTERM_MCP_EXEC_OK")&&status.GetProperty("all_output_delivered").GetBoolean()&&approvals==2,"MCP approved SSH command delivers complete output through private capability channel");return;}await Task.Delay(80);}
+        throw new Exception("MCP execution fixture timed out");
     }
 }

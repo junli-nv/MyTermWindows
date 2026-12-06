@@ -15,14 +15,25 @@ public sealed record ServerProfile
     public string KeyFile { get; set; } = "";
     public string Group { get; set; } = "";
     public string JumpHost { get; set; } = "";
+    public ValueList<JumpServer> DetailedJumps{get;set;}=[];
     public string ConfigFile { get; set; } = "";
     public AuthenticationMode Authentication { get; set; }
     public bool? Compression { get; set; }
     public bool KeepAlive { get; set; } = true;
     public bool DebugLogging { get; set; }
     public int ConnectTimeout { get; set; }
+    public SessionLogging HistoryLogging{get;set;}
+    public SshNetworkProxy Proxy{get;set;}
+    public string ProxyHost{get;set;}="127.0.0.1";
+    public int ProxyPort{get;set;}
+    public ValueList<PortForward> Forwards{get;set;}=[];
+    public X11Mode X11{get;set;}
+    public string XDisplay{get;set;}="localhost:0";
+    public TerminalAppearance? TabAppearance{get;set;}
+    public string TabFontFamily{get;set;}="";
+    public int TabFontSize{get;set;}
     [JsonIgnore] public string DisplayName => string.IsNullOrWhiteSpace(Name)?Host:Name;
-    [JsonIgnore] public string GroupName => string.IsNullOrWhiteSpace(Group)?"未分组":Group;
+    [JsonIgnore] public string GroupName => string.IsNullOrWhiteSpace(Group)?L10n.T("未分组"):Group;
     [JsonIgnore] public string Endpoint => (User.Length>0?User+"@":"")+Host+(Port>0?":"+Port:"");
     public override string ToString()=>DisplayName;
     public void Validate(bool checkFiles = true)
@@ -36,10 +47,18 @@ public sealed record ServerProfile
         if(Port is <0 or >65535)throw new ArgumentException("端口留空或填写 1–65535。");
         if(ConnectTimeout is <0 or >600)throw new ArgumentException("连接超时应在 0–600 秒之间。");
         if(!Enum.IsDefined(Authentication))throw new ArgumentException("未知认证方式。");
+        if(!Enum.IsDefined(HistoryLogging))throw new ArgumentException("会话日志选项无效。");
+        if(TabFontFamily==null||TabFontFamily.Length>100||TabFontFamily.Any(char.IsControl)||TabFontSize!=0&&TabFontSize is <8 or >40)throw new ArgumentException("会话字体设置无效，字号留空或填写 8–40。");TabAppearance?.Validate();
         foreach(var path in new[]{KeyFile,ConfigFile})if(path.Any(char.IsControl))throw new ArgumentException("文件路径不能包含控制字符。");
         if(checkFiles&&Authentication!=AuthenticationMode.Password&&KeyFile.Length>0&&!File.Exists(ExpandPath(KeyFile)))throw new ArgumentException("私钥文件不存在。");
         if(checkFiles&&ConfigFile.Length>0&&!File.Exists(ExpandPath(ConfigFile)))throw new ArgumentException("SSH 配置文件不存在。");
         ValidateJump(JumpHost);
+        if(DetailedJumps==null||DetailedJumps.Count>10||DetailedJumps.Any(jump=>jump==null)||DetailedJumps.Select(jump=>jump.Id).Distinct().Count()!=DetailedJumps.Count)throw new ArgumentException("详细跳板机配置无效，最多 10 台且不能重复。");
+        if(DetailedJumps.Count>0&&JumpHost.Length>0)throw new ArgumentException("详细跳板机与别名跳板路径不能同时填写。");
+        foreach(var jump in DetailedJumps)jump.ToProfile().Validate(checkFiles);
+        if(!Enum.IsDefined(Proxy)||!Enum.IsDefined(X11)||XDisplay==null||XDisplay.Any(char.IsControl)||XDisplay.Any(char.IsWhiteSpace))throw new ArgumentException("SSH 网络选项无效。");
+        if(Proxy!=SshNetworkProxy.None&&(!PortForward.Host(ProxyHost,false)||ProxyPort is <1 or >65535))throw new ArgumentException("SSH 代理地址或端口无效。");
+        if(Forwards==null||Forwards.Count>32||Forwards.Any(forward=>forward==null))throw new ArgumentException("端口转发最多 32 项。");var listeners=new HashSet<string>();foreach(var forward in Forwards){forward.Validate();if(!listeners.Add((forward.Kind==ForwardKind.Remote?"remote":"local")+":"+forward.BindAddress+":"+forward.ListenPort))throw new ArgumentException("端口转发存在重复监听地址和端口。");}
     }
     public static string ExpandPath(string path)
     {
@@ -68,6 +87,9 @@ public sealed record ServerProfile
         if(KeepAlive){Option("ServerAliveInterval=30");Option("ServerAliveCountMax=6");}
         if(Compression.HasValue)Option("Compression="+(Compression.Value?"yes":"no"));
         if(ConnectTimeout>0)Option("ConnectTimeout="+ConnectTimeout);
+        Option("ForwardX11="+(X11==X11Mode.Disabled?"no":"yes"));if(X11!=X11Mode.Disabled)Option("ForwardX11Trusted="+(X11==X11Mode.Trusted?"yes":"no"));
+        if(Proxy!=SshNetworkProxy.None&&DetailedJumps.Count==0&&(JumpHost.Length==0||JumpHost=="none"))Option("ProxyCommand="+SshProxy.Command(this));
+        if(interactive&&Forwards.Count>0){Option("ExitOnForwardFailure=yes");foreach(var forward in Forwards)a.AddRange(forward.Arguments());}
         switch(Authentication){
             case AuthenticationMode.Password:
                 Option("PubkeyAuthentication=no");Option("PasswordAuthentication=yes");Option("KbdInteractiveAuthentication=yes");Option("PreferredAuthentications=keyboard-interactive,password");break;
@@ -78,6 +100,7 @@ public sealed record ServerProfile
         if(User.Length>0){a.Add("-l");a.Add(User);}
         if(Authentication!=AuthenticationMode.Password&&KeyFile.Length>0){a.Add("-i");a.Add(ExpandPath(KeyFile));}
         if(JumpHost.Length>0){a.Add("-J");a.Add(JumpHost);}
+        else if(DetailedJumps.Count>0){a.Add("-J");a.Add(string.Join(',',DetailedJumps.Select(jump=>(jump.User.Length>0?jump.User+"@":"")+jump.Host+(jump.Port>0?":"+jump.Port:""))));}
         return a.ToArray();
     }
     public string[] SshArguments()=>SshOptions().Concat(["--",Host.Trim('[',']')]).ToArray();

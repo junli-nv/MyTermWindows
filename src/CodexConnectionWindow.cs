@@ -7,68 +7,57 @@ namespace MyTerm.Windows;
 internal sealed class CodexConnectionWindow : Window
 {
     private readonly TextBox executable=new(),directory=new(),host=new(),port=new(),username=new();
-    private readonly PasswordBox password=new();
-    private readonly ComboBox mode=new(){ItemsSource=new[]{"继承启动环境","HTTP","SOCKS5"}};
-    private readonly TextBlock status=new(){TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,14,0,0)};
+    private readonly PasswordBox password=new(){MinHeight=33,Padding=new Thickness(8,5,8,5)};
+    private readonly ComboBox mode=new(){ItemsSource=new[]{"继承启动环境","HTTP 代理","SOCKS5 代理"}};
+    private readonly TextBlock status=new(){TextWrapping=TextWrapping.Wrap};
     private readonly CancellationTokenSource lifetime=new();
+    private readonly ListBox navigation=new(){ItemsSource=new[]{"Codex 配置","SSH 会话接入","本地工作"},Margin=new Thickness(12,20,12,12)};
+    private readonly List<ScrollViewer> pages=[];
     private bool clearPassword;
-    public CodexConnectionWindow(Func<string,bool> launch)
+    private readonly TextBox grantMinutes=new(),grantCommands=new(),commandBytes=new(),commandTimeout=new(),commandOutput=new();
+    public CodexConnectionWindow(Func<string,bool> launch,Func<IReadOnlyList<CodexSshTarget>>? targets=null,Func<Guid,bool,bool,Task<bool>>? launchSsh=null,Action? revoke=null,Action<Guid>? renew=null)
     {
-        Title="Codex 配置";Width=620;Height=730;MinHeight=550;MinWidth=500;WindowStartupLocation=WindowStartupLocation.CenterOwner;
-        var root=new StackPanel{Margin=new Thickness(24)};
-        Content=new ScrollViewer{Content=root,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-        root.Children.Add(new TextBlock{Text="Codex CLI 与代理",FontSize=21,FontWeight=FontWeights.SemiBold});
-        Field(root,"Codex 可执行文件路径（留空自动检测）",executable);
-        Button(root,"选择 codex.exe…",()=>{var picker=new OpenFileDialog{Filter="Codex CLI|codex.exe|可执行文件|*.exe"};if(picker.ShowDialog(this)==true)executable.Text=picker.FileName;});
-        Field(root,"本地工作目录",directory);
-        Button(root,"选择目录…",()=>{var picker=new OpenFolderDialog();if(picker.ShowDialog(this)==true)directory.Text=picker.FolderName;});
-        Field(root,"代理方式",mode);var proxyFields=new StackPanel();root.Children.Add(proxyFields);
-        Field(proxyFields,"代理地址",host);Field(proxyFields,"代理端口",port);Field(proxyFields,"代理用户名（可选）",username);Field(proxyFields,"代理密码（留空沿用已保存密码）",password);
-        mode.SelectionChanged+=(_,_)=>proxyFields.IsEnabled=mode.SelectedIndex!=0;
-        var test=Button(root,"测试代理 HTTPS 连接",()=>{});
-        test.Click+=async(_,_)=>{
-            test.IsEnabled=false;
-            try{status.Text="正在测试代理 HTTPS 连接…";await CodexProxy.TestHttps(ReadDraft(),lifetime.Token);status.Text="代理 HTTPS 连接成功；Codex 登录和模型请求请在 Codex 标签中验证。";}
-            catch(OperationCanceledException){status.Text="代理测试已取消。";}
-            catch(Exception ex){status.Text="代理测试失败："+CodexProxy.SafeDiagnostic(ex.Message);}
-            finally{test.IsEnabled=true;}
-        };
-        Button(root,"清除代理密码",()=>{clearPassword=true;password.Clear();status.Text="密码将在保存连接设置时清除。";});
-        root.Children.Add(new TextBlock{Text="代理仅用于 MyTerm 启动的 Codex，与 SSH 代理独立。自定义代理替换该进程的代理环境变量，不主动回退直连。密码由 Windows 当前用户加密保存。",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,4)});
-        Button(root,"保存连接设置",()=>Save());
-        var login=Button(root,"检查登录状态",()=>{});
-        login.Click+=async(_,_)=>{
-            login.IsEnabled=false;
-            try{
-                var path=CodexIntegration.ResolveExecutable(executable.Text.Trim());
-                using var process=new Process{StartInfo=new ProcessStartInfo(path){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true}};
-                foreach(var arg in new[]{"-c","cli_auth_credentials_store=\"file\"","login","status"})process.StartInfo.ArgumentList.Add(arg);
-                process.Start();var output=process.StandardOutput.ReadToEndAsync();var error=process.StandardError.ReadToEndAsync();
-                using var deadline=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);deadline.CancelAfter(TimeSpan.FromSeconds(10));
-                try{await process.WaitForExitAsync(deadline.Token);}catch{if(!process.HasExited)process.Kill(true);throw;}
-                await Task.WhenAll(output,error);
-                status.Text=process.ExitCode==0?"已登录（检测到本地登录凭据；未验证服务端状态）":"未找到可用登录信息，请在 Codex 标签中登录。";
-            }catch(Exception ex){status.Text="无法检查登录状态："+ex.Message;}
-            finally{login.IsEnabled=true;}
-        };
-        Button(root,"登录 Codex",()=>{if(Save()&&launch("login"))Close();});
-        Button(root,"启动本地 Codex",()=>{if(Save()&&launch("new"))Close();});
-        Button(root,"恢复已有 Codex 对话",()=>{if(Save()&&launch("resume"))Close();});
-        root.Children.Add(status);
-        var settings=SettingsStore.Current;
-        executable.Text=settings.CodexExecutable;directory.Text=CodexIntegration.WorkingDirectory;host.Text=settings.CodexProxyHost;port.Text=settings.CodexProxyPort==0?"":settings.CodexProxyPort.ToString();username.Text=settings.CodexProxyUsername;mode.SelectedIndex=(int)settings.CodexProxyMode;
-        SourceInitialized+=(_,_)=>UiTheme.ApplyTitleBar(this);
-        Closed+=(_,_)=>{lifetime.Cancel();password.Clear();};
+        Title=L10n.T("Codex 接入");Width=960;Height=730;MinHeight=620;MinWidth=860;WindowStartupLocation=WindowStartupLocation.CenterOwner;
+        NameScope.SetNameScope(this,new NameScope());navigation.Name="codexCategories";RegisterName("codexCategories",navigation);
+        var root=new Grid();root.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(190)});root.ColumnDefinitions.Add(new ColumnDefinition());Content=root;
+        var rail=new Border{Child=navigation,BorderThickness=new Thickness(0,0,1,0)};rail.SetResourceReference(BackgroundProperty,"PanelBrush");rail.SetResourceReference(Border.BorderBrushProperty,"BorderBrush");root.Children.Add(rail);
+        var right=new DockPanel{Margin=new Thickness(28,22,28,22)};Grid.SetColumn(right,1);root.Children.Add(right);
+        var footer=new DockPanel{LastChildFill=true,Margin=new Thickness(0,16,0,0)};DockPanel.SetDock(footer,Dock.Bottom);right.Children.Add(footer);
+        var save=Button("保存连接设置",()=>{Save();},true);DockPanel.SetDock(save,Dock.Right);footer.Children.Add(save);status.Margin=new Thickness(0,0,16,0);status.VerticalAlignment=VerticalAlignment.Center;footer.Children.Add(status);
+        var pageHost=new Grid();right.Children.Add(pageHost);
+        StackPanel Page(string title,string description){var body=new StackPanel{Margin=new Thickness(0,0,12,8)};body.Children.Add(new TextBlock{Text=title,FontSize=24,FontWeight=FontWeights.SemiBold});body.Children.Add(Note(description));var scroll=new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Visibility=Visibility.Collapsed};pages.Add(scroll);pageHost.Children.Add(scroll);return body;}
+        var configuration=Page("Codex 配置","管理本机 Codex CLI、账号与专用网络代理。");
+        var cli=Card(configuration,"Codex CLI");var executableRow=new DockPanel();var browse=Button("选择…",()=>{var picker=new OpenFileDialog{Filter=L10n.T("Codex CLI|codex.exe|可执行文件|*.exe")};if(picker.ShowDialog(this)==true)executable.Text=picker.FileName;});browse.Margin=new Thickness(8,0,0,0);DockPanel.SetDock(browse,Dock.Right);executableRow.Children.Add(browse);executableRow.Children.Add(executable);cli.Children.Add(executableRow);cli.Children.Add(Note("可执行文件路径；留空时自动检测本机安装。"));
+        var proxy=Card(configuration,"Codex CLI 与代理");Field(proxy,"代理方式",mode);
+        var proxyFields=new StackPanel();proxy.Children.Add(proxyFields);var hostRow=new Grid();hostRow.ColumnDefinitions.Add(new ColumnDefinition());hostRow.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(130)});var hostField=new StackPanel{Margin=new Thickness(0,0,12,0)};Field(hostField,"代理地址",host);hostRow.Children.Add(hostField);var portField=new StackPanel();Field(portField,"端口",port);Grid.SetColumn(portField,1);hostRow.Children.Add(portField);proxyFields.Children.Add(hostRow);
+        var credentials=new Grid();credentials.ColumnDefinitions.Add(new ColumnDefinition());credentials.ColumnDefinitions.Add(new ColumnDefinition());var userField=new StackPanel{Margin=new Thickness(0,0,12,0)};Field(userField,"代理用户名（可选）",username);credentials.Children.Add(userField);var passwordField=new StackPanel();Field(passwordField,"密码（留空沿用）",password);Grid.SetColumn(passwordField,1);credentials.Children.Add(passwordField);proxyFields.Children.Add(credentials);
+        var proxyActions=new WrapPanel{Margin=new Thickness(0,12,0,0)};proxyFields.Children.Add(proxyActions);var test=Button("测试 HTTPS 连接",()=>{});proxyActions.Children.Add(test);test.Click+=async(_,_)=>{test.IsEnabled=false;try{status.Text="正在测试代理 HTTPS 连接…";await CodexProxy.TestHttps(ReadDraft(),lifetime.Token);status.Text="HTTPS 连接成功；登录和模型请求请在 Codex 标签验证。";}catch(Exception ex){status.Text=CodexProxy.SafeDiagnostic(ex.Message);}finally{test.IsEnabled=true;}};var clear=Button("清除密码",()=>{clearPassword=true;password.Clear();status.Text="保存连接设置后清除代理密码。";});clear.Margin=new Thickness(8,0,0,0);proxyActions.Children.Add(clear);
+        proxy.Children.Add(Note("专用代理仅作用于 MyTerm 启动的 Codex，与 SSH 代理独立。自定义代理不主动回退直连。SOCKS5 经本机认证转接，域名由上游解析。"));mode.SelectionChanged+=(_,_)=>proxyFields.Visibility=mode.SelectedIndex==0?Visibility.Collapsed:Visibility.Visible;
+        var account=Card(configuration,"Codex 账号");var accountActions=new WrapPanel();account.Children.Add(accountActions);accountActions.Children.Add(Button("登录 / 重新登录",()=>{if(Save()&&launch("login"))Close();}));var check=Button("检查登录状态",()=>{});check.Margin=new Thickness(8,0,0,0);accountActions.Children.Add(check);check.Click+=async(_,_)=>{check.IsEnabled=false;try{await CheckLogin();}catch(Exception ex){status.Text=ex.Message;}finally{check.IsEnabled=true;}};account.Children.Add(Note("登录信息由 Codex 保存在本机；登录不会向 Codex 开放任何 SSH 会话。"));
+        var ssh=Page("SSH 会话接入","选择已打开的 SSH 标签交给 Codex，权限仅对本次关联有效。");
+        var binding=Card(ssh,"SSH 会话分析");var target=new ComboBox{MinHeight=34};Field(binding,"关联的 SSH 会话",target);var refresh=Button("刷新会话列表",()=>{target.ItemsSource=targets?.Invoke()??[];if(target.Items.Count>0)target.SelectedIndex=0;});binding.Children.Add(refresh);
+        var history=new CheckBox{Content="允许回溯当前终端已保留的历史输出",Margin=new Thickness(0,16,0,6)};binding.Children.Add(history);
+        var execute=new CheckBox{Content="允许 SSH 命令执行，每条命令由我确认",IsChecked=true};binding.Children.Add(execute);
+        binding.Children.Add(Note("执行额度与时限在下方配置，每条命令仍需确认。独立通道不共享终端目录、环境变量或 tmux 状态；关闭标签或停止接入会撤销权限。"));
+        var startSsh=Button("启动 Codex 标签",()=>{},true);binding.Children.Add(startSsh);startSsh.Click+=async(_,_)=>{if(target.SelectedItem is not CodexSshTarget selected){status.Text="请先打开并选择一个 SSH 标签。";return;}if(!Save()||launchSsh==null)return;startSsh.IsEnabled=false;try{if(await launchSsh(selected.Id,history.IsChecked==true,execute.IsChecked==true))Close();}catch(Exception ex){status.Text=ex.Message;}finally{startSsh.IsEnabled=true;}};
+        var executionLimits=Card(ssh,"执行授权配置");
+        var limitsGrid=new Grid();limitsGrid.ColumnDefinitions.Add(new ColumnDefinition());limitsGrid.ColumnDefinitions.Add(new ColumnDefinition());executionLimits.Children.Add(limitsGrid);
+        int index=0;foreach(var item in new[]{("授权时长（分钟）",grantMinutes),("每次授权命令额度",grantCommands),("单条执行超时（秒）",commandTimeout),("单条输出容量（MiB）",commandOutput),("单条命令长度（UTF-8 字节）",commandBytes)}){int row=index/2,col=index%2;if(col==0)limitsGrid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});var panel=new StackPanel{Margin=new Thickness(0,0,col==0?12:0,6)};Field(panel,item.Item1,item.Item2);Grid.SetRow(panel,row);Grid.SetColumn(panel,col);limitsGrid.Children.Add(panel);index++;}
+        executionLimits.Children.Add(Note("保存仅改变新标签的默认值。继续授权可为原来的 Codex 标签重置额度；每条命令始终需要确认。"));
+        executionLimits.Children.Add(Button("继续授权当前 Codex 标签",()=>{if(target.SelectedItem is not CodexSshTarget selected){status.Text="请先选择 SSH 会话。";return;}if(!Save())return;renew?.Invoke(selected.Id);status.Text="已为当前 Codex 标签续期，执行仍需逐条确认。";}));
+        var sharing=Card(ssh,"访问控制");sharing.Children.Add(Note("只开放上面选择的 SSH 标签，不提供密码或私钥访问。已有输出仅在勾选历史回溯后开放。启动 Codex 后先核对当前 SSH 目标，再开始任务。"));sharing.Children.Add(Button("停止全部 Codex SSH 接入",()=>{revoke?.Invoke();status.Text="已撤销全部 Codex SSH 接入，终端保持运行。";}));
+        var local=Page("本地工作","复用 Codex 配置中的登录和代理，直接启动独立的本地 Codex。");var workspace=Card(local,"工作目录");Field(workspace,"项目目录（留空使用本地终端起始目录）",directory);workspace.Children.Add(Button("选择目录…",()=>{var picker=new OpenFolderDialog();if(picker.ShowDialog(this)==true)directory.Text=picker.FolderName;}));workspace.Children.Add(Note("本地文件修改使用 Codex 自身的 workspace-write 沙盒和 on-request 审批。不需要关联 SSH 标签。"));var localActions=new WrapPanel{Margin=new Thickness(0,10,0,0)};workspace.Children.Add(localActions);localActions.Children.Add(Button("启动本地 Codex",()=>{if(Save()&&launch("new"))Close();},true));var resume=Button("恢复已有对话",()=>{if(Save()&&launch("resume"))Close();});resume.Margin=new Thickness(8,0,0,0);localActions.Children.Add(resume);
+        navigation.SelectionChanged+=(_,_)=>{for(int i=0;i<pages.Count;i++)pages[i].Visibility=i==navigation.SelectedIndex?Visibility.Visible:Visibility.Collapsed;};navigation.SelectedIndex=0;
+        target.ItemsSource=targets?.Invoke()??[];if(target.Items.Count>0)target.SelectedIndex=0;
+        var settings=SettingsStore.Current;executable.Text=settings.CodexExecutable;directory.Text=settings.CodexDirectory;host.Text=settings.CodexProxyHost;port.Text=settings.CodexProxyPort==0?"":settings.CodexProxyPort.ToString();username.Text=settings.CodexProxyUsername;mode.SelectedIndex=(int)settings.CodexProxyMode;
+        grantMinutes.Text=settings.CodexExecution.Minutes.ToString();grantCommands.Text=settings.CodexExecution.Commands.ToString();commandBytes.Text=settings.CodexExecution.CommandBytes.ToString();commandTimeout.Text=settings.CodexExecution.TimeoutSeconds.ToString();commandOutput.Text=settings.CodexExecution.OutputMiB.ToString();
+        SourceInitialized+=(_,_)=>UiTheme.ApplyTitleBar(this);Closed+=(_,_)=>{lifetime.Cancel();password.Clear();};
     }
-    private static void Field(Panel parent,string label,Control control){parent.Children.Add(new TextBlock{Text=label,Margin=new Thickness(0,13,0,5)});parent.Children.Add(control);}
-    private static Button Button(Panel parent,string text,Action action){var button=new Button{Content=text,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,8,0,0)};button.Click+=(_,_)=>action();parent.Children.Add(button);return button;}
-    private AppSettings ReadDraft()
-    {
-        int.TryParse(port.Text,out var number);
-        var current=SettingsStore.Current;
-        var encrypted=password.Password.Length>0?CodexProxy.Protect(password.Password):clearPassword?"":current.CodexProxyPasswordProtected;
-        var value=current with{CodexExecutable=executable.Text.Trim(),CodexDirectory=directory.Text.Trim(),CodexProxyMode=(CodexProxyMode)mode.SelectedIndex,CodexProxyHost=host.Text.Trim(),CodexProxyPort=number,CodexProxyUsername=username.Text,CodexProxyPasswordProtected=encrypted};
-        value.Validate();return value;
-    }
-    private bool Save(){try{var draft=ReadDraft();CodexIntegration.ResolveExecutable(draft.CodexExecutable);SettingsStore.Save(draft);password.Clear();clearPassword=false;status.Text="连接设置已保存，下次启动 Codex 或发送侧栏消息时生效。";return true;}catch(Exception ex){status.Text=ex.Message;return false;}}
+    private static StackPanel Card(Panel parent,string title){var content=new StackPanel();content.Children.Add(new TextBlock{Text=title,FontSize=15,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,10)});var card=new Border{Child=content,Padding=new Thickness(18),Margin=new Thickness(0,14,0,0),CornerRadius=new CornerRadius(8),BorderThickness=new Thickness(1)};card.SetResourceReference(Border.BackgroundProperty,"SurfaceBrush");card.SetResourceReference(Border.BorderBrushProperty,"BorderBrush");parent.Children.Add(card);return content;}
+    private static TextBlock Note(string text){var block=new TextBlock{Text=text,TextWrapping=TextWrapping.Wrap,FontSize=12,Margin=new Thickness(0,8,0,2)};block.SetResourceReference(TextBlock.ForegroundProperty,"MutedBrush");return block;}
+    private static void Field(Panel parent,string label,Control control){parent.Children.Add(new TextBlock{Text=label,Margin=new Thickness(0,8,0,5)});parent.Children.Add(control);}
+    private Button Button(string text,Action action,bool primary=false){var button=new Button{Content=text,HorizontalAlignment=HorizontalAlignment.Left,MinHeight=33};if(primary)button.Style=(Style)FindResource("PrimaryButton");button.Click+=(_,_)=>{try{action();}catch(Exception ex){status.Text=ex.Message;}};return button;}
+    private AppSettings ReadDraft(){int.TryParse(port.Text,out var number);int Number(TextBox field)=>int.TryParse(field.Text,out int result)?result:throw new ArgumentException("执行限制必须是整数。");var current=SettingsStore.Current;var encrypted=password.Password.Length>0?CodexProxy.Protect(password.Password):clearPassword?"":current.CodexProxyPasswordProtected;var value=current with{CodexExecutable=executable.Text.Trim(),CodexDirectory=directory.Text.Trim(),CodexProxyMode=(CodexProxyMode)mode.SelectedIndex,CodexProxyHost=host.Text.Trim(),CodexProxyPort=number,CodexProxyUsername=username.Text,CodexProxyPasswordProtected=encrypted,CodexExecution=new(){Minutes=Number(grantMinutes),Commands=Number(grantCommands),CommandBytes=Number(commandBytes),TimeoutSeconds=Number(commandTimeout),OutputMiB=Number(commandOutput)}};value.Validate();return value;}
+    private bool Save(){try{var draft=ReadDraft();CodexIntegration.ResolveExecutable(draft.CodexExecutable);SettingsStore.Save(draft);password.Clear();clearPassword=false;status.Text="已保存，新启动的 Codex 标签生效。";return true;}catch(Exception ex){status.Text=ex.Message;return false;}}
+    private async Task CheckLogin(){var path=CodexIntegration.ResolveExecutable(executable.Text.Trim());using var process=new Process{StartInfo=new ProcessStartInfo(path){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true}};foreach(var argument in new[]{"-c","cli_auth_credentials_store=\"file\"","login","status"})process.StartInfo.ArgumentList.Add(argument);process.Start();var output=process.StandardOutput.ReadToEndAsync();var error=process.StandardError.ReadToEndAsync();using var deadline=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);deadline.CancelAfter(TimeSpan.FromSeconds(10));try{await process.WaitForExitAsync(deadline.Token);}catch{if(!process.HasExited)process.Kill(true);throw;}await Task.WhenAll(output,error);status.Text=process.ExitCode==0?"已检测到本地登录凭据。":"未找到可用登录信息，请登录 Codex。";}
 }

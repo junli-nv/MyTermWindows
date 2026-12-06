@@ -19,8 +19,8 @@ internal static class DesktopChecks
         dialog.Loaded+=(_,_)=>{
             try{
                 var navigation=(ListBox)dialog.FindName("settingsCategories");
-                Check(navigation.Items.Count==7,"settings has mintty-style categories");
-                for(int i=0;i<7;i++){navigation.SelectedIndex=i;dialog.UpdateLayout();}
+                Check(navigation.Items.Count==12,"settings includes macOS language, theme, highlighting, terminal, jumps, passwords and keys categories");
+                for(int i=0;i<12;i++){navigation.SelectedIndex=i;dialog.UpdateLayout();}
                 ((ComboBox)dialog.FindName("appTheme")).SelectedIndex=1;
                 ((ComboBox)dialog.FindName("terminalTheme")).SelectedIndex=0;
                 ((ComboBox)dialog.FindName("terminalFont")).Text="Consolas";
@@ -83,6 +83,16 @@ internal static class DesktopChecks
         Check(true,"wrapped Chinese and emoji copy as one logical line");
         double width=owner.Width;owner.Width=1000;await Task.Delay(500);
         Check(await Until(HasLogicalLine),"resize preserves wrapped Unicode output and copy boundaries");owner.Width=width;
+        var beforeFeatures=SettingsStore.Current;
+        SettingsStore.Save(beforeFeatures with{Highlighting=beforeFeatures.Highlighting with{Enabled=true,IncludeLocal=true,PreserveAnsi=false},Selection=TerminalSelection.SingleClickWord});
+        first.SendInput("echo error MYTERM_HIGHLIGHT_OK\r");
+        Check(await Until(async()=>await first.EvaluateForCheck("window.mytermHighlightCount()>0")=="true"),"keyword coloring creates render-only terminal decorations");
+        Check((await first.ReadScreen()).Contains("error MYTERM_HIGHLIGHT_OK"),"keyword coloring preserves original terminal text");
+        var selection=await first.EvaluateForCheck(@"(()=>{const buffer=terminal.buffer.active;let line=-1;for(let i=0;i<buffer.length;i++)if(buffer.getLine(i).translateToString(true).startsWith('error MYTERM_HIGHLIGHT_OK'))line=i;if(line<0)return false;terminal.scrollToBottom();const box=terminal.element.querySelector('.xterm-screen').getBoundingClientRect();selectClickedWord({clientX:box.left+2.5*box.width/terminal.cols,clientY:box.top+(line-buffer.viewportY+0.5)*box.height/terminal.rows,detail:1});const word=terminal.getSelection();terminal.clearSelection();return word==='error';})()");
+        Check(selection=="true","macOS-style single-click word selection uses terminal cells");
+        SettingsStore.Save(beforeFeatures with{History=beforeFeatures.History with{MemoryMiB=16}});
+        Check(await Until(async()=>(await first.ReadOptions()).GetProperty("scrollback").GetInt32()<16000),"shared history memory budget reduces effective scrollback");
+        SettingsStore.Save(beforeFeatures);
         second.SendInput("echo FINAL_OUTPUT_BEFORE_EXIT&exit 0\r");
         Check(await Until(()=>Task.FromResult(second.Stopped)),"session exit waits until output is drained");
         Check((await second.ReadScreen()).Contains("FINAL_OUTPUT_BEFORE_EXIT"),"final output remains visible after exit");
