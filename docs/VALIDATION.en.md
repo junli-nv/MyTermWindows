@@ -34,3 +34,5 @@ All automated SSH tests use isolated loopback servers and synthetic keys; saved 
 
 Desktop checks verify the exact Configuration / Session / Edit / View / Help menu order, English translations, toolbar/status visibility switches, management Done buttons, password reveal/edit/hide, clearing plaintext on deactivation/close/selection change, and the private-key permissions UI. Smoke profiles and credentials live in an isolated test directory, never the user's normal profile store.
 Language regression selects Chinese, English and System without saving, checks immediate UI and on-disk changes, preserves an invalid unrelated draft, and verifies Cancel/reopen retain the chosen language.
+
+The trzsz upload fixture waits for both final size and readable hash-equivalent contents: Windows may retain the receiver's exclusive file handle briefly after the final write.

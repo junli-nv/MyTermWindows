@@ -78,7 +78,12 @@ internal static class SshTransferChecks
         await upload.WriteAsync("set \"PATH="+Path.GetDirectoryName(sender)+";%PATH%\"\rcd /d \""+uploads+"\"\recho UPLOAD_FIXTURE_READY > \""+sentinel+"\"\r");
         var waiting=Stopwatch.StartNew();while(waiting.Elapsed<TimeSpan.FromSeconds(10)&&!File.Exists(sentinel))await Task.Delay(80);
         if(!File.Exists(sentinel))throw new Exception("trzsz upload shell fixture was not ready: "+uploadOutput.ToString()[..Math.Min(uploadOutput.Length,3000)]);await Task.Delay(300);await upload.WriteAsync("\""+source+"\" ");
-        var uploaded=Path.Combine(uploads,Path.GetFileName(source));waiting.Restart();while(waiting.Elapsed<TimeSpan.FromSeconds(20)&&(!File.Exists(uploaded)||new FileInfo(uploaded).Length!=payload.Length))await Task.Delay(100);
-        check(File.Exists(uploaded)&&File.ReadAllBytes(uploaded).SequenceEqual(payload),"real trzsz upload through native SSH validates complete binary hash");await upload.WriteAsync("exit\r");uploadedExit.Wait(5000);
+        var uploaded=Path.Combine(uploads,Path.GetFileName(source));waiting.Restart();bool complete=false;
+        while(waiting.Elapsed<TimeSpan.FromSeconds(20)){
+            try{if(File.Exists(uploaded)&&new FileInfo(uploaded).Length==payload.Length){complete=File.ReadAllBytes(uploaded).SequenceEqual(payload);if(complete)break;}}
+            catch(IOException ex)when((ex.HResult&0xffff) is 32 or 33){/* The receiver may still hold its write handle after reaching the final length. */}
+            await Task.Delay(100);
+        }
+        check(complete,"real trzsz upload through native SSH validates complete binary hash");await upload.WriteAsync("exit\r");uploadedExit.Wait(5000);
     }
 }
