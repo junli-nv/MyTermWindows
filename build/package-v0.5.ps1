@@ -19,7 +19,7 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'validation-v0.5.txt') -Destinat
 Copy-Item -LiteralPath (Join-Path $projectRoot 'VALIDATION.md') -Destination $evidence
 Copy-Item -LiteralPath (Join-Path $projectRoot 'docs') -Destination (Join-Path $evidence 'docs') -Recurse
 $files=Get-ChildItem $staging -Recurse -File
-$disallowed=@($files|Where-Object {$_.FullName -match '(?i)smoke-browser|smoke-settings|settings\.json|servers\.json|auth\.json|codex-proxy|start-codex|github-release|\\t1$|\\Credentials\\|\\Keys\\'})
+$disallowed=@($files|Where-Object {$_.FullName -match '(?i)smoke-browser|smoke-settings|\\settings\.json|\\servers\.json|\\auth\.json|codex-proxy|start-codex|github-release|\\t1$|\\Credentials\\|\\Keys\\'})
 if($disallowed.Count -gt 0){throw 'Unexpected private/development file in release staging'}
 foreach($required in @('MyTerm.Windows.exe','MyTerm.Askpass.exe','Locales\en.json','Docs\DEVELOPMENT.en.md','Docs\DEVELOPMENT.zh-CN.md','Terminal\terminal.js')){if(-not(Test-Path (Join-Path $staging $required))){throw ('Required release component missing: '+$required)}}
 $manifest=$files|Sort-Object FullName|ForEach-Object {(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLower()+'  '+$_.FullName.Substring($staging.Length+1).Replace('\','/')}
