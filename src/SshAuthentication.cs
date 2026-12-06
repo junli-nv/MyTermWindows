@@ -45,7 +45,7 @@ internal sealed class SshAuthentication : IDisposable
     private readonly Dictionary<string,(ServerProfile Profile,SshIdentity Identity)> hopAccounts=[];
     private readonly Dictionary<string,(Guid Id,string Label,string Endpoint)> metadata=[];
     public Dictionary<string,string> Environment {get;}
-    public string[] Options=>["-o","PermitLocalCommand=yes","-o","LocalCommand=\"%%MYTERM_ASKPASS_HELPER%%\" --authenticated"];
+    public string[] Options=>["-o","PermitLocalCommand=yes","-o","LocalCommand=call \"%%MYTERM_ASKPASS_HELPER%%\" --authenticated"];
     public SshAuthentication(ServerProfile profile,SshIdentity identity,Window owner,SshCredentialStore? store=null,string? initialPassword=null)
     {
         this.profile=profile;this.identity=identity;this.owner=owner;this.store=store??SshCredentialStore.Default;scope=identity.Scope(profile);
