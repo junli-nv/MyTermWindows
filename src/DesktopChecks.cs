@@ -23,6 +23,7 @@ internal static class DesktopChecks
                 for(int i=0;i<12;i++){navigation.SelectedIndex=i;dialog.UpdateLayout();}
                 ((ComboBox)dialog.FindName("appTheme")).SelectedIndex=1;
                 ((ComboBox)dialog.FindName("terminalTheme")).SelectedIndex=0;
+                ((ComboBox)dialog.FindName("terminalPalette")).SelectedIndex=0;
                 ((ComboBox)dialog.FindName("terminalFont")).Text="Consolas";
                 ((TextBox)dialog.FindName("terminalSize")).Text="18";
                 ((TextBox)dialog.FindName("terminalScrollback")).Text="16000";
@@ -114,12 +115,13 @@ internal static class DesktopChecks
         Check((await second.ReadScreen()).Contains("FINAL_OUTPUT_BEFORE_EXIT"),"final output remains visible after exit");
         await CygwinDesktopCheck.Run(owner,Check);
         await ThemeDesktopChecks.Run(owner,Check);
+        WindowThemeAudit.Run(owner,Check);
         SettingsStore.Save(original);
         Check(SettingsStore.Current.LocalShell==LocalShell.WindowsPowerShell,"test settings restored in isolated test file");
     }
     internal static void Capture(Window window,string path)
     {
-        window.UpdateLayout();var target=new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth),(int)Math.Ceiling(window.ActualHeight),96,96,PixelFormats.Pbgra32);
-        target.Render(window);var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(target));using var file=File.Create(path);encoder.Save(file);
+        window.UpdateLayout();var content=(FrameworkElement)window.Content;var width=Math.Max(1,(int)Math.Ceiling(content.ActualWidth));var height=Math.Max(1,(int)Math.Ceiling(content.ActualHeight));var target=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
+        var drawing=new DrawingVisual();using(var context=drawing.RenderOpen()){context.DrawRectangle(window.Background,null,new Rect(0,0,width,height));context.DrawRectangle(new VisualBrush(content){Stretch=Stretch.Fill},null,new Rect(0,0,width,height));}target.Render(drawing);var pixels=new byte[width*height*4];target.CopyPixels(pixels,width*4,0);bool drawn=false;for(int i=0;i<pixels.Length;i+=4)if(pixels[i]!=pixels[0]||pixels[i+1]!=pixels[1]||pixels[i+2]!=pixels[2]){drawn=true;break;}if(!drawn)throw new InvalidOperationException("Window screenshot contains no rendered content: "+window.GetType().Name+" visible="+window.IsVisible+" contentVisible="+content.IsVisible+" opacity="+content.Opacity+" size="+content.RenderSize);var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(target));using var file=File.Create(path);encoder.Save(file);
     }
 }

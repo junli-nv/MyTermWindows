@@ -1,4 +1,4 @@
-# MyTerm Windows 1.0.0 user guide
+# MyTerm Windows 1.0.1 user guide
 
 [简体中文](README.zh-CN.md) · [Development guide](docs/DEVELOPMENT.en.md) · [Configuration checklist](docs/PARITY.en.md)
 
@@ -101,7 +101,7 @@ Menus are ordered Configuration, Session, Edit, View, Help. Configuration contai
 
 SSH tabs bundle official MIT-licensed trzsz-go 1.2.1. Run remote `trz` to upload or `tsz file` to download; install compatible trzsz commands on the remote host first. File/directory pickers and protocol progress come from the bundled component. Use the SSH terminal context menu to upload selected files/folders; confirm an empty shell prompt because the drag-upload protocol clears unsubmitted input and runs remote trz. Ctrl+C cancels the protocol. A jump server tmux may require `trzsz --relay ssh ...` on the onward connection. This is trzsz support, not ZMODEM support. Windows ZMODEM and physical tmux/device combinations remain unverified.
 
-## 1.0.0 SSH and dialog fixes
+## 1.0.1 SSH and dialog fixes
 
 Use **Configuration → SSH private-key permissions** (also available from the key manager and connection editor) to inspect a private key and repair its owner/access rules for the current Windows account. The tool backs up the original ACL metadata under KeyPermissionBackups, does not change key contents and does not elevate automatically. Imported app-owned keys receive private access rules.
 
@@ -118,3 +118,13 @@ Cygwin must already be installed. MyTerm detects registered installations and C:
 
 WSL is optional and must have an installed distribution. Leave the distribution field blank for the system default or enter an installed name; Detect WSL distributions lists available names. The app checks availability before opening and never installs WSL or changes its default distribution. Requires a wsl.exe supporting --cd; blank starting directory uses Linux home. This machine has no usable WSL distribution, so actual Linux-session interaction is not yet verified. See https://learn.microsoft.com/en-us/windows/wsl/basic-commands and https://www.cygwin.com/cygwin-ug-net/setup-env.html.
 Application theme: Configuration → Settings → Theme and font. Follow Windows app color reads application mode, which can differ from system/taskbar mode. Choose Dark explicitly to use dark controls independently; terminal colors have a separate setting.
+
+## 1.0.1 terminal identity, live authorization and theme fixes
+
+Interactive ConPTY sessions declare TERM=xterm-256color, COLORTERM=truecolor, TERM_PROGRAM=MyTerm and the app version. Inherited NO_COLOR is removed from that child environment; the launcher and redirected probes are unchanged. Restart an already running Codex tab to inherit the corrected environment.
+
+Configuration → Codex execution authorization opens the active-association editor. Used/remaining commands and expiry refresh locally. Apply keeps used commands, restarts the grant duration from now and updates future command acceptance immediately. Renew/reset is separate. Accepted jobs keep their captured limits; changes during an approval prompt are rechecked before a new SSH job starts. Read-only/revoked associations cannot acquire execution access here. Each command still requires approval. Defaults can be changed separately or saved along with an active edit.
+
+New settings default to Dark, Nord and a hidden toolbar. View → Toolbar toggles and persists visibility. Existing explicit theme choices remain saved until changed. Application confirmation/error windows now use the app theme, including close-session, delete and SSH host-key prompts. Jump/SSH editor brushes update live; expanders, checkboxes, scrollbars, dropdowns, tables, tooltips and Codex panels use shared theme resources. About credits Junli Zhang and links to this Windows repository.
+
+The bottom Check configuration action is replaced by Check connection, which immediately authenticates the current draft route without executing a remote command. The duplicate connection-test action inside the authentication section is removed.

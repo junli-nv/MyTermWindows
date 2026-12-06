@@ -8,7 +8,7 @@ Use Windows x64, .NET SDK 10, Windows OpenSSH Client and WebView2 Runtime. Depen
 
 ```powershell
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.0.0
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.0.1
 ./build/install-local.ps1
 ./run.ps1
 ```
@@ -66,3 +66,4 @@ MyTermWindows is a standalone Windows project. Its roadmap, configuration/data f
 Stable releases begin with 1.0.0. Use major.minor.patch, with minor and patch each in 0..12. After 1.0.12 use 1.1.0; after 1.12.12 use 2.0.0. The project rejects out-of-range minor/patch values during build. Do not infer this project's version from any other platform.
 
 Local terminal defaults, Cygwin root and optional WSL distribution live in AppSettings. Preserve child-only Cygwin environment settings when duplicating a session. Use installed Cygwin for real rendered-shell regression when available. WSL argument/config tests are not proof of Linux-session support; record actual availability and do not automatically install distributions or change system defaults.
+Theme regressions must cover light/dark dialogs, active theme changes in the jump editor, popup/list/scrollbar/checkbox foregrounds and actual menu actions. Do not publish blank screenshot evidence. For disconnected-RDP test sessions the renderer switch is confined to --smoke-test/--ssh-integration; see https://source.dot.net/presentationcore/System/Windows/Media/MediaContext.cs.html . Interactive terminal identity belongs in TerminalEnvironment; leave redirected probes alone. Live grant edits must retain consumed commands and revalidate authorization after pending approval.

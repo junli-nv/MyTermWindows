@@ -8,6 +8,7 @@ internal static class SettingsChecks
         Directory.CreateDirectory(dir);var path=Path.Combine(dir,"settings.json");
         try{
             var defaults=SettingsStore.LoadFrom(path);
+            check(defaults.Theme==AppTheme.Dark&&defaults.Appearance.Preset=="nord"&&!defaults.ShowToolbar,"new profiles default to dark, Nord and hidden toolbar");
             check(defaults.CopyOnSelect&&defaults.MiddleClickPaste&&defaults.ClipboardShortcuts&&!defaults.CtrlShiftShortcuts&&!defaults.WindowsClipboardShortcuts&&defaults.Scrollback==10000,"mintty interaction defaults");
             var value=defaults with{FontSize=18,FontFamily="Consolas",Scrollback=16000,Theme=AppTheme.Dark,TerminalTheme=TerminalTheme.Light,CursorBlink=false,CursorStyle=TerminalCursor.Bar,LocalShell=LocalShell.CommandPrompt,LocalDirectory=dir,CopyOnSelect=false,RightClick=RightClickAction.Paste,WindowsClipboardShortcuts=true};
             SettingsStore.SaveTo(value,path);check(SettingsStore.LoadFrom(path)==value,"all application settings persist");

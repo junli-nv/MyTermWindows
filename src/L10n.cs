@@ -53,10 +53,14 @@ internal static class L10n
         foreach(Window window in Application.Current.Windows){if(window.IsLoaded){Apply(window);Visit(window);}}
         refreshItems=false;
     }
-    private static void Visit(DependencyObject parent)
+    private static void Visit(DependencyObject parent,HashSet<DependencyObject>? visited=null)
     {
-        if(parent is not Visual&&parent is not System.Windows.Media.Media3D.Visual3D)return;
-        int count=VisualTreeHelper.GetChildrenCount(parent);for(int i=0;i<count;i++){var child=VisualTreeHelper.GetChild(parent,i);Apply(child);Visit(child);}
+        visited??=[];if(!visited.Add(parent))return;
+        if(parent is Visual||parent is System.Windows.Media.Media3D.Visual3D){int count=VisualTreeHelper.GetChildrenCount(parent);for(int i=0;i<count;i++){var child=VisualTreeHelper.GetChild(parent,i);Apply(child);Visit(child,visited);}}
+        // Collapsed toolbars and unopened menu items may not have visual children
+        // yet. Their logical controls still need the current language.
+        foreach(var child in LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>().ToArray())if(!visited.Contains(child)){Apply(child);Visit(child,visited);}
+        if(parent is FrameworkElement element&&element.ContextMenu is{} context&&!visited.Contains(context)){Apply(context);Visit(context,visited);}
     }
     private static void Property(DependencyObject control,DependencyProperty property)
     {
@@ -86,6 +90,6 @@ internal static class L10n
 
 internal static class AppDialog
 {
-    public static MessageBoxResult Show(Window owner,string text,string caption="MyTerm",MessageBoxButton buttons=MessageBoxButton.OK,MessageBoxImage image=MessageBoxImage.None)=>MessageBox.Show(owner,L10n.T(text),L10n.T(caption),buttons,image);
-    public static MessageBoxResult Show(string text,string caption="MyTerm",MessageBoxButton buttons=MessageBoxButton.OK,MessageBoxImage image=MessageBoxImage.None)=>MessageBox.Show(L10n.T(text),L10n.T(caption),buttons,image);
+    public static MessageBoxResult Show(Window owner,string text,string caption="MyTerm",MessageBoxButton buttons=MessageBoxButton.OK,MessageBoxImage image=MessageBoxImage.None)=>ThemedMessageWindow.ShowMessage(owner,text,caption,buttons,image);
+    public static MessageBoxResult Show(string text,string caption="MyTerm",MessageBoxButton buttons=MessageBoxButton.OK,MessageBoxImage image=MessageBoxImage.None)=>ThemedMessageWindow.ShowMessage(Application.Current?.Windows.OfType<Window>().FirstOrDefault(window=>window.IsActive),text,caption,buttons,image);
 }

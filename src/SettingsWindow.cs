@@ -59,7 +59,7 @@ public sealed class SettingsWindow : Window
         appTheme.ItemsSource=new[]{"跟随 Windows 应用颜色","浅色","深色"};Named("appTheme",appTheme);
         terminalTheme.ItemsSource=new[]{"跟随应用主题","深色","浅色"};Named("terminalTheme",terminalTheme);
         Field(appearance,"应用主题",appTheme);Field(appearance,"终端配色",terminalTheme);
-        Field(appearance,"配色预设",palette);palette.SelectionChanged+=(_,_)=>{foreach(var field in new[]{foreground,background,cursorColor,cursorTextColor,selectionColor,selectionTextColor,ansiColors})field.Clear();UpdatePreview();};
+        Field(appearance,"配色预设",Named("terminalPalette",palette));palette.SelectionChanged+=(_,_)=>{foreach(var field in new[]{foreground,background,cursorColor,cursorTextColor,selectionColor,selectionTextColor,ansiColors})field.Clear();UpdatePreview();};
         appearance.Children.Add(Note("跟随 Windows 时以系统设置中的“应用模式”为准，系统模式与应用模式可以不同。"));
         var terminal=Page("文字","字体、光标与滚动缓冲会应用到已打开的终端，无需断开连接。");
         font.ItemsSource=Fonts.SystemFontFamilies.Select(f=>f.Source).Distinct().Order(StringComparer.CurrentCultureIgnoreCase).ToArray();Named("terminalFont",font);
@@ -93,7 +93,7 @@ public sealed class SettingsWindow : Window
         var credentialsPage=Page("密码","管理 MyTerm 自己保存的 SSH 密码，与连接导出分开存储。");
         credentialsPage.Children.Add(Note("密码使用 Windows 当前用户加密。可在新建或编辑 SSH 连接时保存，也可在登录认证窗口中勾选“记住此密码”。验证码和私钥口令不会自动保存。"));
         var manageCredentials=new Button{Content="打开密码管理…",HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,16,0,0)};credentialsPage.Children.Add(manageCredentials);manageCredentials.Click+=(_,_)=>new CredentialWindow{Owner=this}.ShowDialog();
-        var about=Page("关于","MyTerm for Windows");
+        var about=Page("关于","MyTerm for Windows");AboutWindow.AddCredits(about);
         about.Children.Add(new Image{Source=new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/MyTerm.Windows;component/Assets/MyTerm.png")),Width=64,Height=64,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,18,0,12)});
         about.Children.Add(new TextBlock{Text="MyTerm Windows "+Assembly.GetExecutingAssembly().GetName().Version?.ToString(3),FontSize=17,FontWeight=FontWeights.SemiBold});
         about.Children.Add(Note("WPF · Windows OpenSSH · ConPTY"));

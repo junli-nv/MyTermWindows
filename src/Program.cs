@@ -13,6 +13,7 @@ public static class Program
         // A GUI app launched by dotnet/SSH must not pass the caller's redirected handles into ConPTY children.
         FreeConsole();
         SetStdHandle(-10,IntPtr.Zero);SetStdHandle(-11,IntPtr.Zero);SetStdHandle(-12,IntPtr.Zero);
+        if(args.Contains("--smoke-test")||args.Contains("--ssh-integration")){AppContext.SetSwitch("Switch.System.Windows.Media.ShouldRenderEvenWhenNoDisplayDevicesAreAvailable",true);System.Windows.Media.RenderOptions.ProcessRenderMode=System.Windows.Interop.RenderMode.SoftwareOnly;}
         Directory.CreateDirectory(ProfileStore.DirectoryPath);
         if(args.Contains("--ssh-integration"))return SshIntegrationChecks.Run(args.Last());
         if(args.Contains("--self-test"))return CoreChecks.Run();

@@ -19,11 +19,11 @@ public sealed class ProfileDialog : Window
         var root=new DockPanel();Content=root;
         var top=new StackPanel{Margin=new Thickness(24,20,24,14)};
         top.Children.Add(new TextBlock{Text=original==null?"新建 SSH 连接":"编辑 SSH 连接",FontSize=21,FontWeight=FontWeights.SemiBold});
-        top.Children.Add(new TextBlock{Text="支持主机直连、多级跳板与 OpenSSH 配置别名",Margin=new Thickness(0,7,0,0),Foreground=(Brush)FindResource("MutedBrush")});
+        var subtitle=new TextBlock{Text="支持主机直连、多级跳板与 OpenSSH 配置别名",Margin=new Thickness(0,7,0,0)};subtitle.SetResourceReference(TextBlock.ForegroundProperty,"MutedBrush");top.Children.Add(subtitle);
         DockPanel.SetDock(top,Dock.Top);root.Children.Add(top);
         var bottom=new DockPanel{Margin=new Thickness(24,14,24,18)};
         var actions=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
-        var cancel=Button("取消");cancel.IsCancel=true;var check=Button("检查配置");var save=Button("保存");var connect=Button("保存并连接");connect.Style=(Style)FindResource("PrimaryButton");connect.IsDefault=true;
+        var cancel=Button("取消");cancel.IsCancel=true;var check=Button("检查连接");var save=Button("保存");var connect=Button("保存并连接");connect.Style=(Style)FindResource("PrimaryButton");connect.IsDefault=true;
         foreach(var b in new[]{cancel,check,save,connect})actions.Children.Add(b);
         if(!allowConnect){connect.Visibility=Visibility.Collapsed;save.IsDefault=true;}
         DockPanel.SetDock(actions,Dock.Right);bottom.Children.Add(actions);DockPanel.SetDock(bottom,Dock.Bottom);root.Children.Add(bottom);
@@ -31,8 +31,8 @@ public sealed class ProfileDialog : Window
         root.Children.Add(scroll);var body=new StackPanel{Margin=new Thickness(24,0,24,8)};scroll.Content=body;
         StackPanel Section(string title,string? description=null,bool collapsible=false){
             var panel=new StackPanel();if(!collapsible)panel.Children.Add(new TextBlock{Text=title,FontWeight=FontWeights.SemiBold,FontSize=14,Margin=new Thickness(0,0,0,10)});
-            if(description!=null)panel.Children.Add(new TextBlock{Text=description,TextWrapping=TextWrapping.Wrap,Foreground=(Brush)FindResource("MutedBrush"),FontSize=12,Margin=new Thickness(0,0,0,8)});
-            var border=new Border{Child=collapsible?new Expander{Header=title,Content=panel,IsExpanded=false}:panel,CornerRadius=new CornerRadius(7),BorderThickness=new Thickness(1),BorderBrush=(Brush)FindResource("BorderBrush"),Background=(Brush)FindResource("SurfaceBrush"),Padding=new Thickness(17),Margin=new Thickness(0,0,0,14)};body.Children.Add(border);return panel;
+            if(description!=null){var note=new TextBlock{Text=description,TextWrapping=TextWrapping.Wrap,FontSize=12,Margin=new Thickness(0,0,0,8)};note.SetResourceReference(TextBlock.ForegroundProperty,"MutedBrush");panel.Children.Add(note);}
+            var border=new Border{Child=collapsible?new Expander{Header=title,Content=panel,IsExpanded=false}:panel,CornerRadius=new CornerRadius(7),BorderThickness=new Thickness(1),Padding=new Thickness(17),Margin=new Thickness(0,0,0,14)};border.SetResourceReference(Border.BorderBrushProperty,"BorderBrush");border.SetResourceReference(Border.BackgroundProperty,"SurfaceBrush");body.Children.Add(border);return panel;
         }
         TextBox Field(StackPanel parent,string label,string value,string hint=""){
             parent.Children.Add(new TextBlock{Text=label,Margin=new Thickness(0,5,0,5),FontSize=12});
@@ -54,14 +54,13 @@ public sealed class ProfileDialog : Window
         passwordPanel.Children.Add(new TextBlock{Text="SSH 密码（留空沿用已保存密码）",Margin=new Thickness(0,8,0,5)});
         var password=new RevealablePasswordBox{MinHeight=34};passwordPanel.Children.Add(password);
         var rememberPassword=new CheckBox{Content="在 MyTerm 中保存密码",IsChecked=true};passwordPanel.Children.Add(rememberPassword);
-        var passwordNote=new TextBlock{Text="密码单独加密保存在本机，不写入连接导出。密钥口令和验证码不会自动保存。",Foreground=(Brush)FindResource("MutedBrush"),FontSize=12,TextWrapping=TextWrapping.Wrap};passwordPanel.Children.Add(passwordNote);
+        var passwordNote=new TextBlock{Text="密码单独加密保存在本机，不写入连接导出。密钥口令和验证码不会自动保存。",FontSize=12,TextWrapping=TextWrapping.Wrap};passwordNote.SetResourceReference(TextBlock.ForegroundProperty,"MutedBrush");passwordPanel.Children.Add(passwordNote);
         var clearPassword=new CheckBox{Content="保存时清除此连接已保存的密码"};passwordPanel.Children.Add(clearPassword);
         void AuthVisibility(){keyPanel.Visibility=mode.SelectedIndex==1?Visibility.Collapsed:Visibility.Visible;passwordPanel.Visibility=mode.SelectedIndex==2?Visibility.Collapsed:Visibility.Visible;}
         mode.SelectionChanged+=(_,_)=>AuthVisibility();AuthVisibility();
         keyBrowse.Click+=(_,_)=>{var managed=Path.Combine(ProfileStore.DirectoryPath,"Keys");var p=new OpenFileDialog{Title=L10n.T("选择 SSH 私钥"),InitialDirectory=Directory.Exists(managed)?managed:Path.GetDirectoryName(SshTools.DefaultConfig)!};if(p.ShowDialog(this)==true)key.Text=p.FileName;};
         var keyManager=Button("SSH 密钥管理…");keyManager.HorizontalAlignment=HorizontalAlignment.Left;keyManager.Margin=new Thickness(5,8,0,0);keyPanel.Children.Add(keyManager);keyManager.Click+=(_,_)=>new SshKeyWindow{Owner=this}.ShowDialog();
         var permissions=Button("检查 / 修复私钥权限…");keyPanel.Children.Add(permissions);permissions.Click+=(_,_)=>new SshKeyPermissionWindow(string.IsNullOrWhiteSpace(key.Text)?null:key.Text){Owner=this}.ShowDialog();
-        var testConnection=Button("测试连接…");authentication.Children.Add(testConnection);
         var jumps=Section("跳板链 / ProxyJump（支持多级）","按实际连接顺序填写。支持 SSH 别名或 user@host:port，多级用逗号或换行分隔；各跳板的密钥与用户名可在 SSH 配置中设置。",true);
         var jump=Field(jumps,"跳板路径（可选）",original?.JumpHost??"","例如 bastion-a,bastion-b");jump.AcceptsReturn=true;jump.MinHeight=60;jump.TextWrapping=TextWrapping.Wrap;
         var detailed=new System.Collections.ObjectModel.ObservableCollection<JumpServer>(original?.DetailedJumps??[]);var route=new ListBox{ItemsSource=detailed,MinHeight=70,MaxHeight=140,Margin=new Thickness(0,8,0,8)};jumps.Children.Add(route);
@@ -85,20 +84,19 @@ public sealed class ProfileDialog : Window
         var timeout=Field(advanced,"连接超时（秒，可选）",original?.ConnectTimeout>0?original.ConnectTimeout.ToString():"","留空沿用 SSH 配置");
         advanced.Children.Add(new TextBlock{Text="会话日志",Margin=new Thickness(0,10,0,5)});var logPolicy=new ComboBox{ItemsSource=new[]{"跟随全局设置","始终保存","不保存"},SelectedIndex=(int)(original?.HistoryLogging??SessionLogging.FollowGlobal)};advanced.Children.Add(logPolicy);
         var look=Section("此连接的外观","配色与字体可覆盖全局设置；已打开的同一连接会同步更新外观。",true);var overrideColors=new CheckBox{Content="覆盖全局配色",IsChecked=original?.TabAppearance!=null};look.Children.Add(overrideColors);var tabPreset=new ComboBox{ItemsSource=TerminalAppearance.PresetNames,SelectedIndex=Array.IndexOf(TerminalAppearance.PresetIds,original?.TabAppearance?.Preset??"default")};look.Children.Add(tabPreset);var tabFg=Field(look,"前景文字 · #RRGGBB",original?.TabAppearance?.Foreground??"");var tabBg=Field(look,"背景 · #RRGGBB",original?.TabAppearance?.Background??"");var tabFont=Field(look,"字体（留空沿用全局）",original?.TabFontFamily??"");var tabSize=Field(look,"字号（留空沿用全局）",original?.TabFontSize>0?original.TabFontSize.ToString():"");
-        var error=new TextBlock{Foreground=Brushes.IndianRed,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,0)};body.Children.Add(error);
+        var error=new TextBlock{Foreground=Brushes.IndianRed,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,0)};error.SetResourceReference(TextBlock.ForegroundProperty,"WarningBrush");body.Children.Add(error);
         ServerProfile Read(){
             int Number(TextBox b){if(string.IsNullOrWhiteSpace(b.Text))return 0;if(!int.TryParse(b.Text,out int n))throw new ArgumentException("端口和超时必须是整数。");return n;}
             var jumpValue=string.Join(",",jump.Text.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries)).Replace(", ",",");
             var p=new ServerProfile{Id=original?.Id??Guid.NewGuid(),Name=name.Text.Trim(),Group=group.Text.Trim(),Host=host.Text.Trim(),User=user.Text.Trim(),Port=Number(port),KeyFile=key.Text.Trim(),JumpHost=jumpValue,ConfigFile=config.Text.Trim(),Authentication=(AuthenticationMode)mode.SelectedIndex,KeepAlive=keep.IsChecked==true,Compression=compression.IsChecked,DebugLogging=debug.IsChecked==true,ConnectTimeout=Number(timeout)};
             p.DetailedJumps=new ValueList<JumpServer>(detailed);p.HistoryLogging=(SessionLogging)logPolicy.SelectedIndex;p.Proxy=(SshNetworkProxy)proxyMode.SelectedIndex;p.ProxyHost=proxyHost.Text.Trim();p.ProxyPort=Number(proxyPort);p.X11=(X11Mode)x11.SelectedIndex;p.XDisplay=display.Text.Trim();p.Forwards=forwards.Read();p.TabFontFamily=tabFont.Text.Trim();p.TabFontSize=Number(tabSize);p.TabAppearance=overrideColors.IsChecked==true?new TerminalAppearance{Preset=TerminalAppearance.PresetIds[Math.Max(0,tabPreset.SelectedIndex)],Foreground=tabFg.Text.Trim(),Background=tabBg.Text.Trim()}:null;p.Validate();return p;
         }
-        testConnection.Click+=(_,_)=>{try{new SshConnectionTestWindow(Read(),password.Password){Owner=this}.ShowDialog();}catch(Exception ex){error.Text=ex.Message;}};
         void Finish(bool open){try{Result=Read();SuppliedPassword=mode.SelectedIndex!=2?password.Password:"";PasswordToSave=rememberPassword.IsChecked==true?SuppliedPassword:"";ClearSavedPassword=clearPassword.IsChecked==true;ConnectRequested=open;DialogResult=true;}catch(Exception ex){error.Text=ex.Message;scroll.ScrollToBottom();}}
         Closed+=(_,_)=>password.Clear();
         save.Click+=(_,_)=>Finish(false);connect.Click+=(_,_)=>Finish(true);
-        check.Click+=async(_,_)=>{
+        check.Click+=(_,_)=>{
             check.IsEnabled=false;
-            try{var output=await SshTools.Evaluate(Read());var window=ManagementActions.Text(this,L10n.T("SSH 有效配置（未建立连接）"),output,650,460);window.ShowDialog();}
+            try{new SshConnectionTestWindow(Read(),password.Password,startOnOpen:true){Owner=this}.ShowDialog();}
             catch(Exception ex){error.Text=ex.Message;scroll.ScrollToBottom();}finally{check.IsEnabled=true;}
         };
     }

@@ -13,14 +13,14 @@ public enum CodexProxyMode { Inherited, Http, Socks5 }
 public sealed record AppSettings
 {
     public InterfaceLanguage Language {get;init;}=InterfaceLanguage.System;
-    public AppTheme Theme {get;init;}=AppTheme.System;
+    public AppTheme Theme {get;init;}=AppTheme.Dark;
     public TerminalTheme TerminalTheme {get;init;}=TerminalTheme.Dark;
     public string FontFamily {get;init;}="Lucida Console";
     public int FontSize {get;init;}=12;
     public int Scrollback {get;init;}=10000;
     public bool CursorBlink {get;init;}=true;
     public TerminalCursor CursorStyle {get;init;}=TerminalCursor.Block;
-    public TerminalAppearance Appearance{get;init;}=new();
+    public TerminalAppearance Appearance{get;init;}=new(){Preset="nord"};
     public HighlightPreferences Highlighting{get;init;}=new();
     public TerminalSelection Selection{get;init;}=TerminalSelection.Drag;
     public AlternateScroll AlternateScroll{get;init;}=AlternateScroll.Fast;
@@ -49,6 +49,7 @@ public sealed record AppSettings
     public bool ZoomShortcuts {get;init;}=true;
     public bool ZoomMouse {get;init;}=true;
     public bool ShowScrollbar {get;init;}=true;
+    public bool ShowToolbar {get;init;}=false;
     public bool ScrollOnInput {get;init;}=true;
     public ScrollModifier ScrollModifier {get;init;}=ScrollModifier.Shift;
     public bool TerminalIsDark(bool appDark)=>TerminalTheme switch{TerminalTheme.Dark=>true,TerminalTheme.Light=>false,_=>appDark};

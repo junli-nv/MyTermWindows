@@ -39,11 +39,8 @@ public sealed class ConPtySession : IDisposable
             Check(job != IntPtr.Zero);
             var limits = new JobLimits { Basic = new BasicLimits { Flags = 0x2000 } };
             Check(Native.SetInformationJobObject(job, 9, ref limits, (uint)Marshal.SizeOf<JobLimits>()));
-            if(environment!=null){
-                var variables=Environment.GetEnvironmentVariables().Cast<System.Collections.DictionaryEntry>().ToDictionary(entry=>(string)entry.Key,entry=>(string)entry.Value!,StringComparer.OrdinalIgnoreCase);
-                foreach(var pair in environment)variables[pair.Key]=pair.Value;
-                environmentBlock=Marshal.StringToHGlobalUni(string.Join('\0',variables.OrderBy(pair=>pair.Key,StringComparer.OrdinalIgnoreCase).Select(pair=>pair.Key+"="+pair.Value))+"\0\0");
-            }
+            var variables=TerminalEnvironment.Interactive(environment);
+            environmentBlock=Marshal.StringToHGlobalUni(string.Join('\0',variables.OrderBy(pair=>pair.Key,StringComparer.OrdinalIgnoreCase).Select(pair=>pair.Key+"="+pair.Value))+"\0\0");
             // WebView2 may install redirected process handles after GUI startup.
             // ConPTY children must attach their own console standard handles.
             Native.SetStdHandle(-10,IntPtr.Zero);Native.SetStdHandle(-11,IntPtr.Zero);Native.SetStdHandle(-12,IntPtr.Zero);

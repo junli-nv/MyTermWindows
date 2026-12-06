@@ -8,6 +8,7 @@ using System.Windows;
 namespace MyTerm.Windows;
 
 internal sealed record CodexSshTarget(Guid Id,string Title,string Endpoint){public override string ToString()=>Title+" · "+Endpoint;}
+internal sealed record CodexExecutionState(CodexExecutionPreferences Preferences,int Used,int Remaining,DateTimeOffset Expires,bool Available);
 
 internal sealed class CodexSshAssociation : IDisposable
 {
@@ -35,6 +36,8 @@ internal sealed class CodexSshAssociation : IDisposable
     public string PipeName{get;}="MyTerm-Codex-"+Guid.NewGuid().ToString("N");
     public string Token{get;}=Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     public bool Revoked=>lifetime.IsCancellationRequested;
+    public CodexExecutionState ExecutionState{get{var limits=Volatile.Read(ref executionPreferences);int used=Volatile.Read(ref commandCount);return new(limits,used,Math.Max(0,limits.Commands-used),Expires,execution&&!Revoked&&available());}}
+    public void UpdateExecutionPreferences(CodexExecutionPreferences preferences){preferences.Validate();if(!execution||Revoked||!available())throw new InvalidOperationException("执行接入已关闭或为只读，无法修改额度。");Volatile.Write(ref executionPreferences,preferences);Interlocked.Exchange(ref expiresTicks,DateTimeOffset.UtcNow.AddMinutes(preferences.Minutes).Ticks);}
     public CodexSshAssociation(Window owner,ServerProfile profile,CodexSshTarget target,Func<Task<string>> read,Func<bool> available,string baseline,bool history,bool execution,Func<string,string,Task<bool>>? approve=null)
     {
         this.owner=owner;this.profile=profile;Target=target;this.read=read;this.available=available;this.baseline=Utf8Tail(baseline,1048576);this.history=history;this.execution=execution;this.approve=approve;
@@ -95,6 +98,8 @@ internal sealed class CodexSshAssociation : IDisposable
             var command=Value("command");var reason=Value("reason");if(string.IsNullOrWhiteSpace(command)||Encoding.UTF8.GetByteCount(command)>limits.CommandBytes||command.Any(c=>char.IsControl(c)&&c is not ('\n' or '\r' or '\t'))||reason.Length is 0 or >1024)throw new ArgumentException("命令或执行原因无效。");
             bool approved=approve!=null?await approve(command,reason):await owner.Dispatcher.InvokeAsync(()=>AppDialog.Show(owner,"目标："+Target.Endpoint+"\n原因："+reason+"\n\n"+command+"\n\n独立 SSH 通道不共享终端目录或 tmux 状态。是否执行？","Codex SSH 命令审批",MessageBoxButton.YesNo,MessageBoxImage.Question)==MessageBoxResult.Yes);
             if(!approved)return new{state="rejected",notice="The MyTerm user rejected this command. Do not retry."};
+            limits=Volatile.Read(ref executionPreferences);
+            if(DateTimeOffset.UtcNow>Expires||Volatile.Read(ref commandCount)>=limits.Commands||Encoding.UTF8.GetByteCount(command)>limits.CommandBytes)throw new IOException("执行授权已更新，请检查当前额度、时限和命令长度后重试。");
             lifetime.Token.ThrowIfCancellationRequested();var job=new CommandJob{Limits=limits};jobs.Add(job.Id,job);Interlocked.Increment(ref commandCount);_=Run(job,command);return new{job_id=job.Id,state=job.State,execution_authorization=new{mode="per_command",approved=true}};
         }
         if(name is "command_status" or "cancel_command"){
@@ -126,7 +131,7 @@ internal sealed class CodexSshAssociation : IDisposable
     internal static string Utf8Head(string value,int bytes){int count=0,length=0;foreach(var rune in value.EnumerateRunes()){if(count+rune.Utf8SequenceLength>bytes)break;count+=rune.Utf8SequenceLength;length+=rune.Utf16SequenceLength;}return value[..length];}
     private static string Utf8Tail(string value,int bytes){var data=Encoding.UTF8.GetBytes(value);int start=Math.Max(0,data.Length-bytes);while(start<data.Length&&(data[start]&0xc0)==0x80)start++;return Encoding.UTF8.GetString(data,start,data.Length-start);}
     public void Dispose(){if(Revoked)return;lifetime.Cancel();waiting?.Dispose();}
-    public void Renew(CodexExecutionPreferences preferences){if(!execution)throw new InvalidOperationException("只读接入需要重新建立执行授权。");preferences.Validate();Volatile.Write(ref executionPreferences,preferences);Interlocked.Exchange(ref expiresTicks,DateTimeOffset.UtcNow.AddMinutes(preferences.Minutes).Ticks);Interlocked.Exchange(ref commandCount,0);}
+    public void Renew(CodexExecutionPreferences preferences){if(!execution||Revoked||!available())throw new InvalidOperationException("只读或已关闭的接入需要重新建立执行授权。");preferences.Validate();Volatile.Write(ref executionPreferences,preferences);Interlocked.Exchange(ref expiresTicks,DateTimeOffset.UtcNow.AddMinutes(preferences.Minutes).Ticks);Interlocked.Exchange(ref commandCount,0);}
     private sealed class CommandJob{public string Id=Guid.NewGuid().ToString("N");public StringBuilder Output=new();public CancellationTokenSource Cancel=new();public string State="queued";public int Bytes;public int? ExitCode;public bool Truncated;public bool AllDelivered;public CodexExecutionPreferences Limits=new();}
     internal sealed record McpBridgeRequest(string Token,string Name,JsonElement Arguments);
     internal sealed record McpBridgeReply(object? Value,string? Error);

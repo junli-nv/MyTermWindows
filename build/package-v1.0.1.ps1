@@ -1,21 +1,21 @@
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 $projectRoot=Split-Path $PSScriptRoot -Parent
-$published=Join-Path $projectRoot 'dist\MyTermWindows-v1.0.0'
-$staging=Join-Path $projectRoot 'dist\portable-v1.0.0\MyTermWindows'
-$evidence=Join-Path $projectRoot 'dist\validation-v1.0.0'
-$archive=Join-Path $projectRoot 'dist\MyTermWindows-v1.0.0-win-x64.zip'
-$validationArchive=Join-Path $projectRoot 'dist\MyTermWindows-v1.0.0-validation.zip'
+$published=Join-Path $projectRoot 'dist\MyTermWindows-v1.0.1'
+$staging=Join-Path $projectRoot 'dist\portable-v1.0.1\MyTermWindows'
+$evidence=Join-Path $projectRoot 'dist\validation-v1.0.1'
+$archive=Join-Path $projectRoot 'dist\MyTermWindows-v1.0.1-win-x64.zip'
+$validationArchive=Join-Path $projectRoot 'dist\MyTermWindows-v1.0.1-validation.zip'
 if((Test-Path $archive) -or (Test-Path $staging)){throw 'Release staging/archive already exists; do not overwrite prepared artifacts'}
 New-Item -ItemType Directory -Path $staging,$evidence -Force|Out-Null
 foreach($file in Get-ChildItem $published -File){if($file.Extension -in @('.dll','.exe','.json') -and $file.Name -notmatch 'InputFixture|result|smoke'){Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $staging $file.Name)}}
 foreach($folder in @('Terminal','Locales','Transfer','Docs','x64','arm64','runtimes')){if(Test-Path (Join-Path $published $folder)){Copy-Item -LiteralPath (Join-Path $published $folder) -Destination (Join-Path $staging $folder) -Recurse}}
 foreach($name in @('README.md','README.zh-CN.md','README.en.md','THIRD-PARTY-NOTICES.md','LICENSE','LICENSE.ConPTY','LICENSE.WebView2','NOTICE.WebView2')){Copy-Item -LiteralPath (Join-Path $projectRoot $name) -Destination (Join-Path $staging $name)}
 foreach($name in @('LICENSE.txt','ThirdPartyNotices.txt')){$source=Join-Path $projectRoot ('tools\dotnet\'+$name);if(Test-Path $source){Copy-Item -LiteralPath $source -Destination (Join-Path $staging ('dotnet-'+$name))}}
-foreach($name in @('checks-result.txt','smoke-result.txt','desktop-details.txt','ssh-integration-result.txt')){Copy-Item -LiteralPath (Join-Path $published $name) -Destination $evidence}
+foreach($name in @('checks-result.txt','smoke-result.txt','desktop-details.txt','ssh-integration-result.txt','menu-coverage-result.txt')){Copy-Item -LiteralPath (Join-Path $published $name) -Destination $evidence}
 Get-ChildItem -LiteralPath $published -Filter '*smoke.png' -File|Copy-Item -Destination $evidence
 $live=Join-Path $published 'codex-mcp-live-result.json';if(Test-Path $live){Copy-Item -LiteralPath $live -Destination $evidence}
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'validation-v1.0.0.txt') -Destination $evidence
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'validation-v1.0.1.txt') -Destination $evidence
 Copy-Item -LiteralPath (Join-Path $projectRoot 'VALIDATION.md') -Destination $evidence
 Copy-Item -LiteralPath (Join-Path $projectRoot 'docs') -Destination (Join-Path $evidence 'docs') -Recurse
 $files=Get-ChildItem $staging -Recurse -File
@@ -27,6 +27,6 @@ $manifest=$files|Sort-Object FullName|ForEach-Object {(Get-FileHash -LiteralPath
 Compress-Archive -LiteralPath $staging -DestinationPath $archive -CompressionLevel Optimal
 Compress-Archive -Path (Join-Path $evidence '*') -DestinationPath $validationArchive -CompressionLevel Optimal
 $checksums=foreach($path in @($archive,$validationArchive)){(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLower()+'  '+[IO.Path]::GetFileName($path)}
-[IO.File]::WriteAllLines((Join-Path $projectRoot 'dist\SHA256SUMS-windows-v1.0.0.txt'),$checksums,(New-Object Text.UTF8Encoding($false)))
+[IO.File]::WriteAllLines((Join-Path $projectRoot 'dist\SHA256SUMS-windows-v1.0.1.txt'),$checksums,(New-Object Text.UTF8Encoding($false)))
 Get-Item $archive,$validationArchive|Select-Object Name,Length
 $checksums

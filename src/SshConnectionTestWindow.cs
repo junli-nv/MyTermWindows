@@ -14,11 +14,11 @@ internal sealed class SshConnectionTestWindow : Window
     private string? initialPassword;
     private readonly bool automated;
     private bool closePending;
-    public SshConnectionTestWindow(ServerProfile profile,string? password=null,bool automated=false)
+    public SshConnectionTestWindow(ServerProfile profile,string? password=null,bool automated=false,bool startOnOpen=false)
     {
         this.profile=profile with{};initialPassword=password;this.automated=automated;Title=L10n.T("SSH 连接测试")+" · "+profile.DisplayName;Width=850;Height=580;MinWidth=650;MinHeight=420;WindowStartupLocation=WindowStartupLocation.CenterOwner;
         var root=new DockPanel{Margin=new Thickness(22)};Content=root;var heading=new StackPanel{Margin=new Thickness(0,0,0,14)};DockPanel.SetDock(heading,Dock.Top);root.Children.Add(heading);heading.Children.Add(new TextBlock{Text="真实 SSH 连通性测试",FontSize=22});heading.Children.Add(new TextBlock{Text="验证 SSH 登录和已选跳板链。存在跳板时，先验证首跳登录及向下一台 SSH 服务器转发的能力，再验证目标登录。不执行远端命令。",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,10,0,0)});
-        var footer=new StackPanel();DockPanel.SetDock(footer,Dock.Bottom);root.Children.Add(footer);var actions=new WrapPanel{Margin=new Thickness(0,12,0,0)};footer.Children.Add(actions);start.Margin=new Thickness(0,0,8,0);actions.Children.Add(start);actions.Children.Add(cancel);ManagementActions.AddDone(this,footer);root.Children.Add(output);start.Click+=async(_,_)=>await Run();cancel.Click+=(_,_)=>operation?.Cancel();Closing+=(_,e)=>{if(operation!=null){closePending=true;e.Cancel=true;operation.Cancel();}};Closed+=(_,_)=>{initialPassword=null;};SourceInitialized+=(_,_)=>UiTheme.ApplyTitleBar(this);if(automated)Loaded+=async(_,_)=>await Run();
+        var footer=new StackPanel();DockPanel.SetDock(footer,Dock.Bottom);root.Children.Add(footer);var actions=new WrapPanel{Margin=new Thickness(0,12,0,0)};footer.Children.Add(actions);start.Margin=new Thickness(0,0,8,0);actions.Children.Add(start);actions.Children.Add(cancel);ManagementActions.AddDone(this,footer);root.Children.Add(output);start.Click+=async(_,_)=>await Run();cancel.Click+=(_,_)=>operation?.Cancel();Closing+=(_,e)=>{if(operation!=null){closePending=true;e.Cancel=true;operation.Cancel();}};Closed+=(_,_)=>{initialPassword=null;};SourceInitialized+=(_,_)=>UiTheme.ApplyTitleBar(this);if(automated||startOnOpen)Loaded+=async(_,_)=>await Run();
     }
     private async Task Run()
     {

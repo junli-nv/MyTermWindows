@@ -1,4 +1,4 @@
-# Windows 1.0.0 validation
+# Windows 1.0.1 validation
 
 [简体中文](VALIDATION.zh-CN.md) · [Development](DEVELOPMENT.en.md)
 
@@ -47,3 +47,16 @@ Fixture data is isolated from saved customer profiles. These tests use temporary
 Cygwin/WSL scope: core checks cover saved optional installation/distribution choices, missing explicit Cygwin refusal, WSL argument boundaries and UTF-16-list parsing. Desktop checks use the actual installed Cygwin Bash, an isolated HOME, a Unicode/space starting directory and executed output, then exit. WSL has no usable distribution on this machine; actual Linux shell interaction remains unverified.
 
 Theme checks separately exercise Dark, Light and Windows application-color System mode, with real dropdown/menu surface assertions and captures. Windows system/taskbar color can differ from application color; Follow Windows uses application color. Native OS file pickers remain OS-managed.
+
+## 1.0.1 terminal identity, live authorization and theme fixes
+
+Interactive ConPTY sessions declare TERM=xterm-256color, COLORTERM=truecolor, TERM_PROGRAM=MyTerm and the app version. Inherited NO_COLOR is removed from that child environment; the launcher and redirected probes are unchanged. Restart an already running Codex tab to inherit the corrected environment.
+
+Configuration → Codex execution authorization opens the active-association editor. Used/remaining commands and expiry refresh locally. Apply keeps used commands, restarts the grant duration from now and updates future command acceptance immediately. Renew/reset is separate. Accepted jobs keep their captured limits; changes during an approval prompt are rechecked before a new SSH job starts. Read-only/revoked associations cannot acquire execution access here. Each command still requires approval. Defaults can be changed separately or saved along with an active edit.
+
+New settings default to Dark, Nord and a hidden toolbar. View → Toolbar toggles and persists visibility. Existing explicit theme choices remain saved until changed. Application confirmation/error windows now use the app theme, including close-session, delete and SSH host-key prompts. Jump/SSH editor brushes update live; expanders, checkboxes, scrollbars, dropdowns, tables, tooltips and Codex panels use shared theme resources. About credits Junli Zhang and links to this Windows repository.
+
+The bottom Check configuration action is replaced by Check connection, which immediately authenticates the current draft route without executing a remote command. The duplicate connection-test action inside the authentication section is removed.
+Automated coverage: real ConPTY child environment under TERM=dumb/NO_COLOR inheritance; toolbar persistence; dark/light window and confirmation-button audits; live editor changes; menu open/close, isolated copy/delete and default-shell execution; single/multiple SSH jumps; live quota decrease/increase, used-count preservation and approval-race rejection. menu-coverage-result.txt records every main-menu entry state and distinguishes native picker/help/clipboard scope from actions actually executed. OS pickers are not automated; user clipboard is never pasted. WSL Linux interaction remains unverified because no distribution is installed.
+
+Disconnected-RDP captures: the test process enables the WPF ShouldRenderEvenWhenNoDisplayDevicesAreAvailable switch and software rendering, then captures the actual control visual tree. Screenshots are rejected if they contain no rendered variation. This test-only switch is not enabled during normal application startup. Hardware-specific rendering and OS-native file picker themes are outside this automated check.

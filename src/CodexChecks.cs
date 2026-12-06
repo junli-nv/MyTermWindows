@@ -26,6 +26,19 @@ internal static class CodexChecks
         check(CodexIntegration.TerminalArguments("codex.exe",directory,"login").TakeLast(2).SequenceEqual(new[]{"login","--device-auth"}),"Codex login uses device authentication");
         Socks(check,false).GetAwaiter().GetResult();Socks(check,true).GetAwaiter().GetResult();
         ChildEnvironment(check);
+        InteractiveEnvironment(check);
+    }
+    private static void InteractiveEnvironment(Action<bool,string> check)
+    {
+        var keys=new[]{"TERM","NO_COLOR","COLORTERM","TERM_PROGRAM"};var before=keys.ToDictionary(key=>key,Environment.GetEnvironmentVariable);
+        try{
+            Environment.SetEnvironmentVariable("TERM","dumb");Environment.SetEnvironmentVariable("NO_COLOR","1");Environment.SetEnvironmentVariable("COLORTERM","");
+            using var terminal=new ConPtySession();using var done=new ManualResetEventSlim();int? code=null;var output=new StringBuilder();terminal.Output+=bytes=>{lock(output)output.Append(Encoding.UTF8.GetString(bytes));};terminal.Exited+=value=>{code=value;done.Set();};
+            terminal.Start(Path.Combine(Environment.SystemDirectory,"cmd.exe"),["/d","/q","/k"]);terminal.Write("echo TERM=%TERM%\recho COLOR=%COLORTERM%\recho PROGRAM=%TERM_PROGRAM%\rif defined NO_COLOR (exit 13) else (exit 0)\r");
+            check(done.Wait(8000),"interactive environment regression child exits");
+            lock(output)check(code==0&&output.ToString().Contains("TERM=xterm-256color")&&output.ToString().Contains("COLOR=truecolor")&&output.ToString().Contains("PROGRAM=MyTerm"),"real ConPTY child replaces inherited dumb terminal identity and removes inherited no-color flag; output="+output);
+            check(Environment.GetEnvironmentVariable("TERM")=="dumb"&&Environment.GetEnvironmentVariable("NO_COLOR")=="1","interactive terminal environment does not modify its parent");
+        }finally{foreach(var pair in before)Environment.SetEnvironmentVariable(pair.Key,pair.Value);}
     }
     private static void ChildEnvironment(Action<bool,string> check)
     {

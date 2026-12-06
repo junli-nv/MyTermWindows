@@ -8,7 +8,7 @@
 
 ```powershell
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.0.0
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.0.1
 ./build/install-local.ps1
 ./run.ps1
 ```
@@ -66,3 +66,4 @@ MyTermWindows 是独立 Windows 项目。路线、配置/数据格式、发布�
 正式版从 1.0.0 开始，采用“主版本.小版本.补丁版本”，小版本号与补丁号均为 0..12。1.0.12 后为 1.1.0，1.12.12 后为 2.0.0。构建会拒绝超出范围的版本；版本号不跟随任何其他平台。
 
 默认本地 Shell、Cygwin 安装目录和可选 WSL 发行版保存在 AppSettings。复制会话须保留仅对子进程生效的 Cygwin 环境。存在 Cygwin 时用真实内嵌 Shell 回归。WSL 参数/配置测试不代表 Linux 会话已验证；须记录实际可用性，不自动安装发行版或修改系统默认设置。
+主题回归须覆盖深浅色弹窗、跳板编辑中途切换、下拉/列表/滚动条/复选框前景色以及真实菜单操作，不得发布空白截图作为证据。断开远程桌面的渲染开关只用于 --smoke-test/--ssh-integration。交互终端标识在 TerminalEnvironment 统一处理，不改重定向探测；实时授权调整保留已用次数，审批返回后必须重新检查授权。
