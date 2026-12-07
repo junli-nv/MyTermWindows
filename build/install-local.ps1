@@ -13,7 +13,7 @@ $running=@(Get-CimInstance Win32_Process -Filter "Name='MyTerm.Windows.exe'" | W
 if($running.Count -gt 0){throw 'MyTerm is running from the installation directory. Close it before replacing the program; active SSH sessions will not be terminated automatically.'}
 New-Item -ItemType Directory -Path $staging|Out-Null
 foreach($file in Get-ChildItem -LiteralPath $SourceDirectory -File){
-    if(($file.Extension -in @('.dll','.exe') -and $file.Name -notlike '*InputFixture*') -or $file.Name -match '\.(deps|runtimeconfig)\.json$' -or $file.Name -in @('README.md','README.zh-CN.md','README.en.md','THIRD-PARTY-NOTICES.md','LICENSE','LICENSE.ConPTY','LICENSE.WebView2','NOTICE.WebView2','dotnet-LICENSE.txt','dotnet-ThirdPartyNotices.txt')){Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $staging $file.Name)}
+    if(($file.Extension -in @('.dll','.exe') -and $file.Name -notlike '*InputFixture*') -or $file.Name -match '\.(deps|runtimeconfig)\.json$' -or $file.Name -in @('README.md','README.zh-CN.md','README.en.md','THIRD-PARTY-NOTICES.md','LICENSE','LICENSE.ConPTY','LICENSE.Microsoft.Terminal','NOTICE.Microsoft.Terminal.md','dotnet-LICENSE.txt','dotnet-ThirdPartyNotices.txt')){Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $staging $file.Name)}
 }
 foreach($name in @('Locales','Transfer','Docs','x64','arm64','runtimes')){if(Test-Path -LiteralPath (Join-Path $SourceDirectory $name)){Copy-Item -LiteralPath (Join-Path $SourceDirectory $name) -Destination (Join-Path $staging $name) -Recurse}}
 if((Get-FileHash -LiteralPath (Join-Path $SourceDirectory 'MyTerm.Windows.exe')).Hash -ne (Get-FileHash -LiteralPath (Join-Path $staging 'MyTerm.Windows.exe')).Hash){throw 'Staged executable hash does not match source'}
