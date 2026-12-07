@@ -19,3 +19,6 @@
 
 - Version policy: major.minor.patch; minor and patch are both 0..12. 1.0.12 → 1.1.0; 1.12.12 → 2.0.0. Stable releases start at 1.0.0; Windows versioning is independent.
 - 版本规范：主版本.小版本.补丁版本，小版本和补丁号均最多 12；正式版从 1.0.0 开始，Windows 单独演进。
+
+- Windows 1.1.0 uses the Microsoft native terminal control. Do not reintroduce a browser renderer or build our own VT/text layout engine. Keep SSH/Codex independent; run final extracted native acceptance before installing. Preserve settings for unsupported native options, disable them with bilingual explanations, and never claim they work.
+- Windows 1.1.0 使用微软原生终端控件，不再引入浏览器渲染器，也不自行实现 VT/文字排版引擎。SSH/Codex 保持独立；安装前验收最终解压包。原生控件未支持的设置保留旧值、禁用并提供中英文说明，不得宣称已支持。

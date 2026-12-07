@@ -1,4 +1,6 @@
-# Windows 1.0.1 validation
+For current native acceptance, see [1.1.0 native terminal](NATIVE-TERMINAL.en.md). The material below is historical.
+
+# Historical Windows 1.0.1 validation
 
 [简体中文](VALIDATION.zh-CN.md) · [Development](DEVELOPMENT.en.md)
 

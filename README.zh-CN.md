@@ -1,11 +1,11 @@
-# MyTerm Windows 1.0.1 使用说明
+# MyTerm Windows 1.1.0 使用说明
 
 [English](README.en.md) · [开发指南](docs/DEVELOPMENT.zh-CN.md) · [逐项配置对照](docs/PARITY.zh-CN.md)
 
 ## 安装和升级
 
 从独立仓库 [MyTermWindows Releases](https://github.com/junli-nv/MyTermWindows/releases) 下载 Windows x64 便携 ZIP，完整解压后运行 `MyTerm.Windows.exe`。
-包内包含 .NET 运行时，需要 Microsoft Edge WebView2 Runtime；SSH/SFTP 使用 Windows OpenSSH Client。Codex CLI 需要另行安装并完成登录。
+包内包含 .NET 运行时及微软原生终端控件，不再需要 WebView2；SSH/SFTP 使用 Windows OpenSSH Client。Codex CLI 需要另行安装并完成登录。
 目标系统为 Windows 10 22H2 / Windows 11 x64，当前自动验证主机为 Windows Server 2022。
 
 本地开发发布会更新固定目录 `dist/MyTermWindows`，桌面 **MyTerm Windows** 快捷方式始终指向该目录。
@@ -91,7 +91,7 @@ SFTP 上传和下载现在都支持断开后续传。保留 `.myterm-part-*` 及
 
 -L/-R/-D 在主 SSH 登录后分别启动。通过“会话 → 端口转发管理…”或工具栏查看状态、禁用、重试；监听失败不关闭主终端，关闭主 SSH 会停止全部规则。Windows 使用独立 SSH 通道，沿用认证/跳板/代理配置，不宣称复用了 ControlMaster；额外交互认证可能再次提示。监听成功不代表目标服务可达。
 
-## 1.0.1 SSH 与窗口修复
+## 1.1.0 SSH 与窗口修复
 
 通过 **配置 → SSH 私钥权限…**（密钥管理和连接编辑中也有入口）检查并修复私钥所有者和访问权限。修复前将原 ACL 元数据备份到 KeyPermissionBackups，不修改私钥内容，不自动提权。导入到应用内的新密钥自动限制访问权限。
 
@@ -107,7 +107,7 @@ Cygwin 需预先安装。自动检测注册安装路径及 C:\cygwin64 / C:\cygw
 WSL 是可选项，需要已经安装的 Linux 发行版。发行版留空使用系统默认，也可填写已安装名称；“检测 WSL 发行版”显示可用列表。打开前检查可用性，不自动安装、不修改系统默认发行版。需要支持 --cd 的 wsl.exe；起始目录留空进入 Linux 主目录。本机没有可用 WSL 发行版，因此尚未验证真实 Linux 会话交互。官方说明：https://learn.microsoft.com/en-us/windows/wsl/basic-commands 与 https://www.cygwin.com/cygwin-ug-net/setup-env.html。
 应用主题：配置 → 设置 → 主题与字体。跟随 Windows 应用颜色读取应用模式，与系统/任务栏模式可以不同；可直接选择深色让应用独立使用深色控件，终端配色另有独立选项。
 
-## 1.0.1 终端标识、实时执行授权与主题修复
+## 1.1.0 终端标识、实时执行授权与主题修复
 
 交互 ConPTY 会话声明 TERM=xterm-256color、COLORTERM=truecolor、TERM_PROGRAM=MyTerm 和应用版本，仅在该子进程中清除继承的 NO_COLOR；不修改启动器和重定向探测环境。已运行的 Codex 标签须重新打开才能获得修正后的环境。
 
@@ -116,3 +116,8 @@ WSL 是可选项，需要已经安装的 Linux 发行版。发行版留空使用
 新配置默认深色主题、北境配色、隐藏工具栏；视图 → 工具栏可切换并保存。已明确保存的主题选择保持到用户修改。应用内确认/错误框统一跟随应用主题，包括关闭会话、删除和 SSH 主机指纹确认。跳板/SSH 编辑画刷实时更新，折叠栏、复选框、滚动条、下拉框、表格、提示和 Codex 面板使用共享主题资源。关于窗口署名 Junli Zhang，并链接本 Windows 仓库。
 
 底部检查配置已替换为检查连接，点击后立即对当前草稿链路执行认证测试，不执行远端命令；认证区域的重复测试入口已移除。
+## 1.1.0 原生终端
+
+浏览器终端已替换为微软原生 WPF 终端控件。SSH、SFTP、Codex 继续由 MyTerm 管理。Ctrl+Shift+F 打开终端查找，查找栏占独立一行，不覆盖原生窗口。
+
+关键词着色、自定义/共享滚动缓冲预算、选择/光标文字色、粗体亮色及高级选择/备用屏滚动选项尚无可用控件接口；旧值保留，相关控件禁用并说明。ANSI 颜色、原生拖动/双击选择、日志轮转正常可用。参见[架构与验收](docs/NATIVE-TERMINAL.zh-CN.md)。

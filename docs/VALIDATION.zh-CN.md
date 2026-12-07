@@ -1,4 +1,6 @@
-# Windows 1.0.1 验证记录
+当前原生版本的验收范围见 [1.1.0 原生终端记录](NATIVE-TERMINAL.zh-CN.md)。以下为旧版本历史。
+
+# 历史：Windows 1.0.1 验证记录
 
 [English](VALIDATION.en.md) · [开发](DEVELOPMENT.zh-CN.md)
 

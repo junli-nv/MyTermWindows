@@ -4,7 +4,7 @@
 
 ## 构建与替换
 
-使用 Windows x64、.NET SDK 10、Windows OpenSSH Client 和 WebView2 Runtime。依赖固定在 `src/packages.lock.json`。
+使用 Windows x64、.NET SDK 10、Windows OpenSSH Client。依赖固定在 `src/packages.lock.json`。
 
 ```powershell
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
@@ -20,7 +20,7 @@ dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained 
 | 模块 | 文件与约定 |
 | --- | --- |
 | 应用 | Program.cs、MainWindow.cs/XAML；辅助模式先于 WPF/控制台初始化 |
-| 终端 | ConPtySession.cs、TerminalPane.cs、Terminal/terminal.js；ConPTY + WebView2/xterm，Unicode 11 元数据 |
+| 终端 | ConPtySession.cs、TerminalPane.Native.cs、NativeTerminalConnection.cs、NativeTerminalAutomation.cs；ConPTY + 微软原生控件 |
 | 设置 | AppSettings.cs、SettingsWindow.cs、TerminalPreferences.cs；验证后原子保存 |
 | 国际化 | L10n.cs、Locales/en*.json；中文原始字符串、英文覆盖资源、实时切换 |
 | 连接 | Profiles.cs、ProfileDialog.cs、ConnectionLibraries.cs、SshNetworkOptions.cs；原生 OpenSSH 解析 |
@@ -67,3 +67,7 @@ MyTermWindows 是独立 Windows 项目。路线、配置/数据格式、发布�
 
 默认本地 Shell、Cygwin 安装目录和可选 WSL 发行版保存在 AppSettings。复制会话须保留仅对子进程生效的 Cygwin 环境。存在 Cygwin 时用真实内嵌 Shell 回归。WSL 参数/配置测试不代表 Linux 会话已验证；须记录实际可用性，不自动安装发行版或修改系统默认设置。
 主题回归须覆盖深浅色弹窗、跳板编辑中途切换、下拉/列表/滚动条/复选框前景色以及真实菜单操作，不得发布空白截图作为证据。断开远程桌面的渲染开关只用于 --smoke-test/--ssh-integration。交互终端标识在 TerminalEnvironment 统一处理，不改重定向探测；实时授权调整保留已用次数，审批返回后必须重新检查授权。
+
+## 当前原生架构（1.1.0）
+
+参见[原生终端架构与验收](NATIVE-TERMINAL.zh-CN.md)。下文旧版浏览器相关记录只作历史背景，1.1.0 不再发布浏览器渲染器。SSH/Codex 逻辑必须独立于渲染 API。

@@ -1,0 +1,216 @@
+using System.Collections.Concurrent;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Text;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Microsoft.Terminal.Wpf;
+namespace MyTerm.Windows;
+
+public sealed class TerminalPane : Grid,IDisposable
+{
+    private readonly TerminalControl terminal=new();
+    private readonly ConPtySession session=new();
+    private readonly ConcurrentQueue<byte[]> pending=new();
+    private readonly SemaphoreSlim slots=new(128,128),searchGate=new(1,1);
+    private readonly CancellationTokenSource cancellation=new();
+    private readonly System.Threading.Channels.Channel<string> input=System.Threading.Channels.Channel.CreateBounded<string>(64);
+    private readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(16)},searchTimer=new(){Interval=TimeSpan.FromMilliseconds(160)};
+    private readonly Decoder decoder=Encoding.UTF8.GetDecoder();
+    private readonly string executable,workingDirectory;
+    private readonly string[] arguments;
+    private readonly IReadOnlyDictionary<string,string>? environment;
+    private readonly bool remote,codex;
+    private readonly SessionLogging logging;
+    private readonly Action<string> status;
+    private readonly NativeTerminalConnection connection;
+    private NativeTerminalInput? nativeInput;
+    private ServerProfile? appearanceProfile;
+    private SessionHistory? history;
+    private HistoryPreferences? historyPreferences;
+    private ScrollBar? scrollbar;
+    private ContextMenu? openMenu;
+    private IntPtr hwnd;
+    private bool ready,disposed,stopped,initialized;
+    private int? pendingExit;
+    private int fontSize,fontZoom,columns=120,rows=32;
+    private string modeTail="";
+    private readonly HashSet<int> modes=[];
+    private readonly Border findBar=new(){Visibility=Visibility.Collapsed,Padding=new Thickness(8),BorderThickness=new Thickness(0,0,0,1)};
+    private readonly TextBox findQuery=new(){Width=250,MaxLength=1024,Margin=new Thickness(0,0,6,0)};
+    private readonly CheckBox findCase=new(){Content="区分大小写",VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(4,0,8,0)};
+    private readonly TextBlock findResult=new(){VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(8,0,0,0)};
+    private TextPatternRange? lastMatch;
+    private string lastQuery="";
+    private bool lastCase;
+    private int searchGeneration;
+    public event Action? SettingsRequested,Started,ReconnectRequested;
+    public event Action<string>? WindowActionRequested,ObservedOutput;
+    public event Action<int>? ProcessExited;
+    public bool Stopped=>stopped;
+    public bool Running=>session.IsRunning;
+    public string? InitializationError{get;private set;}
+    internal string DiagnosticState=>$"native=true, initialized={initialized}, ready={ready}, stopped={stopped}, running={Running}, hwnd={hwnd!=0}, size={ActualWidth}x{ActualHeight}";
+    internal bool SearchVisible=>findBar.Visibility==Visibility.Visible;
+    internal bool ContextMenuOpenForCheck=>openMenu?.IsOpen==true;
+    internal void CloseContextForCheck(){if(openMenu!=null)openMenu.IsOpen=false;}
+    internal string SurfaceBackgroundForCheck=>((SolidColorBrush)Background).Color.ToString();
+    internal (string Background,int FontSize)? StartupSnapshot{get;private set;}
+    internal IntPtr NativeHandleForCheck=>hwnd;
+
+    public TerminalPane(string executable,string[] arguments,Action<string> status,string? workingDirectory=null,IReadOnlyDictionary<string,string>? environment=null,bool remote=false,bool codex=false,SessionLogging logging=SessionLogging.FollowGlobal,ServerProfile? appearanceProfile=null)
+    {
+        this.executable=executable;this.arguments=arguments;this.status=status;this.workingDirectory=workingDirectory??Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);this.environment=environment;this.remote=remote;this.codex=codex;this.logging=logging;this.appearanceProfile=appearanceProfile;
+        RowDefinitions.Add(new(){Height=GridLength.Auto});RowDefinitions.Add(new(){Height=new GridLength(1,GridUnitType.Star)});
+        BuildFindBar();Children.Add(findBar);SetRow(terminal,1);Children.Add(terminal);ApplySurface();
+        connection=new(Start,QueueInput,(r,c)=>{rows=(int)r;columns=(int)c;if(ready&&!disposed&&r>0&&c>0)session.Resize(columns,rows);},()=>{});
+        UiTheme.Changed+=ApplySettings;
+        Loaded+=(_,_)=>{if(initialized||disposed)return;initialized=true;try{hwnd=NativeTerminalAutomation.Handle(terminal);scrollbar=FindChild<ScrollBar>(terminal);nativeInput=new(hwnd,HandleNativeMessage);ready=true;ApplySettings();StartupSnapshot=(Palette()["background"],fontSize);terminal.Connection=connection;}catch(Exception e){FailInitialization(e);}};
+        IsVisibleChanged+=(_,_)=>{if(IsVisible)FocusTerminal();};
+        session.Output+=bytes=>{try{slots.Wait(cancellation.Token);pending.Enqueue(bytes);}catch(OperationCanceledException){}};
+        session.Exited+=code=>{input.Writer.TryComplete();if(!disposed)Dispatcher.BeginInvoke(()=>{if(disposed)return;pendingExit=code;FinishExit();});};
+        timer.Tick+=(_,_)=>Flush();
+        _=Task.Run(async()=>{try{await foreach(var text in input.Reader.ReadAllAsync(cancellation.Token)){if(!session.IsRunning)break;await session.WriteAsync(text,cancellation.Token);}}catch(Exception e)when(e is OperationCanceledException or ObjectDisposedException or System.Threading.Channels.ChannelClosedException){}catch(Exception e){if(!disposed)_=Dispatcher.BeginInvoke(()=>status(e.Message));}});
+    }
+    private void Start()
+    {
+        if(disposed||session.IsRunning||stopped)return;
+        try{ApplySettings();var launch=remote?TrzszSupport.Wrap(executable,arguments):(executable,arguments);session.Start(launch.Item1,launch.Item2,workingDirectory,environment);session.Resize(Math.Max(2,terminal.Columns),Math.Max(1,terminal.Rows));timer.Start();status("会话运行中 · 选中即复制 · 中键粘贴 · 右键菜单");Started?.Invoke();}
+        catch(Exception e){FailInitialization(e);}
+    }
+    private void FailInitialization(Exception error){stopped=true;InitializationError=error.ToString();status("终端初始化失败："+error.Message);var note=new TextBlock{Text=L10n.T("终端初始化失败：")+error.Message,Margin=new Thickness(20),TextWrapping=TextWrapping.Wrap};note.SetResourceReference(TextBlock.ForegroundProperty,"TextBrush");SetRow(note,1);Children.Add(note);ProcessExited?.Invoke(-1);}
+    private Dictionary<string,string> Palette()=>(appearanceProfile?.TabAppearance??SettingsStore.Current.Appearance).Palette(SettingsStore.Current.TerminalIsDark(UiTheme.Dark));
+    private void ApplySurface(){var color=(Color)ColorConverter.ConvertFromString(Palette()["background"]);if(Background is not SolidColorBrush brush||brush.Color!=color){var fill=new SolidColorBrush(color);fill.Freeze();Background=fill;terminal.Background=fill;}}
+    private void ApplySettings()
+    {
+        if(disposed)return;ApplySurface();if(!ready)return;var settings=SettingsStore.Current;var palette=Palette();
+        fontSize=Math.Clamp((appearanceProfile?.TabFontSize>0?appearanceProfile.TabFontSize:settings.FontSize)+fontZoom,8,40);
+        string family=appearanceProfile?.TabFontFamily.Length>0?appearanceProfile.TabFontFamily:settings.FontFamily;
+        static uint ColorRef(string value){var c=(Color)ColorConverter.ConvertFromString(value);return (uint)(c.R|(c.G<<8)|(c.B<<16));}
+        string[] ansi=["black","red","green","yellow","blue","magenta","cyan","white","brightBlack","brightRed","brightGreen","brightYellow","brightBlue","brightMagenta","brightCyan","brightWhite"];
+        terminal.SetTheme(new Microsoft.Terminal.Wpf.TerminalTheme{DefaultBackground=ColorRef(palette["background"]),DefaultForeground=ColorRef(palette["foreground"]),DefaultSelectionBackground=ColorRef(palette["selectionBackground"]),CursorStyle=settings.CursorStyle switch{TerminalCursor.Bar=>CursorStyle.BlinkingBar,TerminalCursor.Underline=>CursorStyle.BlinkingUnderline,_=>CursorStyle.BlinkingBlock},ColorTable=ansi.Select((name,index)=>ColorRef(palette.TryGetValue(name,out var value)?value:palette[ansi[index%8]])).ToArray()},family,(short)fontSize,((SolidColorBrush)Background).Color);
+        connection.Output("\x1b]12;"+palette["cursor"]+"\x07\x1b[?12"+(settings.CursorBlink?"h":"l"));
+        if(scrollbar!=null)scrollbar.Visibility=settings.ShowScrollbar?Visibility.Visible:Visibility.Collapsed;
+        bool logEnabled=!stopped&&(logging==SessionLogging.Always||logging==SessionLogging.FollowGlobal&&settings.History.Enabled);
+        if(!logEnabled||historyPreferences!=settings.History){history?.Dispose();history=null;}
+        if(logEnabled&&history==null){historyPreferences=settings.History;history=new(settings.History,message=>{if(!disposed)Dispatcher.BeginInvoke(()=>status(message));});}
+    }
+    public void ApplyAppearance(ServerProfile profile){appearanceProfile=profile with{};ApplySettings();}
+    private void Flush()
+    {
+        if(disposed||!ready)return;using var batch=new MemoryStream();while(batch.Length<65536&&pending.TryDequeue(out var bytes)){batch.Write(bytes);slots.Release();}
+        if(batch.Length==0){FinishExit();return;}var data=batch.ToArray();history?.Append(data);var chars=new char[Encoding.UTF8.GetMaxCharCount(data.Length)];int count=decoder.GetChars(data,chars,false);string text=new(chars,0,count);
+        TrackModes(text);connection.Output(text);ObservedOutput?.Invoke(text);FinishExit();
+    }
+    private void TrackModes(string text){string all=modeTail+text;foreach(Match match in Regex.Matches(all,"\x1b\\[\\?([0-9;]+)([hl])"))foreach(string value in match.Groups[1].Value.Split(';'))if(int.TryParse(value,out int mode)){if(match.Groups[2].Value=="h")modes.Add(mode);else modes.Remove(mode);}modeTail=all.Length>64?all[^64..]:all;}
+    private bool ApplicationMouse=>modes.Contains(1000)||modes.Contains(1002)||modes.Contains(1003);
+    private void FinishExit(){if(disposed||!pending.IsEmpty||pendingExit is not int code)return;pendingExit=null;stopped=true;timer.Stop();history?.Dispose();history=null;connection.Output("\r\n\x1b[90m"+L10n.T(code==0?"会话已结束。":"连接已断开（退出码 ")+ (code==0?"":code+"）。")+"\x1b[0m\r\n");status(code==0?"会话已结束，输出已保留":"连接已断开 · 退出码 "+code+" · 按 R 重新连接");ProcessExited?.Invoke(code);}
+    private void QueueInput(string text){if(stopped){if(text is "r" or "R")ReconnectRequested?.Invoke();return;}if(disposed||!session.IsRunning)return;if(text.Length>8*1024*1024||!input.Writer.TryWrite(text))status("输入队列繁忙，请稍后重试。");else if(SettingsStore.Current.ScrollOnInput)Scroll("bottom");}
+    public void SendInput(string text)=>QueueInput(text);
+    public void FocusTerminal(){if(ready&&!disposed&&IsVisible&&!SearchVisible)terminal.Focus();}
+    public async void Copy(){try{if(ready&&!disposed){string text=terminal.GetSelectedText();if(text.Length>0)await ClipboardAccess.SetText(text);}}catch(Exception e){status(e.Message);}}
+    public async void Paste(){try{if(ready&&!disposed)await PasteText(await ClipboardAccess.GetText());}catch(Exception e){status("无法粘贴："+e.Message);}}
+    public Task PasteText(string text){if(text.Length>8*1024*1024)throw new ArgumentException("单次粘贴最多 8M 个字符，请分段粘贴。");text=text.Replace("\r\n","\r").Replace('\n','\r');if(modes.Contains(2004))text="\x1b[200~"+text.Replace("\x1b[201~","")+"\x1b[201~";QueueInput(text);FocusTerminal();return Task.CompletedTask;}
+    public async Task<string> ReadScreen(){if(!ready||disposed)return "";var text=await NativeTerminalAutomation.Read(hwnd,4*1024*1024);return string.Join('\n',text.Replace("\r\n","\n").Split('\n').Select(line=>line.TrimEnd(' ')));}
+    internal Task<string> SelectedTextForCheck()=>Task.FromResult(terminal.GetSelectedText());
+    internal Task SelectForCheck(string text)=>NativeTerminalAutomation.Select(hwnd,text);
+    internal Task SelectAllForCheck()=>NativeTerminalAutomation.SelectAll(hwnd);
+    internal void RenderForCheck(string text)=>connection.Output(text);
+    internal Task<JsonElement> ReadOptions()=>Task.FromResult(JsonSerializer.SerializeToElement(new{fontSize,cursorStyle=SettingsStore.Current.CursorStyle.ToString().ToLowerInvariant(),cursorBlink=SettingsStore.Current.CursorBlink,background=Palette()["background"]}));
+    public Task Capture(string path){NativeTerminalAutomation.Capture(hwnd,path);return Task.CompletedTask;}
+    internal Task CaptureForCheck(string path)=>Capture(path);
+    private static T? FindChild<T>(DependencyObject parent)where T:DependencyObject{if(parent is T match)return match;for(int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++){var found=FindChild<T>(VisualTreeHelper.GetChild(parent,i));if(found!=null)return found;}return null;}
+    private void Scroll(string action){if(scrollbar==null)return;double value=action switch{"top"=>scrollbar.Minimum,"bottom"=>scrollbar.Maximum,"lineUp"=>scrollbar.Value-1,"lineDown"=>scrollbar.Value+1,"pageUp"=>scrollbar.Value-rows,"pageDown"=>scrollbar.Value+rows,_=>scrollbar.Value};value=Math.Clamp(value,scrollbar.Minimum,scrollbar.Maximum);scrollbar.Value=value;scrollbar.RaiseEvent(new ScrollEventArgs(ScrollEventType.ThumbPosition,value));}
+    private void Zoom(int delta){int baseline=appearanceProfile?.TabFontSize>0?appearanceProfile.TabFontSize:SettingsStore.Current.FontSize;fontZoom=delta==0?0:Math.Clamp(fontSize+delta,8,40)-baseline;ApplySettings();}
+    internal static string? KeyAction(int key,bool ctrl,bool shift,bool alt,AppSettings settings)
+    {
+        if(ctrl&&!alt){if(key==0xBC)return "settings";if(key==0x09)return shift?"previousTab":"nextTab";if(shift&&key==0x57)return "closeTab";if(shift&&key==0x46)return "find";if(key==0x54)return "newLocal";if(key==0x4E)return "newSsh";
+            if(settings.WindowsClipboardShortcuts&&key==0x43)return shift?"interrupt":"copy";if(settings.WindowsClipboardShortcuts&&key==0x56)return shift?"literalPaste":"paste";
+            if(settings.ClipboardShortcuts&&!shift&&key==0x2D)return "copy";if(shift&&settings.CtrlShiftShortcuts){if(key==0x43)return "copy";if(key==0x56)return "paste";if(key==0x41)return "selectAll";}
+            if(settings.ZoomShortcuts){if(key is 0xBB or 0x6B)return "zoomIn";if(key is 0xBD or 0x6D)return "zoomOut";if(key is 0x30 or 0x60)return "zoomReset";}}
+        if(!ctrl&&alt){if(key==0x0D)return "fullscreen";if(key==0x71)return "newLocal";}
+        if(key==0x5D||shift&&!ctrl&&!alt&&key==0x79)return "menu";
+        if(settings.ClipboardShortcuts&&shift&&!ctrl&&!alt&&key==0x2D)return "paste";
+        bool scroll=settings.ScrollModifier switch{ScrollModifier.Shift=>shift&&!ctrl&&!alt,ScrollModifier.Alt=>alt&&!ctrl&&!shift,ScrollModifier.Control=>ctrl&&!shift&&!alt,_=>false};
+        return scroll?key switch{0x26=>"lineUp",0x28=>"lineDown",0x21=>"pageUp",0x22=>"pageDown",0x24=>"top",0x23=>"bottom",_=>null}:null;
+    }
+    private bool HandleNativeMessage(uint message,IntPtr w,IntPtr l)
+    {
+        if(disposed)return false;var settings=SettingsStore.Current;bool ctrl=NativeTerminalInput.Down(0x11),shift=NativeTerminalInput.Down(0x10),alt=NativeTerminalInput.Down(0x12);
+        if(message is 0x100 or 0x104){string? action=KeyAction(w.ToInt32(),ctrl,shift,alt,settings);if(action==null)return false;Dispatcher.BeginInvoke(()=>RunAction(action));return true;}
+        if(message is 0x205 or 0x7B&&(!ApplicationMouse||shift)){Dispatcher.BeginInvoke(()=>{if(settings.RightClick==RightClickAction.Paste&&!shift)Paste();else if(settings.RightClick==RightClickAction.Enter&&!shift)QueueInput("\r");else ShowTerminalMenu();});return true;}
+        if(message==0x208&&(!ApplicationMouse||shift)){Dispatcher.BeginInvoke(()=>{if(ctrl&&settings.ZoomMouse)Zoom(0);else if(shift)Copy();else if(settings.MiddleClickPaste)Paste();});return true;}
+        if(message==0x202&&settings.CopyOnSelect&&(!ApplicationMouse||shift))Dispatcher.BeginInvoke(Copy);
+        if(message==0x20A&&ctrl&&settings.ZoomMouse){int delta=(short)((w.ToInt64()>>16)&0xffff);Dispatcher.BeginInvoke(()=>Zoom(delta>0?1:-1));return true;}
+        return false;
+    }
+    private async void RunAction(string action)
+    {
+        try{switch(action){case "copy":Copy();break;case "paste":Paste();break;case "interrupt":QueueInput("\x03");break;case "literalPaste":QueueInput("\x16");break;case "settings":SettingsRequested?.Invoke();break;case "find":Find();break;case "menu":ShowTerminalMenu();break;case "zoomIn":Zoom(1);break;case "zoomOut":Zoom(-1);break;case "zoomReset":Zoom(0);break;case "top":case "bottom":case "lineUp":case "lineDown":case "pageUp":case "pageDown":Scroll(action);break;case "selectAll":await NativeTerminalAutomation.SelectAll(hwnd);break;default:WindowActionRequested?.Invoke(action);break;}}catch(Exception e){status(e.Message);}
+    }
+    private void BuildFindBar()
+    {
+        findBar.SetResourceReference(Border.BackgroundProperty,"PanelBrush");findBar.SetResourceReference(Border.BorderBrushProperty,"BorderBrush");var controls=new WrapPanel();findBar.Child=controls;controls.Children.Add(findQuery);controls.Children.Add(findCase);
+        void Button(string text,Action action){var button=new Button{Content=text,Margin=new Thickness(2,0,2,0),Padding=new Thickness(8,2,8,2)};button.Click+=(_,_)=>action();controls.Children.Add(button);}
+        Button("上一个匹配",()=>_=FindText(findQuery.Text,true));Button("下一个匹配",()=>_=FindText(findQuery.Text));Button("关闭查找",CloseFind);controls.Children.Add(findResult);
+        findQuery.TextChanged+=(_,_)=>{searchGeneration++;searchTimer.Stop();searchTimer.Start();};searchTimer.Tick+=(_,_)=>{searchTimer.Stop();_=FindText(findQuery.Text,false,true);};findCase.Click+=(_,_)=>_=FindText(findQuery.Text,false,true);
+        findBar.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape){CloseFind();e.Handled=true;}else if(e.Key==Key.Enter){_=FindText(findQuery.Text,Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));e.Handled=true;}};
+    }
+    public void Find(){if(!ready||disposed)return;findBar.Visibility=Visibility.Visible;findQuery.Focus();findQuery.SelectAll();}
+    internal void CloseFind(){searchGeneration++;searchTimer.Stop();findBar.Visibility=Visibility.Collapsed;FocusTerminal();}
+    internal async Task<bool> FindText(string query,bool previous=false,bool incremental=false,bool? matchCase=null)
+    {
+        if(!ready||disposed||query.Length==0){findResult.Text="";return false;}bool sensitive=matchCase??findCase.IsChecked==true;int generation=searchGeneration;IntPtr handle=hwnd;
+        await searchGate.WaitAsync(cancellation.Token);
+        try{
+            int matchLine=0;
+            var match=await NativeTerminalAutomation.Run(()=>{
+                if(generation!=Volatile.Read(ref searchGeneration))return null;
+                var element=AutomationElement.FromHandle(handle);
+                var pattern=(TextPattern)element.GetCurrentPattern(TextPattern.Pattern);
+                var document=pattern.DocumentRange;
+                var range=pattern.DocumentRange;
+                bool continuing=!incremental&&query==lastQuery&&sensitive==lastCase&&lastMatch!=null;
+                if(continuing)range.MoveEndpointByRange(previous?TextPatternRangeEndpoint.End:TextPatternRangeEndpoint.Start,lastMatch!,previous?TextPatternRangeEndpoint.Start:TextPatternRangeEndpoint.End);
+                TextPatternRange? Match(TextPatternRange area){
+                    var content=area.GetText(4*1024*1024);var comparison=sensitive?StringComparison.Ordinal:StringComparison.OrdinalIgnoreCase;
+                    int index=previous?content.LastIndexOf(query,comparison):content.IndexOf(query,comparison);
+                    return index<0?null:area.FindText(content.Substring(index,query.Length),previous,false);
+                }
+                var found=Match(range)??(continuing?Match(document):null);
+                if(found!=null){
+                    found.Select();var prefix=pattern.DocumentRange;prefix.MoveEndpointByRange(TextPatternRangeEndpoint.End,found,TextPatternRangeEndpoint.Start);matchLine=prefix.GetText(4*1024*1024).Count(c=>c=='\n');
+                }
+                return found;
+            }).WaitAsync(TimeSpan.FromSeconds(5));
+            if(disposed||generation!=searchGeneration)return false;
+            lastMatch=match;lastQuery=query;lastCase=sensitive;
+            if(match!=null&&scrollbar!=null&&(matchLine<scrollbar.Value||matchLine>=scrollbar.Value+rows)){double value=Math.Clamp(matchLine,scrollbar.Minimum,scrollbar.Maximum);scrollbar.Value=value;scrollbar.RaiseEvent(new ScrollEventArgs(ScrollEventType.ThumbPosition,value));}
+            findResult.Text=match==null?L10n.T("未找到匹配"):"";return match!=null;
+        }catch(Exception e)when(e is ElementNotAvailableException or System.Runtime.InteropServices.COMException or TimeoutException){lastMatch=null;findResult.Text=L10n.T("终端查找暂不可用，请重试。");return false;}
+        finally{searchGate.Release();}
+    }
+    private void ShowTerminalMenu()
+    {
+        var menu=new ContextMenu{PlacementTarget=terminal,Placement=PlacementMode.MousePoint};openMenu=menu;void Add(string title,Action action){var item=new MenuItem{Header=L10n.T(title)};item.Click+=(_,_)=>action();menu.Items.Add(item);}
+        Add("复制",Copy);Add("粘贴",Paste);Add("全选",()=>RunAction("selectAll"));Add("查找终端内容…",Find);
+        if(remote){Add("trzsz 上传文件…",()=>UploadTrzsz());Add("trzsz 上传文件夹…",()=>UploadTrzsz(true));}
+        Add("导出终端输出…",async()=>{try{var picker=new Microsoft.Win32.SaveFileDialog{Title=L10n.T("导出终端输出"),Filter="Text (*.txt)|*.txt",FileName="terminal-output.txt"};if(picker.ShowDialog(Window.GetWindow(this))==true)File.WriteAllText(picker.FileName,await ReadScreen(),new UTF8Encoding(false));}catch(Exception e){status(e.Message);}});
+        Add("设置…",()=>SettingsRequested?.Invoke());menu.Closed+=(_,_)=>FocusTerminal();menu.IsOpen=true;
+    }
+    public async void UploadTrzsz(bool directory=false)
+    {
+        if(!remote||stopped||disposed)return;try{string[] paths;if(directory){var picker=new Microsoft.Win32.OpenFolderDialog{Title=L10n.T("trzsz 上传文件夹")};if(picker.ShowDialog(Window.GetWindow(this))!=true)return;paths=[picker.FolderName];}else{var picker=new Microsoft.Win32.OpenFileDialog{Title=L10n.T("trzsz 上传文件"),Multiselect=true};if(picker.ShowDialog(Window.GetWindow(this))!=true)return;paths=picker.FileNames;}
+            if(AppDialog.Show(Window.GetWindow(this),"请确认 SSH 已停在空的 Shell 提示符。此操作将清除未提交输入，并运行远端 trz。","trzsz 上传",MessageBoxButton.OKCancel,MessageBoxImage.Information)!=MessageBoxResult.OK)return;
+            await session.WriteAsync(string.Join(' ',paths.Select(path=>"\""+path+"\""))+" ",cancellation.Token);
+        }catch(Exception e){status(e.Message);}
+    }
+    public void Dispose(){if(disposed)return;disposed=true;if(openMenu!=null)openMenu.IsOpen=false;timer.Stop();searchTimer.Stop();UiTheme.Changed-=ApplySettings;cancellation.Cancel();input.Writer.TryComplete();nativeInput?.Dispose();connection.Detach();history?.Dispose();session.Dispose();}
+}

@@ -2,11 +2,11 @@
   "version": 1,
   "dependencies": {
     "net10.0-windows7.0": {
-      "Microsoft.Web.WebView2": {
+      "CI.Microsoft.Terminal.Wpf": {
         "type": "Direct",
-        "requested": "[1.0.4370.26, )",
-        "resolved": "1.0.4370.26",
-        "contentHash": "fCmdjhw8Gg+cbvEkyF+ygObcByFk35WVxTUmLkjSwjhDuLg4V9P7EVPn3rj3g9M2I3WHes/efHS2tIpGX/NCEA=="
+        "requested": "[1.25.260303002, )",
+        "resolved": "1.25.260303002",
+        "contentHash": "lz6dPTjumMvFKUdTvYa1WdlFHe3gTziWZuY4PC/1vThduVIOPMH89+bIrSs2/C5V1gdPuXwVWZV9+0Rn0BRa0Q=="
       },
       "Microsoft.Windows.Console.ConPTY": {
         "type": "Direct",
@@ -16,11 +16,11 @@
       }
     },
     "net10.0-windows7.0/win-x64": {
-      "Microsoft.Web.WebView2": {
+      "CI.Microsoft.Terminal.Wpf": {
         "type": "Direct",
-        "requested": "[1.0.4370.26, )",
-        "resolved": "1.0.4370.26",
-        "contentHash": "fCmdjhw8Gg+cbvEkyF+ygObcByFk35WVxTUmLkjSwjhDuLg4V9P7EVPn3rj3g9M2I3WHes/efHS2tIpGX/NCEA=="
+        "requested": "[1.25.260303002, )",
+        "resolved": "1.25.260303002",
+        "contentHash": "lz6dPTjumMvFKUdTvYa1WdlFHe3gTziWZuY4PC/1vThduVIOPMH89+bIrSs2/C5V1gdPuXwVWZV9+0Rn0BRa0Q=="
       },
       "Microsoft.Windows.Console.ConPTY": {
         "type": "Direct",

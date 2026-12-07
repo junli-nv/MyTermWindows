@@ -4,7 +4,7 @@
 
 ## Build and install
 
-Use Windows x64, .NET SDK 10, Windows OpenSSH Client and WebView2 Runtime. Dependencies are pinned in `src/packages.lock.json`.
+Use Windows x64, .NET SDK 10, Windows OpenSSH Client. Dependencies are pinned in `src/packages.lock.json`.
 
 ```powershell
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
@@ -20,7 +20,7 @@ dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained 
 | Area | Files and contract |
 | --- | --- |
 | Application | Program.cs, MainWindow.cs/XAML; helper modes precede WPF/console initialization |
-| Terminal | ConPtySession.cs, TerminalPane.cs, Terminal/terminal.js; ConPTY + WebView2/xterm, Unicode 11 metadata |
+| Terminal | ConPtySession.cs, TerminalPane.Native.cs, NativeTerminalConnection.cs, NativeTerminalAutomation.cs; ConPTY + Microsoft native control |
 | Preferences | AppSettings.cs, SettingsWindow.cs, TerminalPreferences.cs; validate before atomic persistence |
 | Localization | L10n.cs, Locales/en*.json; Chinese canonical strings, English overlays, live switching |
 | Connections | Profiles.cs, ProfileDialog.cs, ConnectionLibraries.cs, SshNetworkOptions.cs; native OpenSSH resolution |
@@ -67,3 +67,7 @@ Stable releases begin with 1.0.0. Use major.minor.patch, with minor and patch ea
 
 Local terminal defaults, Cygwin root and optional WSL distribution live in AppSettings. Preserve child-only Cygwin environment settings when duplicating a session. Use installed Cygwin for real rendered-shell regression when available. WSL argument/config tests are not proof of Linux-session support; record actual availability and do not automatically install distributions or change system defaults.
 Theme regressions must cover light/dark dialogs, active theme changes in the jump editor, popup/list/scrollbar/checkbox foregrounds and actual menu actions. Do not publish blank screenshot evidence. For disconnected-RDP test sessions the renderer switch is confined to --smoke-test/--ssh-integration; see https://source.dot.net/presentationcore/System/Windows/Media/MediaContext.cs.html . Interactive terminal identity belongs in TerminalEnvironment; leave redirected probes alone. Live grant edits must retain consumed commands and revalidate authorization after pending approval.
+
+## Current native architecture (1.1.0)
+
+See [native terminal architecture and acceptance](NATIVE-TERMINAL.en.md). Earlier browser-specific notes below are historical; no browser renderer ships in 1.1.0. Keep SSH/Codex logic independent of renderer APIs.

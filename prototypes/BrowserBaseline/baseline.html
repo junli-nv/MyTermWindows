@@ -1,0 +1,6 @@
+<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'"><link rel="stylesheet" href="xterm.css"><style>html,body,#terminal{width:100%;height:100%;padding:0;margin:0;background:#292f3a;overflow:hidden}</style></head><body><div id="terminal"></div><script src="xterm.js"></script><script src="addon-fit.js"></script><script>
+const terminal=new Terminal({fontFamily:'Consolas',fontSize:14,scrollback:10000,windowsPty:{backend:'conpty',buildNumber:21376},theme:{background:'#292F3A',foreground:'#DFE6EF'}});const fit=new FitAddon.FitAddon();terminal.loadAddon(fit);terminal.open(document.getElementById('terminal'));fit.fit();
+terminal.onData(data=>chrome.webview.postMessage({type:'input',data}));terminal.onResize(({cols,rows})=>chrome.webview.postMessage({type:'resize',cols,rows}));
+new ResizeObserver(()=>{if(document.body.clientWidth>40&&document.body.clientHeight>30)fit.fit();}).observe(document.body);
+chrome.webview.addEventListener('message',event=>{const m=event.data;if(m.type==='output')terminal.write(Uint8Array.from(atob(m.data),c=>c.charCodeAt(0)),()=>chrome.webview.postMessage({type:'ack'}));});chrome.webview.postMessage({type:'ready'});
+</script></body></html>

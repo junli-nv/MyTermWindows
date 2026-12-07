@@ -7,7 +7,7 @@
     <Menu x:Name="mainMenu" Background="Transparent" Padding="8,2">
      <MenuItem Header="配置(_C)"><MenuItem x:Name="settingsButton" Header="设置…" InputGestureText="Ctrl+,"/><Separator/><MenuItem x:Name="keysMenu" Header="SSH 密钥管理…"/><MenuItem x:Name="credentialsMenu" Header="密码管理…"/><MenuItem x:Name="jumpsMenu" Header="跳板机管理…"/><Separator/><MenuItem x:Name="codexSettingsMenu" Header="Codex 配置…"/><MenuItem x:Name="codexExecutionMenu" Header="Codex 执行授权…"/><MenuItem x:Name="keyPermissionsMenu" Header="SSH 私钥权限…"/></MenuItem>
      <MenuItem Header="会话(_S)"><MenuItem x:Name="newSshMenu" Header="新建 SSH 连接…" InputGestureText="Ctrl+N"/><MenuItem x:Name="newLocalMenu" Header="新建本地终端" InputGestureText="Ctrl+T"/><MenuItem x:Name="newCygwinMenu" Header="新建 Cygwin 终端"/><MenuItem x:Name="newWslMenu" Header="新建 WSL 终端"/><Separator/><MenuItem x:Name="connectMenu" Header="连接所选服务器"/><MenuItem x:Name="editConnectionMenu" Header="编辑所选连接…"/><MenuItem x:Name="connectionTestMenu" Header="测试连接…"/><MenuItem x:Name="reconnectMenu" Header="重新连接"/><Separator/><MenuItem x:Name="sftpMenu" Header="SFTP 文件传输…"/><MenuItem x:Name="codexMenu" Header="Codex 接入…"/><MenuItem x:Name="forwardMenu" Header="端口转发管理…"/><Separator/><MenuItem x:Name="importSshButton" Header="从 SSH 配置导入…"/><MenuItem x:Name="importButton" Header="导入配置…"/><MenuItem x:Name="exportButton" Header="导出配置…"/><Separator/><MenuItem x:Name="closeMenu" Header="关闭当前标签" InputGestureText="Ctrl+Shift+W"/><MenuItem x:Name="exitMenu" Header="退出" InputGestureText="Alt+F4"/></MenuItem>
-     <MenuItem Header="编辑(_E)"><MenuItem x:Name="copyMenu" Header="复制" InputGestureText="Ctrl+Insert"/><MenuItem x:Name="pasteMenu" Header="粘贴" InputGestureText="Shift+Insert"/></MenuItem>
+     <MenuItem Header="编辑(_E)"><MenuItem x:Name="copyMenu" Header="复制" InputGestureText="Ctrl+Insert"/><MenuItem x:Name="pasteMenu" Header="粘贴" InputGestureText="Shift+Insert"/><Separator/><MenuItem x:Name="findMenu" Header="查找终端内容…" InputGestureText="Ctrl+Shift+F"/></MenuItem>
      <MenuItem Header="视图(_V)"><MenuItem x:Name="toggleSidebarMenu" Header="服务器侧栏" InputGestureText="Ctrl+Shift+S"/><MenuItem x:Name="toggleToolbarMenu" Header="工具栏" IsCheckable="True" IsChecked="False"/><MenuItem x:Name="toggleStatusbarMenu" Header="状态栏" IsCheckable="True" IsChecked="True"/><Separator/><MenuItem x:Name="fullscreenMenu" Header="全屏" InputGestureText="Alt+Enter"/></MenuItem>
      <MenuItem Header="帮助(_H)"><MenuItem x:Name="guideMenu" Header="使用说明"/><MenuItem x:Name="diagnosticsMenu" Header="诊断…"/><Separator/><MenuItem x:Name="aboutMenu" Header="关于 MyTerm"/></MenuItem>
     </Menu>
@@ -40,7 +40,8 @@
   </Border>
   <GridSplitter Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" Background="{DynamicResource BorderBrush}" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"/>
   <Grid Grid.Row="1" Grid.Column="2">
-   <TabControl x:Name="tabs"/>
+   <TabControl x:Name="tabs" VerticalAlignment="Top" Height="35"/>
+   <Grid x:Name="terminalHost" Margin="0,35,0,0"/>
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Height="34" Background="{DynamicResource PanelBrush}">
     <Button x:Name="sidebarButton" Content="☰" Style="{StaticResource GhostButton}" ToolTip="显示 / 隐藏侧栏 · Ctrl+Shift+S" Padding="7,3"/>
     <Button x:Name="newButton" Content="＋" Style="{StaticResource GhostButton}" ToolTip="新建会话" Padding="9,3"/>

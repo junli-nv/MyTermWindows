@@ -1,9 +1,32 @@
 'use strict';
 const preferences={copyOnSelect:true,middleClickPaste:true,rightClick:'menu',clipboardShortcuts:true,ctrlShiftShortcuts:false,windowsClipboardShortcuts:false,zoomShortcuts:true,zoomMouse:true,showScrollbar:true,scrollOnInput:true,scrollModifier:'shift'};
-const terminal=new Terminal({cursorBlink:true,convertEol:false,fontFamily:'"Lucida Console",Consolas,monospace',fontSize:12,scrollback:10000,windowsPty:{backend:'conpty'},altClickMovesCursor:false,rightClickSelectsWord:false,wordSeparator:' ()[]{}\'"',allowProposedApi:true,theme:{background:'#000000',foreground:'#BFBFBF',cursor:'#BFBFBF'}});
+const boot=window.mytermInitialSettings||{};
+const terminal=new Terminal({cursorBlink:boot.cursorBlink??true,convertEol:false,fontFamily:JSON.stringify(boot.fontFamily||'Lucida Console')+',Consolas,monospace',fontSize:boot.fontSize||12,scrollback:boot.scrollback??10000,windowsPty:{backend:'conpty',buildNumber:21376},altClickMovesCursor:false,rightClickSelectsWord:false,wordSeparator:' ()[]{}\'"',allowProposedApi:true,theme:boot.theme||{background:'#000000',foreground:'#BFBFBF',cursor:'#BFBFBF'}});
 terminal.loadAddon(new Unicode11Addon.Unicode11Addon());terminal.unicode.activeVersion='11';
 const fit=new FitAddon.FitAddon();terminal.loadAddon(fit);terminal.open(document.getElementById('terminal'));
+// Immutable first-construction evidence; a later settings message cannot mask a bad startup.
+window.mytermStartupSnapshot=Object.freeze({background:terminal.options.theme.background,fontSize:terminal.options.fontSize,fontFamily:terminal.options.fontFamily,documentBackground:getComputedStyle(document.documentElement).backgroundColor,colorScheme:getComputedStyle(document.documentElement).colorScheme,seeded:!!window.mytermInitialSettings});
 const send=value=>chrome.webview.postMessage(value);
+const searchAddon=new SearchAddon.SearchAddon({highlightLimit:1000});terminal.loadAddon(searchAddon);
+const searchPanel=document.getElementById('terminal-search'),searchQuery=document.getElementById('search-query'),searchResult=document.getElementById('search-result'),searchCase=document.getElementById('search-case');
+let searchTimer,searchLabels=boot.searchLabels||{},searchActive=false;
+function findText(previous=false,incremental=false){
+ clearTimeout(searchTimer);if(searchPanel.hidden)return;
+ const query=searchQuery.value;if(!query){searchAddon.clearDecorations();terminal.clearSelection();searchResult.textContent='';return;}
+ const theme=terminal.options.theme;
+ const options={caseSensitive:searchCase.getAttribute('aria-pressed')==='true',incremental,decorations:{matchBackground:theme.selectionBackground,activeMatchBackground:theme.selectionBackground,activeMatchBorder:theme.cursor,matchOverviewRuler:theme.cursor,activeMatchColorOverviewRuler:theme.cursor}};
+ const found=previous?searchAddon.findPrevious(query,options):searchAddon.findNext(query,options);
+ if(!found)searchResult.textContent=searchLabels.none||'No matches';
+}
+function openSearch(){searchPanel.hidden=false;searchActive=true;searchQuery.focus();searchQuery.select();if(searchQuery.value)findText(false,true);}
+function closeSearch(){clearTimeout(searchTimer);searchPanel.hidden=true;searchActive=false;searchAddon.clearDecorations();terminal.clearSelection();terminal.focus();}
+searchAddon.onDidChangeResults(({resultIndex,resultCount})=>{searchResult.textContent=resultCount?`${resultIndex<0?'…':resultIndex+1}/${resultCount}`:searchQuery.value?(searchLabels.none||'No matches'):'';});
+searchPanel.addEventListener('submit',event=>{event.preventDefault();findText();});
+searchQuery.addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>findText(false,true),120);});
+searchPanel.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();closeSearch();}else if(event.key==='Enter'&&event.shiftKey){event.preventDefault();findText(true);}event.stopPropagation();});
+document.getElementById('search-previous').onclick=()=>findText(true);
+document.getElementById('search-close').onclick=closeSearch;
+searchCase.onclick=()=>{searchCase.setAttribute('aria-pressed',searchCase.getAttribute('aria-pressed')==='true'?'false':'true');findText(false,true);};
 const refit=()=>{const box=document.getElementById('terminal');if(box.clientWidth>40&&box.clientHeight>30)fit.fit();};
 const copy=()=>{const data=terminal.getSelection();if(data)send({type:'copy',data});};
 const appMouse=()=>terminal.modes.mouseTrackingMode!=='none';
@@ -20,6 +43,7 @@ terminal.onBell(()=>send({type:'bell'}));
 let resizeTimer;
 new ResizeObserver(()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(refit,60)}).observe(document.body);
 document.addEventListener('paste',event=>{
+ if(searchPanel.contains(event.target))return;
  event.preventDefault();event.stopImmediatePropagation();
  const text=event.clipboardData?.getData('text/plain');
  if(text!==undefined)window.mytermPaste(text);else send({type:'pasteRequest'});
@@ -36,9 +60,11 @@ function selectClickedWord(event){
  else if(preferences.selection==='doubleclickword'&&event.detail>=2){const now=performance.now(),current=word();if(event.detail>=3||lastWordClick&&now-lastWordClick.time<1500&&current.y===lastWordClick.y&&current.start===lastWordClick.start)wholeLine();lastWordClick={...current,time:now};}
 }
 document.addEventListener('mouseup',event=>{
+ if(searchPanel.contains(event.target))return;
  if(event.button===0){if(selectionPress&&Math.abs(selectionPress.x-event.clientX)<=3&&Math.abs(selectionPress.y-event.clientY)<=3&&(!appMouse()||event.shiftKey)&&preferences.selection!=='drag')selectClickedWord(event);selectionPress=null;if(preferences.copyOnSelect)setTimeout(copy,0);}
 });
 document.addEventListener('mousedown',event=>{
+ if(searchPanel.contains(event.target))return;
  if(event.button!==1||appMouse()&&!event.shiftKey)return;
  event.preventDefault();event.stopImmediatePropagation();
  if(event.ctrlKey&&preferences.zoomMouse)zoom(0);
@@ -47,6 +73,7 @@ document.addEventListener('mousedown',event=>{
 },true);
 document.addEventListener('auxclick',event=>{if(event.button===1)event.preventDefault();});
 document.addEventListener('contextmenu',event=>{
+ if(searchPanel.contains(event.target))return;
  event.preventDefault();if(appMouse()&&!event.shiftKey)return;
  if(!event.shiftKey&&preferences.rightClick==='paste')send({type:'pasteRequest'});
  else if(!event.shiftKey&&preferences.rightClick==='enter')send({type:'input',data:'\r'});
@@ -68,7 +95,8 @@ chrome.webview.addEventListener('message',event=>{
  }else if(msg.type==='paste')window.mytermPaste(msg.data);
  else if(msg.type==='copy')copy();
  else if(msg.type==='selectAll'){terminal.selectAll();if(preferences.copyOnSelect)copy();}
- else if(msg.type==='focus'){refit();terminal.focus();}
+ else if(msg.type==='focus'){refit();if(searchActive)searchQuery.focus();else terminal.focus();}
+ else if(msg.type==='find')openSearch();
  else if(msg.type==='settings'){
   Object.assign(preferences,msg);baseFontSize=msg.fontSize;
   terminal.options.windowsPty={backend:'conpty',buildNumber:msg.nativeWrap?21376:msg.windowsBuild};
@@ -78,12 +106,19 @@ chrome.webview.addEventListener('message',event=>{
   terminal.options.drawBoldTextInBrightColors=msg.brightBold;configureHighlight(msg.highlighting,msg.remote);
   terminal.options.scrollOnUserInput=msg.scrollOnInput;terminal.options.theme=msg.theme;
   document.documentElement.style.setProperty('--terminal-bg',msg.theme.background);
+  document.documentElement.style.setProperty('--terminal-fg',msg.theme.foreground);
+  document.documentElement.style.setProperty('--terminal-accent',msg.theme.cursor);
+  const rgb=msg.theme.background.slice(1).match(/../g).map(value=>parseInt(value,16));document.documentElement.style.colorScheme=rgb[0]*.299+rgb[1]*.587+rgb[2]*.114<128?'dark':'light';
+  searchLabels=msg.searchLabels;searchQuery.placeholder=searchLabels.find;searchQuery.setAttribute('aria-label',searchLabels.find);searchPanel.setAttribute('aria-label',searchLabels.find);
+  for(const [id,label] of [['search-case',searchLabels.matchCase],['search-previous',searchLabels.previous],['search-next',searchLabels.next],['search-close',searchLabels.close]]){const element=document.getElementById(id);element.title=label;element.setAttribute('aria-label',label);}
+  if(searchActive&&searchQuery.value)findText(false,true);
   document.body.classList.toggle('hide-scrollbar',!msg.showScrollbar);refit();
  }else if(msg.type==='status')terminal.writeln('\r\n\x1b[90m'+msg.data+'\x1b[0m');
 });
 window.mytermKeyAction=(event,p=preferences)=>{
  const ctrl=event.ctrlKey&&!event.altKey&&!event.metaKey;
  if(ctrl&&event.code==='Comma')return 'settings';
+ if(ctrl&&event.shiftKey&&event.code==='KeyF')return 'find';
  if(event.code==='ContextMenu'||event.shiftKey&&event.code==='F10')return 'menu';
  if(event.altKey&&!event.ctrlKey&&event.code==='Enter')return 'fullscreen';
  if(event.altKey&&!event.ctrlKey&&event.code==='F2')return 'newLocal';
@@ -119,6 +154,7 @@ window.mytermHandleKey=event=>{
  else if(action==='literalPaste')send({type:'input',data:'\x16'});
  else if(action==='selectAll'){terminal.selectAll();if(preferences.copyOnSelect)copy();}
  else if(action==='settings')send({type:'settingsRequest'});
+ else if(action==='find')openSearch();
  else if(action==='menu')send({type:'contextMenu',hasSelection:terminal.hasSelection()});
  else if(action==='zoomIn')zoom(1);else if(action==='zoomOut')zoom(-1);else if(action==='zoomReset')zoom(0);
  else if(action==='lineUp')terminal.scrollLines(-1);else if(action==='lineDown')terminal.scrollLines(1);

@@ -21,3 +21,6 @@ build/*token*
 
 build/private-key-permissions-*
 build/*connectivity-result*
+
+prototypes/**/bin/
+prototypes/**/obj/

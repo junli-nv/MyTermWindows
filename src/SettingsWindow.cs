@@ -66,6 +66,7 @@ public sealed class SettingsWindow : Window
         Field(appearance,"字体",font);Field(appearance,"字号（8–40）",Named("terminalSize",size));
         Field(terminal,"滚动缓冲（500–100,000 行）",Named("terminalScrollback",scrollback));
         terminal.Children.Add(Note("调小缓冲行数会丢弃最早的终端输出。"));
+        scrollback.IsEnabled=false;terminal.Children.Add(Note("原生终端目前由微软组件管理滚动缓冲，此项保留原值，暂不支持调整。"));
         cursor.ItemsSource=new[]{"方块","竖线","下划线"};Named("terminalCursor",cursor);Field(terminal,"光标形状",cursor);
         Named("cursorBlink",blink);terminal.Children.Add(blink);preview.Child=sample;appearance.Children.Add(preview);
         var customColors=new StackPanel();foreach(var field in new[]{("前景文字",foreground),("背景",background),("光标",cursorColor),("光标文字",cursorTextColor),("选择背景",selectionColor),("选择文字",selectionTextColor)}){Field(customColors,field.Item1+" · #RRGGBB",field.Item2);field.Item2.TextChanged+=(_,_)=>UpdatePreview();}Field(customColors,"ANSI 16 色（逗号分隔 #RRGGBB；留空使用预设）",ansiColors);customColors.Children.Add(brightBold);appearance.Children.Add(new Expander{Header="自定义颜色与 ANSI 色板",Content=customColors,Margin=new Thickness(0,14,0,0)});
@@ -103,7 +104,10 @@ public sealed class SettingsWindow : Window
         var openFolder=new Button{Content="打开配置目录",HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,10,0,0)};about.Children.Add(openFolder);
         openFolder.Click+=(_,_)=>{try{Process.Start(new ProcessStartInfo(ProfileStore.DirectoryPath){UseShellExecute=true});}catch(Exception ex){error.Text=ex.Message;}};
         var languagePage=Page("语言 / Language","选择后立即切换并自动保存，无需点击保存设置。关闭或取消设置窗口也会保留语言选择。");Field(languagePage,"界面语言 / Interface language",Named("interfaceLanguage",language));
-        var highlightingPage=Page("输出着色","配置关键词颜色，保持终端原文不变。");highlightingPage.Children.Add(highlightEditor);
+        var highlightingPage=Page("输出着色","配置关键词颜色，保持终端原文不变。");highlightingPage.Children.Add(Note("原生终端暂不支持浏览器版的关键词着色；已有规则保留，ANSI 颜色正常显示。"));highlightEditor.IsEnabled=false;highlightingPage.Children.Add(highlightEditor);
+        foreach(var control in new Control[]{selectionMode,alternateScroll,brightBold,cursorTextColor,selectionTextColor}){control.IsEnabled=false;control.ToolTip=L10n.T("此高级选项尚未接入原生控件，旧值保留。原生拖动和双击选择正常可用。");}
+        historyMemory.IsEnabled=false;general.Children.Add(Note("原生终端暂不支持共享历史内存预算；日志的行数、文件和磁盘容量限制继续生效。"));mouse.Children.Add(Note("原生终端使用自带的拖动、双击选择及滚动行为；高级选择与备用屏滚动选项的旧值保留。"));
+        appearance.Children.Add(Note("原生控件暂不支持调整选择文字色、光标文字色和粗体亮色；相关旧值保留。"));
         var jumpsPage=Page("跳板机管理","保存和复用跳板机配置，可在 SSH 连接中选择。");var manageJumps=new Button{Content="打开跳板机管理…",HorizontalAlignment=HorizontalAlignment.Left};jumpsPage.Children.Add(manageJumps);manageJumps.Click+=(_,_)=>new JumpManagerWindow{Owner=this}.ShowDialog();
         var keyPage=Page("SSH 密钥","管理应用内的 SSH 私钥副本与公钥。");var manageKeys=new Button{Content="打开 SSH 密钥管理…",HorizontalAlignment=HorizontalAlignment.Left};keyPage.Children.Add(manageKeys);manageKeys.Click+=(_,_)=>new SshKeyWindow{Owner=this}.ShowDialog();
         int[] pageOrder=[8,0,9,5,10,6,11,1,2,3,4,7];navigation.SelectionChanged+=(_,_)=>{for(int i=0;i<pages.Count;i++)pages[i].Visibility=navigation.SelectedIndex>=0&&pageOrder[navigation.SelectedIndex]==i?Visibility.Visible:Visibility.Collapsed;};navigation.SelectedIndex=0;

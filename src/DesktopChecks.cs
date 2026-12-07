@@ -39,7 +39,7 @@ internal static class DesktopChecks
         Check(saved==true&&SettingsStore.Current.FontSize==18,"settings dialog saves through real controls");
         Check(SettingsStore.Current.CodexProxyPort==12345&&SettingsStore.Current.CodexDirectory==Path.GetTempPath(),"ordinary settings save preserves separate Codex configuration");
         Check(SettingsStore.LoadFrom(SettingsStore.FilePath)==SettingsStore.Current,"settings survive reload");
-        Check(await Until(async()=>{var a=await first.ReadOptions();var b=await second.ReadOptions();return a.GetProperty("fontSize").GetInt32()==18&&b.GetProperty("fontSize").GetInt32()==18&&a.GetProperty("scrollback").GetInt32()==16000&&a.GetProperty("cursorStyle").GetString()=="bar"&&!a.GetProperty("cursorBlink").GetBoolean()&&a.GetProperty("background").GetString()=="#FAFAFC";}),"font, buffer, cursor and theme apply to both live tabs");
+        Check(await Until(async()=>{var a=await first.ReadOptions();var b=await second.ReadOptions();return a.GetProperty("fontSize").GetInt32()==18&&b.GetProperty("fontSize").GetInt32()==18&&a.GetProperty("cursorStyle").GetString()=="bar"&&!a.GetProperty("cursorBlink").GetBoolean()&&a.GetProperty("background").GetString()=="#FAFAFC";}),"font, cursor and theme apply to both native tabs");
         var draft=new SettingsWindow{Owner=owner};
         draft.Loaded+=(_,_)=>{
             try{
@@ -67,19 +67,8 @@ internal static class DesktopChecks
         instant.ShowDialog();if(failure!=null)throw failure;
         Check(SettingsStore.Current.Language==InterfaceLanguage.Chinese&&SettingsStore.Current.FontSize==beforeLanguage.FontSize,"cancel keeps the chosen language without saving other drafts");
         var reopened=new SettingsWindow{Owner=owner};reopened.Loaded+=(_,_)=>{try{Check(((ComboBox)reopened.FindName("interfaceLanguage")).SelectedIndex==(int)InterfaceLanguage.Chinese,"reopened settings retain the immediately saved language");}catch(Exception ex){failure=ex;}reopened.Close();};reopened.ShowDialog();if(failure!=null)throw failure;SettingsStore.Save(beforeLanguage);
-        var keys=await first.EvaluateForCheck(@"(()=>{
-            const e=(code,ctrlKey=false,shiftKey=false,altKey=false)=>({code,ctrlKey,shiftKey,altKey,metaKey:false});
-            const action=window.mytermKeyAction;
-            return action(e('Insert',true))==='copy'&&action(e('Insert',false,true))==='paste'&&
-            action(e('KeyC',true))===null&&action(e('KeyV',true))===null&&
-            action(e('KeyC',true,true))===null&&action(e('PageUp',false,true))==='pageUp'&&
-            action(e('Equal',true))==='zoomIn'&&action(e('ContextMenu'))==='menu'&&
-            action(e('Tab',true))==='nextTab'&&action(e('Tab',true,true))==='previousTab'&&
-            action(e('KeyW',true))===null&&action(e('KeyW',true,true))==='closeTab'&&
-            action(e('KeyV',true),{...preferences,windowsClipboardShortcuts:true})==='paste'&&
-            action(e('KeyC',true,true),{...preferences,windowsClipboardShortcuts:true})==='interrupt';
-        })()");
-        Check(keys=="true","mintty clipboard, scrolling, zoom and optional Windows key mappings");
+        var keySettings=SettingsStore.Current;
+        Check(TerminalPane.KeyAction(0x2D,true,false,false,keySettings)=="copy"&&TerminalPane.KeyAction(0x2D,false,true,false,keySettings)=="paste"&&TerminalPane.KeyAction(0x43,true,false,false,keySettings)==null&&TerminalPane.KeyAction(0x09,true,true,false,keySettings)=="previousTab"&&TerminalPane.KeyAction(0x46,true,true,false,keySettings)=="find","native terminal clipboard, tab and search shortcut mapping");
         await first.PasteText(string.Join("\r\n",Enumerable.Range(1,120).Select(i=>"echo PASTE_"+i+"_中文"))+"\r\n");
         var pasteComplete=await Until(async()=>Regex.Matches(await first.ReadScreen(),@"(?m)^PASTE_[0-9]+_中文\s*$").Count==120);
         if(!pasteComplete)File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"paste-failure.txt"),await first.ReadScreen());
@@ -89,27 +78,23 @@ internal static class DesktopChecks
         var rendered=await first.ReadScreen();
         var ids=Regex.Matches(rendered,@"(?m)^OUTPUT_([0-9]+)_中文\s*$").Select(m=>int.Parse(m.Groups[1].Value)).ToHashSet();
         Check(ids.SetEquals(Enumerable.Range(1,4000)),"output sequence contains every numbered line");
+        first.Find();await Task.Delay(80);
+        Check(first.SearchVisible,"find entry opens native terminal search");
+        Check(await first.FindText("OUTPUT_4000_中文",incremental:true),"native search locates Unicode scrollback text");
+        Check(await first.SelectedTextForCheck()=="OUTPUT_4000_中文","native search selects the exact Unicode result");
+        Check(!await first.FindText("output_4000_中文",incremental:true,matchCase:true),"case-sensitive native search rejects a different case");
+        Check(await first.FindText("output_4000_中文",incremental:true,matchCase:false),"case-insensitive native search locates original text");
+        Check(await first.FindText("OUTPUT_",incremental:true)&&await first.FindText("OUTPUT_")&&await first.FindText("OUTPUT_",previous:true),"native search supports next and previous matches");
+        Check(Regex.Matches(await first.ReadScreen(),@"(?m)^OUTPUT_[0-9]+_中文\s*$").Count==4000,"native search preserves all shell output lines");
+        await first.CaptureForCheck(Path.Combine(AppContext.BaseDirectory,"terminal-search-smoke.png"));
+        first.CloseFind();Check(!first.SearchVisible,"native search closes and returns to terminal");
         var wrapped="WRAPPED_"+string.Concat(Enumerable.Repeat("中文abc😀",80))+"_END";
         first.SendInput("echo "+wrapped+"\r");
-        async Task<bool> HasLogicalLine(){var literal=System.Text.Json.JsonSerializer.Serialize(wrapped);return await first.EvaluateForCheck("(()=>{terminal.selectAll();const value=terminal.getSelection();terminal.clearSelection();return value.includes("+literal+");})()")=="true";}
-        if(!await Until(HasLogicalLine)){
-            File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"wrap-screen.txt"),await first.ReadScreen());
-            File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"wrap-buffer.json"),await first.EvaluateForCheck("JSON.stringify(Array.from({length:terminal.buffer.active.length},(_,i)=>({text:terminal.buffer.active.getLine(i)?.translateToString(true),wrapped:terminal.buffer.active.getLine(i)?.isWrapped})).slice(-30))"));
-            throw new Exception("wrapped Chinese and emoji copy as one logical line");
-        }
-        Check(true,"wrapped Chinese and emoji copy as one logical line");
+        async Task<bool> HasLogicalLine(){await first.SelectAllForCheck();return (await first.SelectedTextForCheck()).Contains(wrapped);}
+        Check(await Until(HasLogicalLine),"wrapped Chinese and emoji select and copy as one logical line");
         double width=owner.Width;owner.Width=1000;await Task.Delay(500);
         Check(await Until(HasLogicalLine),"resize preserves wrapped Unicode output and copy boundaries");owner.Width=width;
-        var beforeFeatures=SettingsStore.Current;
-        SettingsStore.Save(beforeFeatures with{Highlighting=beforeFeatures.Highlighting with{Enabled=true,IncludeLocal=true,PreserveAnsi=false},Selection=TerminalSelection.SingleClickWord});
-        first.SendInput("echo error MYTERM_HIGHLIGHT_OK\r");
-        Check(await Until(async()=>await first.EvaluateForCheck("window.mytermHighlightCount()>0")=="true"),"keyword coloring creates render-only terminal decorations");
-        Check((await first.ReadScreen()).Contains("error MYTERM_HIGHLIGHT_OK"),"keyword coloring preserves original terminal text");
-        var selection=await first.EvaluateForCheck(@"(()=>{const buffer=terminal.buffer.active;let line=-1;for(let i=0;i<buffer.length;i++)if(buffer.getLine(i).translateToString(true).startsWith('error MYTERM_HIGHLIGHT_OK'))line=i;if(line<0)return false;terminal.scrollToBottom();const box=terminal.element.querySelector('.xterm-screen').getBoundingClientRect();selectClickedWord({clientX:box.left+2.5*box.width/terminal.cols,clientY:box.top+(line-buffer.viewportY+0.5)*box.height/terminal.rows,detail:1});const word=terminal.getSelection();terminal.clearSelection();return word==='error';})()");
-        Check(selection=="true","macOS-style single-click word selection uses terminal cells");
-        SettingsStore.Save(beforeFeatures with{History=beforeFeatures.History with{MemoryMiB=16}});
-        Check(await Until(async()=>(await first.ReadOptions()).GetProperty("scrollback").GetInt32()<16000),"shared history memory budget reduces effective scrollback");
-        SettingsStore.Save(beforeFeatures);
+        Check(true,"SCOPE native engine owns scrollback capacity; browser keyword decorations and adaptive scrollback are not advertised as supported");
         second.SendInput("echo FINAL_OUTPUT_BEFORE_EXIT&exit 0\r");
         Check(await Until(()=>Task.FromResult(second.Stopped)),"session exit waits until output is drained");
         Check((await second.ReadScreen()).Contains("FINAL_OUTPUT_BEFORE_EXIT"),"final output remains visible after exit");
