@@ -77,12 +77,12 @@ public sealed partial class MainWindow : Window
             else if((Keyboard.Modifiers==ModifierKeys.Control||Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift))&&e.Key==Key.Tab){SwitchTab(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)?-1:1);e.Handled=true;}
         };
         Closing+=(_,e)=>{
-            if(!smoke&&SettingsStore.Current.ConfirmClose&&sessions.Values.Any(s=>s.Pane.Running)&&AppDialog.Show(this,"关闭窗口将结束所有会话。继续？","MyTerm",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes){e.Cancel=true;return;}
+            if((!smoke||Environment.GetCommandLineArgs().Contains("--interactive-ui"))&&SettingsStore.Current.ConfirmClose&&sessions.Values.Any(s=>s.Pane.Running)&&AppDialog.Show(this,"关闭窗口将结束所有会话。继续？","MyTerm",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes){e.Cancel=true;return;}
             RevokeCodex();foreach(var window in sftpWindows.Values.ToArray())window.Close();foreach(var s in sessions.Values){s.Pane.Dispose();s.CodexEnvironment?.Dispose();s.Forwarding?.Dispose();s.Authentication?.Dispose();}
         };
         if(!smoke)try{foreach(var p in ProfileStore.Load())profiles.Add(p);}catch(Exception ex){profileLoadError="配置读取失败，原文件保留："+ex.Message;}
         UpdateWorkspace();
-        Loaded+=async(_,_)=>{if(smoke)await Smoke();};
+        Loaded+=async(_,_)=>{if(smoke){if(Environment.GetCommandLineArgs().Contains("--interactive-ui"))await InteractiveWalkthrough();else await Smoke();}};
     }
     private static MenuItem AddMenu(ContextMenu menu,string title,Action action){var item=new MenuItem{Header=title};item.Click+=(_,_)=>action();menu.Items.Add(item);return item;}
     private void ApplyChromePreferences(){toggleToolbarMenu.IsChecked=SettingsStore.Current.ShowToolbar;commandToolbar.Visibility=SettingsStore.Current.ShowToolbar?Visibility.Visible:Visibility.Collapsed;}
@@ -119,7 +119,7 @@ public sealed partial class MainWindow : Window
         var closeOthers=new MenuItem{Header="关闭其他标签页"};closeOthers.Click+=(_,_)=>CloseOtherTabs(tab);tabMenu.Items.Add(closeOthers);
         var closeRight=new MenuItem{Header="关闭右侧标签页"};closeRight.Click+=(_,_)=>CloseTabsToRight(tab);tabMenu.Items.Add(closeRight);
         tabMenu.Opened+=(_,_)=>{closeOthers.IsEnabled=tabs.Items.Count>1;closeRight.IsEnabled=tabs.Items.IndexOf(tab)<tabs.Items.Count-1;};
-        header.ContextMenu=tabMenu;
+        header.ContextMenu=tabMenu;tab.ContextMenu=tabMenu; // Also expose the same actions to keyboard context-menu users.
         header.MouseDown+=(_,e)=>{if(e.ChangedButton==MouseButton.Middle){CloseTab(tab);e.Handled=true;}};
         var pane=CreatePane(tab,executable,args);info.Pane=pane;terminalHost.Children.Add(pane);
         tabs.Items.Add(tab);tabs.SelectedItem=tab;if(profile!=null&&authentication!=null){info.Forwarding=new SshForwardManager(this,profile);_=info.Forwarding.StartAfterLogin(authentication);}UpdateWorkspace();return pane;
@@ -163,7 +163,7 @@ public sealed partial class MainWindow : Window
     private void CloseOtherTabs(TabItem keep)
     {
         var others=tabs.Items.Cast<TabItem>().Where(tab=>tab!=keep).ToArray();
-        if(!smoke&&SettingsStore.Current.ConfirmClose&&others.Any(tab=>sessions[tab].Pane.Running)&&AppDialog.Show(this,"结束其他标签页中的所有会话？","关闭其他标签页",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+        if((!smoke||Environment.GetCommandLineArgs().Contains("--interactive-ui"))&&SettingsStore.Current.ConfirmClose&&others.Any(tab=>sessions[tab].Pane.Running)&&AppDialog.Show(this,"结束其他标签页中的所有会话？","关闭其他标签页",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         foreach(var tab in others)CloseTab(tab,false);
         tabs.SelectedItem=keep;
     }
@@ -171,7 +171,7 @@ public sealed partial class MainWindow : Window
     {
         int index=tabs.Items.IndexOf(keep);if(index<0)return;
         var targets=tabs.Items.Cast<TabItem>().Skip(index+1).ToArray();
-        if(!smoke&&SettingsStore.Current.ConfirmClose&&targets.Any(tab=>sessions[tab].Pane.Running)&&AppDialog.Show(this,"结束右侧标签页中的所有会话？","关闭右侧标签页",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+        if((!smoke||Environment.GetCommandLineArgs().Contains("--interactive-ui"))&&SettingsStore.Current.ConfirmClose&&targets.Any(tab=>sessions[tab].Pane.Running)&&AppDialog.Show(this,"结束右侧标签页中的所有会话？","关闭右侧标签页",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         foreach(var tab in targets)CloseTab(tab,false);
         tabs.SelectedItem=keep;
     }
@@ -225,7 +225,7 @@ public sealed partial class MainWindow : Window
     private void CloseTab(TabItem tab,bool confirm=true)
     {
         if(!sessions.TryGetValue(tab,out var info))return;
-        if(confirm&&!smoke&&SettingsStore.Current.ConfirmClose&&info.Pane.Running&&AppDialog.Show(this,"结束“"+info.Title+"”中的会话？","关闭会话",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+        if(confirm&&(!smoke||Environment.GetCommandLineArgs().Contains("--interactive-ui"))&&SettingsStore.Current.ConfirmClose&&info.Pane.Running&&AppDialog.Show(this,"结束“"+info.Title+"”中的会话？","关闭会话",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         info.Pane.Dispose();terminalHost.Children.Remove(info.Pane);info.CodexEnvironment?.Dispose();info.Forwarding?.Dispose();info.Authentication?.Dispose();info.Association?.Dispose();foreach(var association in codexAssociations.Where(association=>association.Target.Id==info.Id).ToArray())association.Dispose();sessions.Remove(tab);tabs.Items.Remove(tab);UpdateWorkspace();
     }
     private async void EditProfile(ServerProfile? original)
@@ -312,6 +312,7 @@ public sealed partial class MainWindow : Window
             tabs.SelectedIndex=0;await Task.Delay(300);
             var firstScreen=await pane.ReadScreen();
             if(!firstScreen.Contains("MYTERM_NATIVE_OK")||firstScreen.Contains("MYTERM_SECOND_OK"))throw new Exception("Tab isolation failed");
+            await CheckTabTheme();
             await DesktopChecks.Run(this,pane,second);
             await TerminalRenderingChecks.Run(this);
             if(System.Diagnostics.Process.GetCurrentProcess().Modules.Cast<System.Diagnostics.ProcessModule>().Any(module=>module.ModuleName.Contains("WebView2",StringComparison.OrdinalIgnoreCase)))throw new Exception("Browser module loaded in native application");
@@ -337,7 +338,7 @@ public sealed partial class MainWindow : Window
             try{var permissionWindow=new SshKeyPermissionWindow(keyFixture){Owner=this};permissionWindow.Loaded+=(_,_)=>{L10n.Refresh();DesktopChecks.Capture(permissionWindow,Path.Combine(AppContext.BaseDirectory,"key-permissions-smoke.png"));permissionWindow.Close();};permissionWindow.ShowDialog();}finally{File.Delete(keyFixture);}
             foreach(var manager in new Window[]{new SshKeyWindow(),new CredentialWindow(),new JumpManagerWindow(),new HistoryWindow()}){manager.Owner=this;manager.Loaded+=(_,_)=>{var pending=new Stack<DependencyObject>();pending.Push(manager);Button? done=null;while(pending.Count>0){var control=pending.Pop();if(control is Button button&&button.IsDefault&&button.IsCancel)done=button;for(int i=0;i<System.Windows.Media.VisualTreeHelper.GetChildrenCount(control);i++)pending.Push(System.Windows.Media.VisualTreeHelper.GetChild(control,i));}if(done==null)throw new Exception("Management window has no explicit Done button");done.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));};manager.ShowDialog();}
             var profileWindow=new ProfileDialog(new ServerProfile{Name="密码配置验证",Host="example.invalid",Authentication=AuthenticationMode.Password}){Owner=this};profileWindow.Loaded+=(_,_)=>{DesktopChecks.Capture(profileWindow,Path.Combine(AppContext.BaseDirectory,"ssh-settings-smoke.png"));profileWindow.Close();};profileWindow.ShowDialog();
-            var languageSettings=SettingsStore.Current;SettingsStore.Save(languageSettings with{Language=InterfaceLanguage.English});L10n.Refresh();if((string)codexButton.Content!="Codex integration"||(string)((MenuItem)mainMenu.Items[0]).Header!="_Configuration")throw new Exception("English toolbar localization failed");DesktopChecks.Capture(this,Path.Combine(AppContext.BaseDirectory,"workspace-en-smoke.png"));var toolsMenu=(MenuItem)mainMenu.Items[0];toolsMenu.IsSubmenuOpen=true;await Task.Delay(150);DesktopChecks.Capture(this,Path.Combine(AppContext.BaseDirectory,"tools-menu-en-smoke.png"));toolsMenu.IsSubmenuOpen=false;SettingsStore.Save(languageSettings with{Language=InterfaceLanguage.Chinese});L10n.Refresh();if((string)codexButton.Content!="Codex 接入")throw new Exception("Chinese toolbar localization failed");DesktopChecks.Capture(this,Path.Combine(AppContext.BaseDirectory,"workspace-zh-smoke.png"));SettingsStore.Save(languageSettings);
+            var languageSettings=SettingsStore.Current;SettingsStore.Save(languageSettings with{Language=InterfaceLanguage.English});L10n.Refresh();if(toolbarLocalLabel.Text!=L10n.T("新建终端")||toolbarConnectLabel.Text!=L10n.T("连接")||(string)((MenuItem)mainMenu.Items[0]).Header!="_Configuration")throw new Exception("English toolbar localization failed");DesktopChecks.Capture(this,Path.Combine(AppContext.BaseDirectory,"workspace-en-smoke.png"));var toolsMenu=(MenuItem)mainMenu.Items[0];toolsMenu.IsSubmenuOpen=true;await Task.Delay(150);DesktopChecks.Capture(this,Path.Combine(AppContext.BaseDirectory,"tools-menu-en-smoke.png"));toolsMenu.IsSubmenuOpen=false;SettingsStore.Save(languageSettings with{Language=InterfaceLanguage.Chinese});L10n.Refresh();if(toolbarLocalLabel.Text!="新建终端"||toolbarConnectLabel.Text!="连接")throw new Exception("Chinese toolbar localization failed");DesktopChecks.Capture(this,Path.Combine(AppContext.BaseDirectory,"workspace-zh-smoke.png"));SettingsStore.Save(languageSettings);
             second.Dispose();pane.Dispose();File.WriteAllText(report,"PASS start page, independent tabs, settings persistence/live apply/cancel, Codex settings preservation, native key mappings, forward/reverse tab switching, rename dialog, Codex configuration/SSH association/local-work UI, management Done buttons, password reveal/edit/hide/deactivation/close, private-key permission UI, ordered five-menu navigation and view toggles, English/Chinese switching, native search/selection and first-frame palettes, 120 pasted lines, 4000 Unicode output lines, final output drain");
             exitMenu.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         }catch(Exception ex){File.WriteAllText(report,"FAIL "+ex);Application.Current.Shutdown(1);}

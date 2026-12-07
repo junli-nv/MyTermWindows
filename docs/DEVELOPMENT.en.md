@@ -1,6 +1,6 @@
 # Windows developer guide
 
-[简体中文](DEVELOPMENT.zh-CN.md) · [User guide](../README.en.md) · [Parity](PARITY.en.md)
+[简体中文](DEVELOPMENT.zh-CN.md) · [User guide](../README.en.md) · [Backlog](BACKLOG.en.md)
 
 ## Build and install
 
@@ -8,7 +8,7 @@ Use Windows x64, .NET SDK 10, Windows OpenSSH Client. Dependencies are pinned in
 
 ```powershell
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.0.1
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.1.1
 ./build/install-local.ps1
 ./run.ps1
 ```
@@ -30,7 +30,7 @@ dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained 
 | SSH MCP | CodexSshAssociation.cs, CodexExecutionPreferences.cs; explicit tab binding, consent, pagination, command queue |
 | Logs | SessionHistory.cs; bounded background writer, gzip and retention |
 
-Keep win-x64 publishing and bundled ConPTY. Copying only the executable is insufficient. WebView2 can alter standard handles: preserve their reset immediately before ConPTY child creation. Build and Publish both generate required MyTerm.Askpass.exe from the apphost.
+Keep win-x64 publishing and bundled ConPTY. Copying only the executable is insufficient. Reset inherited redirected standard handles before creating ConPTY children. Build and Publish both generate required MyTerm.Askpass.exe from the apphost.
 
 ProxyCommand must contain an actual quoted helper path: OpenSSH does not expand Windows environment variables there. LocalCommand uses shell expansion and differs. Detailed jump aliases use private temporary configuration files, cleaned on disposal.
 
@@ -44,11 +44,11 @@ Preserve SFTP temporary staging, atomic replacement capability checks, protocol 
 
 ## Validation and release
 
-Run the published executable with `--self-test` for core/native checks and `--smoke-test` from an interactive desktop for WebView2/UI checks. Reports are written beside the executable; use a disposable output directory. Optional administrative `--ssh-integration <WindowsUser>` uses temporary loopback sshd instances and ephemeral keys without changing the system SSH service. See [validation](VALIDATION.en.md).
+Run the published executable with `--self-test` for core/native checks and `--smoke-test` from an interactive desktop for native terminal/UI component checks. Reports are written beside the executable; use a disposable output directory. Optional administrative `--ssh-integration <WindowsUser>` uses temporary loopback sshd instances and ephemeral keys without changing the system SSH service. See [validation](VALIDATION.en.md).
 
 Add English resources for new Chinese UI strings. Preserve user data, filenames and terminal output verbatim. `build/check-locales.ps1` validates the checked-in standalone translation dictionaries.
 
-Publish only to the independent MyTermWindows repository. Portable packages must include Locales, Terminal, Docs, helpers, native DLLs and licenses. Package evidence separately, record SHA256 hashes and check the [parity matrix](PARITY.en.md). Credentials/publication state never belong in source. The owner-specific GitHub uploader is intentionally excluded from source releases.
+Publish only to the independent MyTermWindows repository. Portable packages must include Locales, Transfer, Docs, helpers, native DLLs and licenses. Package evidence separately, record SHA256 hashes and document the actual [validation scope](VALIDATION.en.md). Credentials/publication state never belong in source. The owner-specific GitHub uploader is intentionally excluded from source releases.
 
 Windows jump paths use SshJumpProxy.cs via the askpass helper: quote native child arguments and directly inherit duplicated binary stdio handles. This avoids implicit OpenSSH ProxyJump splitting -F paths containing spaces. Create suspended, assign the kill-on-close job, then resume. Preserve original credential scopes and first-hop proxy behavior.
 
@@ -61,13 +61,32 @@ Cover single, two and three jump hosts; both native alias routes and the saved d
 Use isolated loopback SSH servers and synthetic credentials first. Customer infrastructure may only be used for a specifically authorized test and must never become an automated regression fixture. Report exactly what was tested, the results, and remaining unverified behavior. Publish matching source, portable binaries and evidence, replace the local installation safely, and keep Chinese/English documentation in sync.
 ## Independent Windows development and version policy
 
-MyTermWindows is a standalone Windows project. Its roadmap, configuration/data formats, releases and versions evolve independently. Do not inspect, synchronize or align another platform repository unless explicitly requested. Historical parity audits remain archival evidence, not current requirements. All translations needed to build are checked into src/Locales; build/check-locales.ps1 reads only this repository and never imports another project.
+MyTermWindows is a standalone Windows project. Its roadmap, configuration/data formats, releases and versions evolve independently. Do not inspect, synchronize or align another platform repository unless explicitly requested. All translations needed to build are checked into src/Locales; build/check-locales.ps1 reads only this repository and never imports another project.
 
 Stable releases begin with 1.0.0. Use major.minor.patch, with minor and patch each in 0..12. After 1.0.12 use 1.1.0; after 1.12.12 use 2.0.0. The project rejects out-of-range minor/patch values during build. Do not infer this project's version from any other platform.
 
 Local terminal defaults, Cygwin root and optional WSL distribution live in AppSettings. Preserve child-only Cygwin environment settings when duplicating a session. Use installed Cygwin for real rendered-shell regression when available. WSL argument/config tests are not proof of Linux-session support; record actual availability and do not automatically install distributions or change system defaults.
-Theme regressions must cover light/dark dialogs, active theme changes in the jump editor, popup/list/scrollbar/checkbox foregrounds and actual menu actions. Do not publish blank screenshot evidence. For disconnected-RDP test sessions the renderer switch is confined to --smoke-test/--ssh-integration; see https://source.dot.net/presentationcore/System/Windows/Media/MediaContext.cs.html . Interactive terminal identity belongs in TerminalEnvironment; leave redirected probes alone. Live grant edits must retain consumed commands and revalidate authorization after pending approval.
+Theme regression covers real light/dark dialogs, jump editors, popups, lists, scrollbars, checkboxes and menu actions. Offscreen-rendering switches are confined to component/SSH checks and are disabled for interactive UI acceptance. Interactive terminal identity belongs in TerminalEnvironment; leave redirected probes alone. Live grant edits must retain consumed commands and revalidate authorization after pending approval.
 
-## Current native architecture (1.1.0)
+## Current native architecture
 
-See [native terminal architecture and acceptance](NATIVE-TERMINAL.en.md). Earlier browser-specific notes below are historical; no browser renderer ships in 1.1.0. Keep SSH/Codex logic independent of renderer APIs.
+See [native terminal architecture and acceptance](NATIVE-TERMINAL.en.md). The old browser renderer and its dedicated build/benchmark paths have been removed. Keep SSH/Codex logic independent of renderer APIs.
+
+UI acceptance checklist: [UI-REGRESSION.en.md](UI-REGRESSION.en.md). UI fixes must retain a failing state-specific regression before the fix.
+
+## Interactive UI regression is required before release
+
+UI changes require real mouse/keyboard or UI Automation actions through user entry points on a visible, unlocked Windows desktop, with assertions on actual outcomes. Correct screenshots do not establish correct display or interaction. Screenshots, offscreen rendering, pixel counts and direct internal handler calls cannot establish UI acceptance. Existing smoke/component checks do not replace this requirement.
+
+Follow [UI regression and acceptance requirements](UI-REGRESSION.en.md): record actions and assertions for both languages/themes, all menu entry points and affected workflows. Run GUI checks serially, verify test-process ownership before input, and retain failures and unexecuted cases with reasons. Test the final extracted archive before installation/publication; never report untested items as passed.
+
+[Backlog / 后续开发事项](BACKLOG.en.md)
+
+## Release sequence
+
+1. Run `build/check-native-boundary.ps1`, `build/check-docs.ps1` and `build/check-locales.ps1`; restore locked dependencies and publish to a clean disposable directory.
+2. Run `build/validate-v1.1.1.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` for isolated live SSH integration. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
+3. Package with `build/package-v1.1.1.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
+4. Install the validated extracted folder with `build/install-local.ps1 -SourceDirectory <folder>`. Verify the fixed installation and shortcut, then publish matching source, portable archive, evidence and SHA256 checksums to the Windows repository.
+
+`build.ps1 -Publish` is a development convenience that publishes and installs immediately; it does **not** run acceptance or authorize skipping the release sequence. The GitHub workflow builds and uploads artifacts; it does **not** perform real desktop acceptance or automatically establish a verified GitHub Release. Update versioned script paths when advancing the version.

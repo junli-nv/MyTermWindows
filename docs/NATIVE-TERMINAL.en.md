@@ -1,42 +1,36 @@
-# Windows 1.1.0: native terminal
+# Native terminal architecture
 
-[简体中文](NATIVE-TERMINAL.zh-CN.md)
+[简体中文](NATIVE-TERMINAL.zh-CN.md) · [Developer guide](DEVELOPMENT.en.md)
 
-MyTerm retains its WPF workspace, SSH/SFTP and Codex business logic while replacing browser rendering with Microsoft's native terminal control. The production application no longer references WebView2, ships no web terminal and has no browser fallback. User data formats and encrypted credentials are preserved.
+MyTerm maintains a WPF workspace and independent SSH/SFTP/Codex modules around Microsoft's native terminal control. This is the sole maintained renderer. User data formats and encrypted credentials remain independent of rendering.
 
-## Ownership
+## Responsibilities
 
-- `TerminalPane.Native.cs`: bounded output, logging, search, menus, preferences and view/session adaptation; no custom text layout or terminal screen parser.
-- `NativeTerminalConnection.cs`: a small `ITerminalConnection` adapter to the existing MyTerm ConPTY process owner.
-- `NativeTerminalInput.cs`: application shortcuts, context menus and clipboard integration before native dispatch. Ordinary keyboard, IME and terminal mouse handling remain in the native control.
-- `NativeTerminalAutomation.cs`: actual rendered screen and selection through UI Automation on one bounded MTA worker. Stripped raw logs are never substituted for a screen.
-- `MainWindow`: keep terminal views attached and switch visibility across tabs. SSH, SFTP, forwarding and Codex authorization remain separate.
+| Component | Responsibility |
+| --- | --- |
+| `TerminalPane.Native.cs` | View/session adaptation, bounded output queue, logging, search, menus and supported preferences |
+| `NativeTerminalConnection.cs` | `ITerminalConnection` adapter to the MyTerm ConPTY process owner |
+| `NativeTerminalInput.cs` | Application shortcuts, context menus and clipboard; ordinary input/IME remains with the native control |
+| `NativeTerminalAutomation.cs` | Actual native screen/selection via UI Automation, one bounded MTA worker; never substitute stripped raw logs |
+| `ConPtySession.cs` | Child process, ConPTY streams, resize and lifecycle |
+| `MainWindow` | Keep terminal views attached, switch visibility across tabs; keep SSH/SFTP/forwarding/Codex separate |
 
-Search occupies a separate row above the HWND terminal instead of overlaying it. It locates/selects bounded real screen text. Searching an entire phrase across physical wraps is still limited. Native select-all/copy preserves logical wrapped lines; long Chinese/emoji copy and resize are covered.
+The find bar occupies its own row above the native HWND to avoid overlay/airspace problems. Search locates/selects actual screen text; phrases spanning physical wraps remain limited. Native selection/copy preserves logical wrapped lines.
 
-## Dependencies
+## Dependencies and upgrades
 
-Pinned packages: `CI.Microsoft.Terminal.Wpf 1.25.260303002` and `Microsoft.Windows.Console.ConPTY 1.25.261109001`; hashes are in `src/packages.lock.json`. The WPF package is a community repackaging, not a claim of a fully productized stable embedding SDK. The current native DLL's Microsoft Authenticode signature was checked. Licenses/notices ship with the application.
+Pinned packages are `CI.Microsoft.Terminal.Wpf 1.25.260303002` and `Microsoft.Windows.Console.ConPTY 1.25.261109001`; dependency hashes are locked in `src/packages.lock.json`. The WPF package is community repackaging, not a fully productized Microsoft embedding SDK. The bundled native DLL's Authenticode signer was verified as Microsoft Corporation. Licenses/notices ship with the application.
 
-WPF archive SHA-256: `3e639a019607432552f8bb3385b51d065ff8cb19608d4c7e17528c9481a10545`. Dependency upgrades must recheck signatures, native APIs, IME, screen access, lifecycle and SSH routes. Reproducible source builds/upgrades remain an engineering responsibility; a successful prototype does not eliminate that dependency risk.
+WPF package SHA256: `3e639a019607432552f8bb3385b51d065ff8cb19608d4c7e17528c9481a10545`. Recheck provenance/signatures, APIs, input/IME, screen access, shutdown and SSH routes on upgrades. `build/check-native-boundary.ps1` rejects browser assets, implementation references and package dependencies in production source.
 
-## Measurements and acceptance
+## Supported options and boundaries
 
-Small native/browser harnesses ran on the same Windows Server 2022 x64/RDP desktop, window dimensions, Consolas 14 and CMD/ConPTY launch path, with three repetitions per group. Measurements sum private committed bytes across the complete application process tree, including WebView2/OpenConsole children.
+ANSI palettes, foreground/background, cursor color/style, selection background, font/size and native drag/double-click selection are connected. Keyword decorations, custom/shared scrollback budgets, selection foreground/cursor text color, bold-bright and advanced selection/alternate-scroll settings remain disabled with explanations. Preserve old preference values without advertising unsupported behavior. Session-log line/file/retention limits are distinct from native scrollback budgets.
 
-| Sessions | Native harness | Browser harness |
-| --- | --- | --- |
-| 1 | Mean 76.5 MiB | Mean 182.8 MiB |
-| 10 | Mean 191.7 MiB | Mean 522.9 MiB |
+Do not build another VT/text-layout engine or rewrite remote output to imitate unsupported decorations. Evaluate upstream capabilities before enabling options; track pending work in the [backlog](BACKLOG.en.md).
 
-These are harness measurements, not final full-application memory or universal GPU/workload results. Startup timing means process launch to shell-response readiness, not input latency or first paint. GPU, power and every IME were not benchmarked. Raw results ship as `benchmark-results.json` in validation evidence.
+## Acceptance
 
-The full app runs `--self-test`, `--smoke-test`, and `--ssh-integration <current-user>`. Repeat all three on the final portable archive extracted to a path containing spaces. Desktop coverage includes settings, menu actions/managers, dark/light and initial palettes, live settings in two tabs, 120 pasted lines, 4000 Unicode lines, search/selection, wrapped copy/resize, final output drain and installed Cygwin. SSH fixtures use only loopback and synthetic keys: production authentication/trzsz/ConPTY/helper, one/two/three alias/detailed hops, first-hop proxies, reconnect/cancel, SFTP round trip/resume, forwarding and Codex MCP rejection/approval/live quotas.
+Use the core, native component, real desktop UI Automation/keyboard and isolated live SSH suites described in [validation](VALIDATION.en.md). Repeat acceptance on the final extracted archive. Physical-pointer input was unreliable in the current RDP environment; report actual input mode rather than claiming mouse coverage from UIA results.
 
-The prototype additionally rendered installed Codex CLI help and the interactive sign-in UI with an empty isolated `CODEX_HOME`. No real account or task was used; that check does not replace the application's proxy, SSH association and command-approval acceptance.
-
-## Differences and remaining coverage
-
-The current native control does not expose browser keyword decorations, custom/shared scrollback budgets, selection foreground/cursor text color, bold-bright or advanced selection/alternate-scroll configuration. Old values are retained and those controls are disabled with notes. ANSI colors, native drag/double-click selection and session-log capacity limits remain available. Remote output is not rewritten to emulate these rendering features.
-
-Unicode, emoji and native character input have automated coverage. IME candidate windows, all DPI/GPU combinations, a real WSL Linux distribution and all remote server implementations need further field coverage. OS file pickers and the user's real clipboard are not automated. Terminal captures use the actual HWND and reject uniform blank output; a WPF bitmap omitting the native child is not accepted as renderer evidence.
+Screenshots do not establish UI acceptance. Follow [UI regression requirements](UI-REGRESSION.en.md). File pickers, IME candidate windows, the full DPI/GPU matrix and actual WSL Linux sessions require explicitly recorded field coverage. Performance benchmarks must measure the complete application process tree with repeatable workloads.

@@ -1,0 +1,44 @@
+# UI regression and acceptance requirements
+
+[简体中文](UI-REGRESSION.zh-CN.md)
+
+## Real interaction is mandatory
+
+Validate UI changes using the final release package on a logged-in, unlocked Windows desktop. Operate visible windows with mouse, keyboard or Windows UI Automation, following user entry points through to actual results. Calling internal event handlers, setting control properties or merely constructing windows does not replace an interactive walkthrough.
+
+**Screenshots cannot establish UI acceptance.** A capture may look correct while the real window still has rendering, focus, popup or interaction defects. Offscreen rendering, pixel counts and Background property assertions are diagnostic aids only; they must not establish completion. Captures produced by older scripts are not acceptance evidence either.
+
+## Required workflow for each UI change
+
+1. Launch an isolated instance from the final portable package. Record version, executable path, build provenance and desktop availability. Reject stale binaries. A locked or noninteractive desktop is a blocker, never a pass.
+2. Reproduce the reported steps and retain the steps and failing result. Repeat the same interaction after fixing it. Include cancel, close, focus loss, disabled commands and reopening.
+3. Actually navigate Configuration, Session, Edit, View and Help, open their feature windows and complete applicable actions. Visit settings categories, modify, save, reopen and verify; also test cancel and immediate-effect preferences.
+4. Exercise Chinese/English and light/dark themes. For tab defects, include selecting a tab, right-clicking, moving highlight, losing focus, dismissing with Esc/click, switching tabs and reopening. Check gutters, separators, disabled text, restored focus and terminal input.
+5. Assert actual effects: selected session, dialog outcomes, persisted preferences, real shell input/output, search matches and surviving sessions. Before external input, verify that the foreground window belongs to the test process.
+6. Run GUI cases serially to avoid competing for focus. Use isolated settings, synthetic credentials and loopback SSH services. Never use customer hosts or the user's clipboard as fixtures.
+7. Retain per-step actions, assertions, pass/fail/not-run outcomes and failure reasons. Rerun failures and affected workflows after corrections. Test the final extracted archive before local installation and publication.
+
+## Required coverage inventory
+
+| Area | Interactions to exercise |
+| --- | --- |
+| Workspace | Launch, local shells, tab switching/rename/close, sidebar/toolbar/status bar, fullscreen and focus restoration |
+| Menus/dialogs | All five menus; settings, keys, credentials, jumps, permission repair, Codex configuration/grants, About and diagnostics; OK/Done/Cancel/Esc/caption close |
+| Theme/language | Chinese/English × light/dark; menus, context gutters, separators, highlighted/disabled items, dropdowns, lists, scrollbars and confirmations; existing windows after changes |
+| Settings | Categories, immediate effects, save/reopen, cancel and ordinary saves preserving Codex configuration |
+| Terminal | Actual local shell input/output, copy/paste, find, zoom and input after tab switches; report actual Cygwin/WSL availability |
+| SSH/SFTP/Codex | Open through real entry points; verify connections, multi-hop routes, transfers/resume, forwarding and grant updates/revocation using isolated services |
+
+This table defines required coverage; it does not claim that every item already passes. Existing `--smoke-test`, `--self-test` and `--ssh-integration <WindowsUser>` remain component/integration checks. They alone do not establish an interactive UI pass. Explicitly list actions requiring manual verification rather than omitting them or counting them as passed.
+
+## Reporting boundaries
+
+List what actually ran and what did not. Never turn “window opens” or “capture looks fine” into “complete UI regression passed.” Native file pickers, IME candidate windows and different DPI/GPU/remote-desktop states may only be called verified after they are exercised.
+
+The macOS test organization informed this workflow: serial GUI checks, actual build verification, real window actions with state assertions, and retained failure reports. Only testing methods are borrowed; Windows implementation and releases remain independent.
+
+## Repeatable desktop runner
+
+Run `MyTerm.Windows.exe --smoke-test --interactive-ui --uia-input` from a disposable extracted release directory. The application shows real windows, uses Windows UI Automation user-action patterns and sends actual keyboard input. It uses isolated settings/profiles, checks the foreground process, and does not enable offscreen-rendering switches. `interactive-ui-result.txt` records build identity, input mode, actual steps, failures and not-run scope. A successful exit without the final completion marker is not a pass.
+
+The optional mode without `--uia-input` uses physical SendInput mouse/keyboard injection. Pointer movement was unreliable in this RDP environment; do not count failed pointer runs as UIA success or claim physical mouse coverage from a UIA run. Record the selected input method and remaining manual checks explicitly. These are real-window acceptance runs; component template checks are reported separately.

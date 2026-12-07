@@ -402,7 +402,6 @@
   "单次粘贴最多 8M 个字符，请分段粘贴。": "A single paste is limited to 8 million characters. Paste in smaller sections.",
   "单次输入最多 65,536 字符，请分段粘贴。": "A single input is limited to 65,536 characters. Paste in smaller sections.",
   "输入队列繁忙，请稍后重试。": "Input queue is busy. Try again shortly.",
-  "无法初始化终端。\n请安装 Microsoft Edge WebView2 Runtime 后重新打开标签。\n\n": "Could not initialize the terminal.\nInstall Microsoft Edge WebView2 Runtime and reopen this tab.\n\n",
   "MyTerm > ssh production\n连接已建立 · 中文 / UTF-8\n$ echo Hello, Windows!\nHello, Windows!": "MyTerm > ssh production\nConnected · Unicode / UTF-8\n$ echo Hello, Windows!\nHello, Windows!",
   "查找终端内容…": "Find in terminal…",
   "上一个匹配": "Previous match",

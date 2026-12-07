@@ -1,13 +1,10 @@
-# Current / 当前：Windows 1.1.0 native terminal
+# Windows native validation / Windows 原生验证
 
-[English native acceptance](docs/NATIVE-TERMINAL.en.md) · [中文原生验收](docs/NATIVE-TERMINAL.zh-CN.md)
+- [English validation guide](docs/VALIDATION.en.md)
+- [中文验证说明](docs/VALIDATION.zh-CN.md)
+- [Interactive UI acceptance](docs/UI-REGRESSION.en.md)
+- [真实界面回归要求](docs/UI-REGRESSION.zh-CN.md)
 
-The earlier material below records previous releases. / 以下为旧版本历史记录。
+Run the core, native component, real desktop walkthrough and isolated SSH integration suites separately on the final extracted archive. Record actual outcomes and coverage gaps. Screenshots do not establish UI acceptance.
 
-# Windows 1.0.1 validation / 验证
-
-- [English](docs/VALIDATION.en.md)
-- [简体中文](docs/VALIDATION.zh-CN.md)
-- [Configuration parity / 配置对照](docs/PARITY.en.md)
-
-Native core, desktop and OpenSSH/SFTP integration run separately. Reports ship in the validation ZIP. See the bilingual records for scope and limitations.
+最终解压包分别运行核心、原生组件、真实桌面操作及隔离 SSH 集成回归，记录实际结果与未覆盖项。截图不能作为界面验收依据。

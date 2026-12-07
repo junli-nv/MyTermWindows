@@ -13,6 +13,12 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Check native architecture boundary
+        run: ./build/check-native-boundary.ps1
+      - name: Check documentation and translations
+        run: |
+          ./build/check-docs.ps1
+          ./build/check-locales.ps1
       - name: Restore locked dependencies
         run: dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
       - name: Publish Windows x64 portable

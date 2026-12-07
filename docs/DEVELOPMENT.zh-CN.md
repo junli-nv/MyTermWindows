@@ -1,6 +1,6 @@
 # Windows 开发指南
 
-[English](DEVELOPMENT.en.md) · [使用说明](../README.zh-CN.md) · [配置对照](PARITY.zh-CN.md)
+[English](DEVELOPMENT.en.md) · [使用说明](../README.zh-CN.md) · [后续开发](BACKLOG.zh-CN.md)
 
 ## 构建与替换
 
@@ -8,7 +8,7 @@
 
 ```powershell
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.0.1
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.1.1
 ./build/install-local.ps1
 ./run.ps1
 ```
@@ -30,7 +30,7 @@ dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained 
 | SSH MCP | CodexSshAssociation.cs、CodexExecutionPreferences.cs；单标签绑定、授权、分页、命令队列 |
 | 日志 | SessionHistory.cs；有界后台写入、gzip、保留上限 |
 
-保留 win-x64 发布和随包 ConPTY，不能只复制 EXE。WebView2 会改变标准句柄；应保留创建 ConPTY 子进程前重置句柄的处理。Build/Publish 均从 apphost 生成必需的 MyTerm.Askpass.exe。
+保留 win-x64 发布和随包 ConPTY，不能只复制 EXE。创建 ConPTY 子进程前重置继承的重定向标准句柄。Build/Publish 均从 apphost 生成必需的 MyTerm.Askpass.exe。
 
 ProxyCommand 要使用真实且正确引用的辅助路径；OpenSSH 不在这里展开 Windows 环境变量。LocalCommand 经 shell 展开，规则不同。详细跳板链使用私有临时配置别名，释放时清理。
 
@@ -44,11 +44,11 @@ MCP 使用随机凭据和 CurrentUserOnly 管道，每次仅暴露一个所选 S
 
 ## 验证与发行
 
-发布 EXE 的 --self-test 验证核心/原生行为，--smoke-test 需要交互桌面验证 WebView2/界面。报告在 EXE 旁，使用独立测试目录。可选管理级 --ssh-integration <WindowsUser> 使用临时回环 sshd 和临时密钥，不改变系统 SSH 服务。范围见[验证记录](VALIDATION.zh-CN.md)。
+发布 EXE 的 --self-test 验证核心/原生行为，--smoke-test 需要交互桌面验证原生终端/界面组件。报告在 EXE 旁，使用独立测试目录。可选管理级 --ssh-integration <WindowsUser> 使用临时回环 sshd 和临时密钥，不改变系统 SSH 服务。范围见[验证记录](VALIDATION.zh-CN.md)。
 
-新增中文 UI 字符串须补英文资源。用户数据、路径和终端原文保持不变。build/import-locales.ps1 需要 macOS 参考源码，正常构建不需要。
+新增中文 UI 字符串须补英文资源。用户数据、路径和终端原文保持不变。`build/check-locales.ps1` 只检查本仓库中的独立翻译资源，不依赖其他平台源码。
 
-只发布到独立 MyTermWindows 仓库，macOS 仓库只读。发行包带齐 Locales、Terminal、Docs、辅助 EXE、原生 DLL、许可证；验证另打包并记录 SHA256。宣称兼容前检查[对照表](PARITY.zh-CN.md)。凭据和发布状态不进源码；所有者专用上传脚本也不上传。
+只发布到独立 MyTermWindows 仓库。发行包带齐 Locales、Transfer、Docs、辅助 EXE、原生 DLL、许可证；验证另打包并记录 SHA256。如实记录[验证范围](VALIDATION.zh-CN.md)。凭据和发布状态不进源码；所有者专用上传脚本也不上传。
 
 Windows 跳板由 SshJumpProxy.cs 经认证辅助程序转接：正确引用原生参数，直接继承复制的二进制标准句柄，避免 OpenSSH 隐式 ProxyJump 拆分带空格的 -F 路径。子进程先挂起、绑定退出即终止的 Job，再恢复；保留原密码身份和首跳代理。
 
@@ -61,13 +61,32 @@ SSH 必须支持多级跳转。不能仅凭配置解析、跳板机登录成功�
 优先使用隔离回环 SSH 服务器和合成凭据。客户主机只允许用于明确授权的那次测试，不能成为自动回归夹具。交付须准确记录实际测试内容、结果和未验证行为；发布匹配的源码/便携包/证据，安全替换本机程序，并同步维护中英文文档。
 ## Windows 独立开发与版本规范
 
-MyTermWindows 是独立 Windows 项目。路线、配置/数据格式、发布与版本号各自发展；未经明确要求，不检查、同步或对齐其他平台仓库。旧功能对照审查仅作历史记录，不构成当前需求。构建所需翻译均保存在 src/Locales；build/check-locales.ps1 只读取本仓库，不导入其他项目。
+MyTermWindows 是独立 Windows 项目。路线、配置/数据格式、发布与版本号各自发展；未经明确要求，不检查、同步或对齐其他平台仓库。构建所需翻译均保存在 src/Locales；build/check-locales.ps1 只读取本仓库，不导入其他项目。
 
 正式版从 1.0.0 开始，采用“主版本.小版本.补丁版本”，小版本号与补丁号均为 0..12。1.0.12 后为 1.1.0，1.12.12 后为 2.0.0。构建会拒绝超出范围的版本；版本号不跟随任何其他平台。
 
 默认本地 Shell、Cygwin 安装目录和可选 WSL 发行版保存在 AppSettings。复制会话须保留仅对子进程生效的 Cygwin 环境。存在 Cygwin 时用真实内嵌 Shell 回归。WSL 参数/配置测试不代表 Linux 会话已验证；须记录实际可用性，不自动安装发行版或修改系统默认设置。
-主题回归须覆盖深浅色弹窗、跳板编辑中途切换、下拉/列表/滚动条/复选框前景色以及真实菜单操作，不得发布空白截图作为证据。断开远程桌面的渲染开关只用于 --smoke-test/--ssh-integration。交互终端标识在 TerminalEnvironment 统一处理，不改重定向探测；实时授权调整保留已用次数，审批返回后必须重新检查授权。
+主题回归须覆盖真实深浅色弹窗、跳板编辑、下拉/列表/滚动条/复选框及菜单操作。离屏渲染开关仅限组件/SSH 检查，真实界面验收禁用此开关。交互终端标识在 TerminalEnvironment 统一处理，不改重定向探测；实时授权调整保留已用次数，审批返回后必须重新检查授权。
 
-## 当前原生架构（1.1.0）
+## 当前原生架构
 
-参见[原生终端架构与验收](NATIVE-TERMINAL.zh-CN.md)。下文旧版浏览器相关记录只作历史背景，1.1.0 不再发布浏览器渲染器。SSH/Codex 逻辑必须独立于渲染 API。
+参见[原生终端架构与验收](NATIVE-TERMINAL.zh-CN.md)。旧浏览器实现及其专用构建/基准路径已经移除。SSH/Codex 逻辑必须独立于渲染 API。
+
+界面验收清单：[UI-REGRESSION.zh-CN.md](UI-REGRESSION.zh-CN.md)。界面缺陷修复须保留对应状态的失败回归，再验证修复。
+
+## 真实界面回归是发布前必需项
+
+界面修改必须在真实、未锁定的 Windows 桌面上，从用户入口用鼠标、键盘或 UI Automation 走到实际结果。截图正常不代表实际显示和交互正常，不能用截图、离屏渲染、像素计数或直接调用内部函数来宣布界面验收通过。现有 smoke/component 检查不能替代这一步。
+
+严格执行[界面回归与验收要求](UI-REGRESSION.zh-CN.md)：中英文、深浅主题、全部菜单入口和受影响流程均须记录实际操作及断言。GUI 串行运行；确认操作的是测试进程；保留失败、未执行项及原因。只有最终解压包通过后才能替换安装和发布，未验证项目不得表述为已通过。
+
+[Backlog / 后续开发事项](BACKLOG.zh-CN.md)
+
+## 发行顺序
+
+1. 执行 `build/check-native-boundary.ps1`、`build/check-docs.ps1` 与 `build/check-locales.ps1`，按锁文件恢复依赖，发布到干净的一次性目录。
+2. 执行 `build/validate-v1.1.1.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh` 运行隔离真实 SSH 集成。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
+3. 使用 `build/package-v1.1.1.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
+4. 用 `build/install-local.ps1 -SourceDirectory <解压程序目录>` 安装已验证的包，检查固定目录与快捷方式，再向 Windows 仓库发布匹配的源码、便携包、验证材料和 SHA256。
+
+`build.ps1 -Publish` 是立即构建并安装的开发便捷命令，**不会自动验收**，不能代替上述发行流程。GitHub 工作流只构建并上传产物，**不执行真实桌面验收，也不自动证明 GitHub Release 已验证**。升级版本时同步更新带版本号的脚本路径。

@@ -1,42 +1,36 @@
-# Windows 1.1.0：原生终端
+# 原生终端架构
 
-[English](NATIVE-TERMINAL.en.md)
+[English](NATIVE-TERMINAL.en.md) · [开发手册](DEVELOPMENT.zh-CN.md)
 
-MyTerm 保留自己的 WPF 工作台、SSH/SFTP 和 Codex 业务，终端显示改用微软的原生控件。正式程序不再引用 WebView2，不发布网页终端，也不保留浏览器后备模式。用户数据格式和加密凭据不变。
+MyTerm 在微软原生终端控件外维护 WPF 工作台和独立的 SSH/SFTP/Codex 模块，这是唯一维护的渲染路线。用户数据格式及加密凭据与显示层独立。
 
-## 维护边界
+## 模块职责
 
-- `TerminalPane.Native.cs`：会话与原生视图适配、有限输出队列、日志、查找、菜单及设置；不实现文字排版或终端屏幕解析。
-- `NativeTerminalConnection.cs`：微软 `ITerminalConnection` 接口与现有 MyTerm ConPTY 会话之间的薄适配。
-- `NativeTerminalInput.cs`：在原生窗口处理应用快捷键、菜单及剪贴板；普通键盘、输入法和终端鼠标继续交给微软控件。
-- `NativeTerminalAutomation.cs`：通过原生 UI Automation 读取实际屏幕及选择文本，使用单一、有界 MTA 队列；不通过去除 ANSI 的原始日志伪造屏幕。
-- `MainWindow`：标签只切换视图可见性，不销毁并重建终端；SSH、SFTP、转发和 Codex 授权模块继续独立维护。
+| 模块 | 职责 |
+| --- | --- |
+| `TerminalPane.Native.cs` | 视图/会话适配、有界输出队列、日志、查找、菜单和已接入的设置 |
+| `NativeTerminalConnection.cs` | 将 `ITerminalConnection` 适配到 MyTerm ConPTY 进程管理 |
+| `NativeTerminalInput.cs` | 应用快捷键、菜单和剪贴板；普通输入/输入法交给原生控件 |
+| `NativeTerminalAutomation.cs` | 单一有界 MTA 工作线程，通过 UI Automation 读取真实屏幕/选择；不以去除 ANSI 的原始日志冒充屏幕 |
+| `ConPtySession.cs` | 子进程、ConPTY 流、尺寸与生命周期 |
+| `MainWindow` | 标签切换只改变可见性，保持视图挂载；SSH/SFTP/转发/Codex 独立 |
 
-查找栏占用原生视图上方的独立行，避免把 WPF 控件覆盖在 HWND 终端之上。查找使用有界的真实屏幕文本定位并选择；跨物理折行的整段查找仍有限制。原生全选/复制会保留逻辑折行，中文和 emoji 长行已有回归。
+查找栏位于原生 HWND 上方独立的一行，避免覆盖窗口的显示层问题。查找定位实际屏幕文字，跨物理折行的整段查询仍有限制；原生选择/复制保留逻辑折行。
 
-## 依赖和可控性
+## 依赖与升级
 
-固定 `CI.Microsoft.Terminal.Wpf 1.25.260303002` 和 `Microsoft.Windows.Console.ConPTY 1.25.261109001`，依赖散列见 `src/packages.lock.json`。前者是社区重新打包的微软组件，不宣称是正式稳定的嵌入式 SDK。当前原生 DLL 已核对微软 Authenticode 签名；许可证和声明随包保留。
+固定 `CI.Microsoft.Terminal.Wpf 1.25.260303002` 和 `Microsoft.Windows.Console.ConPTY 1.25.261109001`，哈希锁定于 `src/packages.lock.json`。WPF 包是社区重打包，并非完整产品化的微软嵌入 SDK。随包原生 DLL 已核对 Authenticode 签名者为 Microsoft Corporation，许可证及声明随程序发布。
 
-WPF 包原始归档 SHA-256：`3e639a019607432552f8bb3385b51d065ff8cb19608d4c7e17528c9481a10545`。更新该依赖时必须重新验证签名、原生 API、输入法、屏幕读取、生命周期和 SSH 链路。源码构建与升级能力仍需持续维护，不能把一次原型成功等同于没有依赖风险。
+WPF 包 SHA256：`3e639a019607432552f8bb3385b51d065ff8cb19608d4c7e17528c9481a10545`。升级须重查来源/签名、API、输入/输入法、屏幕读取、退出和 SSH 链路。`build/check-native-boundary.ps1` 检查正式源码中的浏览器资源、实现引用及包依赖。
 
-## 实测与验收
+## 支持范围与边界
 
-对照程序在同一 Windows Server 2022 x64/RDP 桌面，以相同窗口尺寸、Consolas 14 和相同 CMD/ConPTY 启动方式运行，每组重复三次。统计整个应用进程树的私有提交内存，包含 WebView2 或 OpenConsole 子进程。
+ANSI 色板、前景/背景、光标色/形状、选择背景、字体/字号及原生拖动/双击选择已经接入。关键词着色、自定义/共享滚动预算、选择/光标文字色、粗体亮色及高级选择/备用屏滚动配置仍禁用并解释。保留旧配置值，但不得宣称生效。日志的行数/文件/保留容量与终端滚动预算是不同机制。
 
-| 会话数 | 原生对照 | 浏览器对照 |
-| --- | --- | --- |
-| 1 | 平均 76.5 MiB | 平均 182.8 MiB |
-| 10 | 平均 191.7 MiB | 平均 522.9 MiB |
+不另造 VT/文字排版引擎，不修改远端输出来伪造未支持的装饰效果。启用新设置前检查上游能力，待办统一记录于[后续开发清单](BACKLOG.zh-CN.md)。
 
-这些是小型对照程序的数据，不是完整 MyTerm 的最终占用，也不代表所有显卡或工作负载。启动读数是进程启动到 Shell 响应标记，不能当作输入延迟或首帧耗时；没有声称测过 GPU、功耗或所有输入法。原始记录在验证材料的 `benchmark-results.json`。
+## 验收
 
-完整程序执行 `--self-test`、`--smoke-test`、`--ssh-integration <当前用户>`。最终发行包须解压到含空格路径后再次运行三组验收。界面覆盖设置、菜单、管理窗口、深浅主题、首次配色、两标签设置、120 行粘贴、4000 行中文、查找/选择、折行复制/缩放、退出尾部排空和实际 Cygwin。SSH 只用隔离回环服务及合成密钥，覆盖正式认证/trzsz/ConPTY/辅助程序、一至三级别名/详细跳板、首跳代理、重连/取消、SFTP 往返及续传、转发、Codex MCP 拒绝/审批/实时额度。
+按[验证说明](VALIDATION.zh-CN.md)执行核心、原生组件、真实桌面 UI Automation/键盘及隔离真实 SSH 回归；最终解压包须验收。当前远程桌面下物理鼠标驱动不可靠，须报告真实输入方式，不能把 UIA 结果写成鼠标覆盖。
 
-原型还验证了安装的 Codex CLI 帮助和空 `CODEX_HOME` 的交互登录界面，没有使用真实登录或提交任务。它不替代完整程序中的代理、SSH 关联和逐次授权验收。
-
-## 已知差异
-
-微软当前控件未开放浏览器版关键词装饰、可调/共享滚动缓冲预算、选择文字色、光标文字色、粗体亮色及高级选择/备用屏滚动配置接口。旧值保留，相关控件禁用并说明；ANSI 配色、原生拖动/双击选择及会话日志容量限制继续可用。暂不通过修改远端输出去伪造这些渲染功能。
-
-中文字符、emoji、原生字符输入已自动验证；中文输入法候选窗、所有 DPI/显卡组合、WSL Linux 实例和所有远端服务器仍需实机覆盖。系统文件选择器和真实用户剪贴板不纳入自动操作。截图来自真实 HWND，纯色空白捕获会拒绝，不能用 WPF 空白子窗口截图证明终端渲染成功。
+截图不能作为界面验收依据，遵守[真实界面回归要求](UI-REGRESSION.zh-CN.md)。系统文件选择器、输入法候选窗、全部 DPI/显卡组合和真实 WSL Linux 会话须有明确实测记录。性能基准应使用可重复工作负载测量完整应用的整个进程树。

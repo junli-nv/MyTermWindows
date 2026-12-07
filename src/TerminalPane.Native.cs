@@ -60,6 +60,8 @@ public sealed class TerminalPane : Grid,IDisposable
     internal string DiagnosticState=>$"native=true, initialized={initialized}, ready={ready}, stopped={stopped}, running={Running}, hwnd={hwnd!=0}, size={ActualWidth}x{ActualHeight}";
     internal bool SearchVisible=>findBar.Visibility==Visibility.Visible;
     internal bool ContextMenuOpenForCheck=>openMenu?.IsOpen==true;
+    internal ContextMenu? ContextMenuForCheck=>openMenu;
+    internal void ShowContextForCheck()=>ShowTerminalMenu();
     internal void CloseContextForCheck(){if(openMenu!=null)openMenu.IsOpen=false;}
     internal string SurfaceBackgroundForCheck=>((SolidColorBrush)Background).Color.ToString();
     internal (string Background,int FontSize)? StartupSnapshot{get;private set;}
