@@ -22,7 +22,7 @@ public sealed record AppSettings
     public TerminalCursor CursorStyle {get;init;}=TerminalCursor.Block;
     public TerminalAppearance Appearance{get;init;}=new(){Preset="nord"};
     public HighlightPreferences Highlighting{get;init;}=new();
-    public TerminalSelection Selection{get;init;}=TerminalSelection.Drag;
+    public TerminalSelection Selection{get;init;}=TerminalSelection.SingleClickWord;
     public AlternateScroll AlternateScroll{get;init;}=AlternateScroll.Fast;
     public bool DisableBell{get;init;}=true;
     public HistoryPreferences History{get;init;}=new();
@@ -42,7 +42,7 @@ public sealed record AppSettings
     public bool CloseOnExit {get;init;}=false;
     public bool CopyOnSelect {get;init;}=true;
     public bool MiddleClickPaste {get;init;}=true;
-    public RightClickAction RightClick {get;init;}=RightClickAction.Menu;
+    public RightClickAction RightClick {get;init;}=RightClickAction.Paste;
     public bool ClipboardShortcuts {get;init;}=true;
     public bool CtrlShiftShortcuts {get;init;}=false;
     public bool WindowsClipboardShortcuts {get;init;}=false;

@@ -1,4 +1,4 @@
-# MyTerm Windows 1.2.6 user guide
+# MyTerm Windows 1.2.7 user guide
 
 [简体中文](README.zh-CN.md) · [Developer guide](docs/DEVELOPMENT.en.md) · [Backlog](docs/BACKLOG.en.md)
 
@@ -18,11 +18,11 @@ The compact native workbench uses a session tree, central terminal and resizable
 
 Menus are **Configuration, Session, Edit, View, Help**. Configuration holds settings, SSH management, Codex configuration/grants and **Exit MyTerm**. Session holds new/edit/test/reconnect, imports/exports, SFTP, forwarding and Close current tab. Help contains Diagnostics and About.
 
-**Configuration → Settings → Language** selects System, Simplified Chinese or English. Language applies and saves immediately, including when you cancel the dialog. Other ordinary preferences require Save. User input, server names, filenames and terminal output remain unchanged.
+**Configuration → Settings → Language** selects System, Simplified Chinese or English. Language applies and saves immediately, including when you cancel the dialog. Mouse actions and Terminal selection/full-screen scrolling/bell settings also apply and save immediately. Other ordinary preferences require Save. User input, server names, filenames and terminal output remain unchanged.
 
 New settings default to Dark, Nord and a hidden toolbar. **View → Toolbar** toggles and saves visibility. **Theme & Fonts** separately controls application theme, terminal light/dark, presets, font and size. Windows application color mode may differ from system/taskbar mode.
 
-The native control supports ANSI palettes, keyword highlighting (including ANSI precedence), configurable scrollback up to 32,700 lines, an estimated shared scrollback budget and bold-bright colors. Selection foreground/cursor text colors and advanced selection/alternate-scroll modes remain disabled; their saved values are preserved. See the [backlog](docs/BACKLOG.en.md).
+The native control supports ANSI palettes, keyword highlighting (including ANSI precedence), configurable scrollback up to 32,700 lines, an estimated shared scrollback budget and bold-bright colors. Selection foreground and cursor text colors remain disabled; their saved values are preserved. See the [backlog](docs/BACKLOG.en.md).
 
 
 The optional toolbar provides new sessions, reconnect, SFTP, Codex access, **Execution grants** and forwarding. Show it with View → Toolbar; it remains hidden by default.
@@ -76,7 +76,7 @@ Local work selects a project and starts/resumes native Codex using `workspace-wr
 
 ## Logs, data and shortcuts
 
-Automatic logging defaults off. Configure global/per-connection policy, compression, line count, file size and total retention. Shared history-memory budgets do not take effect. Logs can contain sensitive output and are not automatically sent to Codex. Manage logs in settings or export current output from the terminal context menu.
+Automatic logging defaults off. Configure global/per-connection policy, compression, line count, file size and total retention. Shared history-memory budgets estimate and divide retained native scrollback; they do not cap total process memory. Logs can contain sensitive output and are not automatically sent to Codex. Manage logs in settings or export current output from the terminal context menu.
 
 | Shortcut | Action |
 | --- | --- |
@@ -130,3 +130,9 @@ Open **Help → Diagnostics** and start a new recording before reproducing the i
 ## Resources with multiple tabs
 
 Idle panes stop polling output; active output uses bounded batches and reusable buffers. Closing tabs releases their native terminal windows immediately. The shared history-memory setting is an estimate for terminal buffers, not a total process-memory cap; Windows shells, SSH helpers and the WPF/runtime base also use memory. The portable package is Windows x64 and retains the standalone .NET/WPF runtime.
+
+## Mouse and terminal selection
+
+Choose **Configuration → Settings → Terminal** for selection, full-screen scrolling and bell behavior; choose **Mouse** for auto-copy, right-click, middle-click and zoom. These choices save immediately, including on Cancel. New preferences use single-click word and right-click Paste; existing choices are preserved. In Single-click word mode, release selects a word/string and double-click selects its logical line. In Double-click word mode, a single click clears, the first double-click selects a word and a later double-click of the same word selects the line. Drag remains character selection; Alt+drag is rectangular. Shift+right-click, Apps and Shift+F10 open the menu. Shift bypasses application mouse reporting for local selection.
+
+Full-screen Fast scroll uses four steps per wheel notch; Pages sends Page Up/Down. Ordinary shell history uses native scrolling; built-in Codex uses Standard. Logical-line recovery in full-screen redraws is conservative: full terminal edge, non-whitespace continuation and matching attributes; visible pane borders limit selection to that pane’s physical row. Borderless same-style panes and full-width hard lines can be ambiguous. See the [interaction review](docs/UX-COMPATIBILITY.en.md).

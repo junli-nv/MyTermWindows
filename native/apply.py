@@ -11,6 +11,8 @@ import sys
 root = Path(__file__).resolve().parent
 source = Path(sys.argv[1]).resolve()
 checks = {
+    'src/terminal/adapter/adaptDispatch.cpp': '08ec2ebffaadc0f4c7470aacb013bf5b46b4c50cd156d8eb49936ef805d0f1ff',
+    'src/buffer/out/textBuffer.cpp': 'dc25f6e18843c2edad5c74ca32a16e376d3c03b227fc2a35cda3735c4b3061ad',
     'src/cascadia/TerminalControl/HwndTerminalAutomationPeer.hpp': '2fdfd43e917cd0db5688b128b72bf054deed63d2d0d790f2368bc3658d057ba1',
     'src/types/ScreenInfoUiaProviderBase.cpp': 'b80e1d0d87b5737144bd2ef3e7a70ae28af83452f8fb20cae8f150f254a64b76',
     'src/cascadia/TerminalControl/HwndTerminal.hpp': '9b081708b2bc8bae8b63b6048a51be8d969cc1313d8378676aab25dbf45a33f7',
@@ -57,17 +59,39 @@ peer_header = replace(peer_header, '    bool _notificationsUnavailable{};', '   
 peer_cpp = originals['src/cascadia/TerminalControl/HwndTerminalAutomationPeer.cpp']
 peer_cpp = replace(peer_cpp, '    if (propertyId == UIA_ClassNamePropertyId)', '    if (propertyId == UIA_HasKeyboardFocusPropertyId)\n    {\n        GUITHREADINFO info{ sizeof(info) };\n        pVariant->vt = VT_BOOL;\n        pVariant->boolVal = GetGUIThreadInfo(GetWindowThreadProcessId(_myTermWindow, nullptr), &info) && info.hwndFocus == _myTermWindow ? VARIANT_TRUE : VARIANT_FALSE;\n    }\n    else if (propertyId == UIA_ClassNamePropertyId)')
 peer_cpp += '\n#include "MyTermUiaFocus.inc"\n'
+cpp = replace(cpp, '            publicTerminal->_singleClickTouchdownPos = std::nullopt;', '            publicTerminal->_myTermSelectionReleased(lParam);\n            publicTerminal->_singleClickTouchdownPos = std::nullopt;')
+start = cpp.index('    // This formula enables the number of clicks')
+end = cpp.index('    this->_renderer->TriggerSelection();', start)
+cpp = cpp[:start] + "    _myTermSelectionStarted(cursorPosition / fontSize, clickCount);\n    if (clickCount == 1)\n    {\n        _terminal->ClearSelection();\n    }\n    _singleClickTouchdownPos = cursorPosition;\n    _lastMouseClickTimestamp = std::chrono::steady_clock::now();\n    _lastMouseClickPos = cursorPosition;\n" + cpp[end:]
 cpp += '\n#include "MyTermKeywords.inc"\n'
+cpp += '\n#include "MyTermMouse.inc"\n'
 core = originals['src/cascadia/TerminalCore/Terminal.hpp']
 core = replace(core, 'public:\n    struct TestDummyMarker', 'public:\n    bool MyTermIsAlternate() const noexcept { return _inAltBuffer(); }\n    struct TestDummyMarker')
 core = replace(core, '    bool MyTermIsAlternate() const noexcept { return _inAltBuffer(); }', '    bool MyTermIsAlternate() const noexcept { return _inAltBuffer(); }\n    HRESULT MyTermSetHistory(int lines) noexcept { _scrollbackLines = std::clamp(lines, 0, 32700); if (_inAltBuffer()) { _deferredResize = _altBufferSize; return S_FALSE; } return UserResize(_mutableViewport.Dimensions()); }')
+core = replace(core, '    bool MyTermIsAlternate() const noexcept', '    const std::wstring& MyTermWordDelimiters() const noexcept { return _wordDelimiters; }\n    void MyTermWordDelimiters(std::wstring_view value) { _wordDelimiters = value; }\n    bool MyTermIsAlternate() const noexcept')
 core_cpp = originals['src/cascadia/TerminalCore/Terminal.cpp']
 core_cpp = replace(core_cpp, '    if (viewportSize == oldDimensions)', '    if (viewportSize == oldDimensions && (_inAltBuffer() || _mainBuffer->GetSize().Height() == std::clamp(viewportSize.height + _scrollbackLines, 1, SHRT_MAX)))')
 for relative, data in [('src/cascadia/TerminalControl/HwndTerminal.hpp', header), ('src/cascadia/TerminalControl/HwndTerminal.cpp', cpp), ('src/cascadia/TerminalCore/Terminal.hpp', core), ('src/cascadia/TerminalCore/Terminal.cpp', core_cpp)]:
     (source / relative).write_text(data, encoding='utf-8')
-for name in ['MyTermKeywordDeclarations.inc', 'MyTermKeywords.inc', 'MyTermUiaFocus.inc']:
+for name in ['MyTermKeywordDeclarations.inc', 'MyTermKeywords.inc', 'MyTermMouse.inc', 'MyTermUiaFocus.inc']:
     shutil.copy2(root / name, source / 'src/cascadia/TerminalControl' / name)
 for name, data in [('HwndTerminal', cpp), ('HwndTerminalAutomationPeer', peer_cpp)]:
     data = replace(data, '#include "pch.h"', '#include "MyTermNativePch.h"')
     (source / ('src/cascadia/TerminalControl/MyTerm' + name + '.cpp')).write_text(data, encoding='utf-8')
 print('Applied MyTerm keyword/search extensions to verified upstream source.')
+
+# Match the delimiter check already used by native forward word expansion.
+# Without it, a word at column zero incorporates a preceding wrapped space.
+text_buffer = originals['src/buffer/out/textBuffer.cpp']
+start = text_buffer.index('til::point TextBuffer::_GetDelimiterClassRunStart(')
+end = text_buffer.index('til::point TextBuffer::_GetDelimiterClassRunEnd(', start)
+part = text_buffer[start:end]
+part = replace(part, 'if (!row.WasWrapForced())', 'if (!row.WasWrapForced() || _GetDelimiterClassAt({ bufferSize.RightInclusive(), nextPos.y }, wordDelimiters) != initialDelimClass)')
+text_buffer = text_buffer[:start] + part + text_buffer[end:]
+(source / 'src/buffer/out/textBuffer.cpp').write_text(text_buffer, encoding='utf-8')
+
+# A complete row overwritten before an explicit cursor move did not wrap.
+# Retaining its old wrap flag merges unrelated tmux records after redraw.
+adapter = originals['src/terminal/adapter/adaptDispatch.cpp']
+adapter = replace(adapter, '    // Finally, attempt to set the adjusted cursor position back into the console.', '    if (cursor.GetDelayEOLWrap() && row != cursorPosition.y)\n    {\n        page.Buffer().GetMutableRowByOffset(cursorPosition.y).SetWrapForced(false);\n    }\n\n    // Finally, attempt to set the adjusted cursor position back into the console.')
+(source / 'src/terminal/adapter/adaptDispatch.cpp').write_text(adapter, encoding='utf-8')

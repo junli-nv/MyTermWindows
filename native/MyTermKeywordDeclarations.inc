@@ -4,6 +4,14 @@ public:
     void MyTermRefreshKeywords();
     HRESULT MyTermFind(LPCWSTR query, uint32_t flags, int* count, int* current);
     HRESULT MyTermConfigure(int history, bool brightBold);
+    HRESULT MyTermConfigureMouse(int selection, int scrolling, bool disableBell);
+    bool MyTermWheel(WPARAM wParam, LPARAM lParam);
+    const wchar_t* MyTermSelectionText();
+    void MyTermClearSelection() { _ClearSelection(); }
+    void _myTermSelectionReleased(LPARAM lParam);
+    void _myTermSelectLine(til::point cell);
+    void _myTermSelectionStarted(til::point cell, unsigned int clicks);
+
 private:
     struct MyTermRule { std::wstring term; COLORREF color; uint32_t flags; };
     struct MyTermOriginal { int row; int column; TextAttribute attributes; };
@@ -13,6 +21,12 @@ private:
     uint32_t _myTermOptions{};
     int _myTermViewportTop{ -1 };
     Search _myTermSearch;
+    int _myTermSelectionMode{ 1 }, _myTermScrollMode{}, _myTermWheelRemainder{};
+    bool _myTermDisableBell{ true }, _myTermMouseConfigured{}, _myTermWordSelected{}, _myTermRepeatWord{};
+    std::wstring _myTermOriginalDelimiters;
+    bool _myTermLogicalLineSelected{};
+    til::point _myTermLineStart{}, _myTermLineEnd{};
+
     void _myTermRestore();
     void _myTermDecorate();
 public:

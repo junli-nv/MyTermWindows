@@ -1,0 +1,4 @@
+Real pointer, selection and receiver bytes regression
+PASS actual raw mouse receiver starts
+BYTES expected=4D4F5553455F4F4E4345 actual=4D4F5553455F4F4E43454D4F5553455F4F4E4345
+FAIL one physical right-click pastes exactly once without selection

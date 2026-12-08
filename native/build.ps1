@@ -46,6 +46,6 @@ if($dll.Count -ne 1){throw 'Expected exactly one compiled native control'}
 $output=Join-Path $cache 'output';New-Item -ItemType Directory -Path $output -Force | Out-Null
 Copy-Item -LiteralPath $dll[0].FullName -Destination $output
 Copy-Item -LiteralPath (Join-Path $source 'bin\x64\Release\MyTerm.UiaProbe.exe') -Destination $output
-$metadata=[ordered]@{upstream='https://github.com/microsoft/terminal';revision=$revision;sourceArchiveSha256=$archiveHash;nativeApi=1;sha256=(Get-FileHash -LiteralPath $dll[0].FullName -Algorithm SHA256).Hash.ToLower();uiaProbeSha256=(Get-FileHash -LiteralPath (Join-Path $output 'MyTerm.UiaProbe.exe') -Algorithm SHA256).Hash.ToLower();builder='MyTermWindows';authenticode='Not Microsoft-signed; project-built MIT-licensed extension'}
+$metadata=[ordered]@{upstream='https://github.com/microsoft/terminal';revision=$revision;sourceArchiveSha256=$archiveHash;nativeApi=2;sha256=(Get-FileHash -LiteralPath $dll[0].FullName -Algorithm SHA256).Hash.ToLower();uiaProbeSha256=(Get-FileHash -LiteralPath (Join-Path $output 'MyTerm.UiaProbe.exe') -Algorithm SHA256).Hash.ToLower();builder='MyTermWindows';authenticode='Not Microsoft-signed; project-built MIT-licensed extension'}
 [IO.File]::WriteAllText((Join-Path $output 'native-engine-info.json'),($metadata|ConvertTo-Json),(New-Object Text.UTF8Encoding($false)))
 Write-Output ('Native component ready: '+$output)

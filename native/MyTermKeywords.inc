@@ -129,7 +129,7 @@ void HwndTerminal::MyTermRefreshKeywords()
     }
 }
 
-extern "C" __declspec(dllexport) uint32_t __stdcall MyTermNativeApiVersion() { return 1; }
+extern "C" __declspec(dllexport) uint32_t __stdcall MyTermNativeApiVersion() { return 2; }
 extern "C" __declspec(dllexport) HRESULT __stdcall MyTermSetKeywordRules(void* terminal, const wchar_t* const* terms, const uint32_t* colors, const uint32_t* flags, uint32_t count, uint32_t options)
 try { RETURN_HR_IF_NULL(E_INVALIDARG, terminal); return static_cast<HwndTerminal*>(terminal)->MyTermSetRules(terms, colors, flags, count, options); } CATCH_RETURN()
 extern "C" __declspec(dllexport) HRESULT __stdcall MyTermRefreshKeywords(void* terminal)

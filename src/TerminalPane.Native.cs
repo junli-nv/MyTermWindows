@@ -104,7 +104,7 @@ public sealed class TerminalPane : Grid,IDisposable
     private void Start()
     {
         if(disposed||session.IsRunning||stopped)return;
-        try{ApplySettings();var launch=remote?TrzszSupport.Wrap(executable,arguments):(executable,arguments);session.Start(launch.Item1,launch.Item2,workingDirectory,environment,Math.Max(2,terminal.Columns),Math.Max(1,terminal.Rows));status("会话运行中 · 选中即复制 · 中键粘贴 · 右键菜单");RecordDiagnostic(DiagnosticEvent.SessionStarted);Started?.Invoke();}
+        try{ApplySettings();var launch=remote?TrzszSupport.Wrap(executable,arguments):(executable,arguments);session.Start(launch.Item1,launch.Item2,workingDirectory,environment,Math.Max(2,terminal.Columns),Math.Max(1,terminal.Rows));status("会话运行中");RecordDiagnostic(DiagnosticEvent.SessionStarted);Started?.Invoke();}
         catch(Exception e){FailInitialization(e);}
     }
     private void FailInitialization(Exception error){stopped=true;InitializationError=error.ToString();status("终端初始化失败："+error.Message);var note=new TextBlock{Text=L10n.T("终端初始化失败：")+error.Message,Margin=new Thickness(20),TextWrapping=TextWrapping.Wrap};note.SetResourceReference(TextBlock.ForegroundProperty,"TextBrush");SetRow(note,1);Children.Add(note);ProcessExited?.Invoke(-1);}
@@ -123,7 +123,7 @@ public sealed class TerminalPane : Grid,IDisposable
             appliedNativeTheme=themeKey;
         }
         extensions?.Apply(settings.Highlighting,remote);
-        extensions?.Configure();
+        extensions?.Configure();extensions?.ConfigureMouse(settings,codex);
         string cursor="\x1b]12;"+palette["cursor"]+"\x07\x1b[?12"+(settings.CursorBlink?"h":"l");if(cursor!=appliedCursor){connection.Output(cursor);appliedCursor=cursor;}
         if(scrollbar!=null)scrollbar.Visibility=settings.ShowScrollbar?Visibility.Visible:Visibility.Collapsed;
         bool logEnabled=!stopped&&(logging==SessionLogging.Always||logging==SessionLogging.FollowGlobal&&settings.History.Enabled);
@@ -173,14 +173,14 @@ foreach(Match match in Regex.Matches(all,"\x1b\\[\\?([0-9;]+)([hl])"))foreach(st
     public void SendInput(string text)=>QueueInput(text);
     private void SubmitUserControl(string text){if(QueueInput(text))UserInputSubmitted?.Invoke(text,false);}
     public void FocusTerminal(){if(ready&&!disposed&&IsVisible&&!SearchVisible&&Window.GetWindow(this)?.IsActive==true&&Mouse.Captured==null){terminal.Focus();NativeTerminalInput.Focus(hwnd);}}
-    public async void Copy(){try{if(ready&&!disposed){string text=terminal.GetSelectedText();if(text.Length>0)await ClipboardAccess.SetText(text);}}catch(Exception e){status(e.Message);}}
+    public async void Copy(){try{if(ready&&!disposed){string text=extensions?.SelectionText()??terminal.GetSelectedText();if(text.Length>0)await ClipboardAccess.SetText(text);}}catch(Exception e){status(e.Message);}}
     public async void Paste(){try{if(ready&&!disposed)await PasteText(await ClipboardAccess.GetText());}catch(Exception e){status("无法粘贴："+e.Message);}}
     public Task PasteText(string text)=>PasteCore(text,true);
     internal void PasteFromBroadcast(string text)=>_=PasteCore(text,false);
-    private Task PasteCore(string text,bool broadcast){string original=text;if(text.Length>8*1024*1024)throw new ArgumentException("单次粘贴最多 8M 个字符，请分段粘贴。");text=text.Replace("\r\n","\r").Replace('\n','\r');if(modes.Contains(2004))text="\x1b[200~"+text.Replace("\x1b[201~","")+"\x1b[201~";bool accepted=QueueInput(text);if(accepted&&broadcast)UserInputSubmitted?.Invoke(original,true);if(broadcast)FocusTerminal();return Task.CompletedTask;}
+    private Task PasteCore(string text,bool broadcast){string original=text;if(text.Length>8*1024*1024)throw new ArgumentException("单次粘贴最多 8M 个字符，请分段粘贴。");text=text.Replace("\r\n","\r").Replace('\n','\r');if(modes.Contains(2004))text="\x1b[200~"+text.Replace("\x1b[201~","")+"\x1b[201~";extensions?.ClearSelection();bool accepted=QueueInput(text);if(accepted&&broadcast)UserInputSubmitted?.Invoke(original,true);if(broadcast)FocusTerminal();return Task.CompletedTask;}
     public Task<string?> ReadDirectory()=>Task.FromResult(currentDirectory);
     public async Task<string> ReadScreen(){if(!ready||disposed)return "";var text=await NativeTerminalAutomation.Read(hwnd,4*1024*1024);return string.Join('\n',text.Replace("\r\n","\n").Split('\n').Select(line=>line.TrimEnd(' ')));}
-    internal Task<string> SelectedTextForCheck()=>Task.FromResult(terminal.GetSelectedText());
+    internal Task<string> SelectedTextForCheck()=>Task.FromResult(extensions?.SelectionText()??terminal.GetSelectedText());
     internal Task SelectForCheck(string text)=>NativeTerminalAutomation.Select(hwnd,text);
     internal Task SelectAllForCheck()=>NativeTerminalAutomation.SelectAll(hwnd);
     internal void RenderForCheck(string text)=>connection.Output(text);
@@ -205,10 +205,15 @@ foreach(Match match in Regex.Matches(all,"\x1b\\[\\?([0-9;]+)([hl])"))foreach(st
     {
         if(disposed)return false;if(message is 0x7 or 0x8)RecordDiagnostic(message==0x7?DiagnosticEvent.Focus:DiagnosticEvent.Blur);if(message is 0x20A or 0x20E)RecordDiagnostic(DiagnosticEvent.Scroll);if(message==0x7)Activated?.Invoke();var settings=SettingsStore.Current;bool ctrl=NativeTerminalInput.Down(0x11),shift=NativeTerminalInput.Down(0x10),alt=NativeTerminalInput.Down(0x12);
         if(message is 0x100 or 0x104){string? action=KeyAction(w.ToInt32(),ctrl,shift,alt,settings);if(w.ToInt32()==0xBC)DesktopInput.Trace?.Invoke($"NATIVE COMMA ctrl={ctrl}, shift={shift}, alt={alt}, action={action}");if(action==null)return false;Dispatcher.BeginInvoke(()=>RunAction(action));return true;}
-        if(message is 0x205 or 0x7B&&(!ApplicationMouse||shift)){Dispatcher.BeginInvoke(()=>{if(settings.RightClick==RightClickAction.Paste&&!shift)Paste();else if(settings.RightClick==RightClickAction.Enter&&!shift)QueueInput("\r");else ShowTerminalMenu();});return true;}
+        // MyTerm owns the entire configured right-click gesture. The upstream
+        // control otherwise copies/pastes on DOWN, before our action on UP.
+        if(message is 0x204 or 0x206){Dispatcher.BeginInvoke(()=>{if(settings.RightClick==RightClickAction.Paste&&!shift)Paste();else if(settings.RightClick==RightClickAction.Enter&&!shift)QueueInput("\r");else ShowTerminalMenu();});return true;}
+        if(message==0x205)return true;
+        if(message==0x7B){if(l.ToInt64()==-1)Dispatcher.BeginInvoke(()=>ShowTerminalMenu(true));return true;}
         if(message==0x208&&(!ApplicationMouse||shift)){Dispatcher.BeginInvoke(()=>{if(ctrl&&settings.ZoomMouse)Zoom(0);else if(shift)Copy();else if(settings.MiddleClickPaste)Paste();});return true;}
         if(message==0x202&&settings.CopyOnSelect&&(!ApplicationMouse||shift))Dispatcher.BeginInvoke(Copy);
         if(message==0x20A&&ctrl&&settings.ZoomMouse){int delta=(short)((w.ToInt64()>>16)&0xffff);Dispatcher.BeginInvoke(()=>Zoom(delta>0?1:-1));return true;}
+        if(message==0x20A&&!ctrl&&!shift&&!alt&&extensions?.Wheel(w,l)==true)return true;
         return false;
     }
     private async void RunAction(string action)

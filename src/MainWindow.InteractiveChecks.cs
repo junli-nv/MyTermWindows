@@ -9,7 +9,7 @@ public sealed partial class MainWindow
 {
     private async Task InteractiveWalkthrough()
     {
-        string report=Path.Combine(AppContext.BaseDirectory,"interactive-ui-result.txt");
+        string report=Path.Combine(AppContext.BaseDirectory,Environment.GetCommandLineArgs().Contains("--mouse-ui-test")?"mouse-ui-result.txt":Environment.GetCommandLineArgs().Contains("--tmux-ui-test")?"tmux-ui-result.txt":"interactive-ui-result.txt");
         File.WriteAllText(report,$"BUILD {Environment.ProcessPath} {GetType().Assembly.GetName().Version}\nINPUT {(Environment.GetCommandLineArgs().Contains("--uia-input")?"Windows UI Automation + real keyboard":"Windows SendInput mouse + keyboard")}\n");
         DesktopInput.Trace=text=>File.AppendAllText(report,text+"\n");
         System.Windows.Input.InputManager.Current.PreProcessInput+=(_,e)=>{if(e.StagingItem.Input is System.Windows.Input.KeyEventArgs key&&key.RoutedEvent==System.Windows.Input.Keyboard.PreviewKeyDownEvent)File.AppendAllText(report,$"KEY {key.Key} system={key.SystemKey} focus={System.Windows.Input.Keyboard.FocusedElement?.GetType().Name} modifiers={System.Windows.Input.Keyboard.Modifiers}\n");};
@@ -60,6 +60,8 @@ public sealed partial class MainWindow
             if(Environment.GetCommandLineArgs().Contains("--management-ui-test")){foreach(var theme in new[]{AppTheme.Dark,AppTheme.Light})foreach(var language in new[]{InterfaceLanguage.Chinese,InterfaceLanguage.English}){SettingsStore.Save(SettingsStore.Current with{Theme=theme,Language=language});await CheckManagementInteractions(Assert,$"{theme}/{language}");}SettingsStore.Save(SettingsStore.Current with{ConfirmClose=false});Pass("management walkthrough complete");Application.Current.Shutdown();return;}
             if(Environment.GetCommandLineArgs().Contains("--interop-ui-test")||Environment.GetCommandLineArgs().Contains("--popup-ui-test")){await CheckInteropInteractions(Assert);SettingsStore.Save(SettingsStore.Current with{ConfirmClose=false});Pass("interop walkthrough complete");Application.Current.Shutdown();return;}
             if(Environment.GetCommandLineArgs().Contains("--workspace-interop-ui-test")){await CheckWorkspaceInteractions();await CheckInteropInteractions(Assert);SettingsStore.Save(SettingsStore.Current with{ConfirmClose=false});Pass("workspace interop walkthrough complete");Application.Current.Shutdown();return;}
+            if(Environment.GetCommandLineArgs().Contains("--tmux-ui-test")){await TmuxDesktopCheck.Run(this,Assert);SettingsStore.Save(SettingsStore.Current with{ConfirmClose=false});Pass("focused tmux walkthrough complete");Application.Current.Shutdown();return;}
+            if(Environment.GetCommandLineArgs().Contains("--mouse-ui-test")){await CheckMouseInteractions(Assert);SettingsStore.Save(SettingsStore.Current with{ConfirmClose=false});Pass("focused mouse walkthrough complete");Application.Current.Shutdown();return;}
             if(Environment.GetCommandLineArgs().Contains("--native-extension-ui-test")){await CheckNativeExtensionInteractions();SettingsStore.Save(SettingsStore.Current with{ConfirmClose=false});Pass("focused native extension walkthrough complete");Application.Current.Shutdown();return;}
             await CheckWorkspaceInteractions();
             await CheckInteropInteractions(Assert);

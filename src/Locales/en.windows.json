@@ -529,5 +529,13 @@
   "直接逐级添加并配置主机、账号、端口与认证，按列表顺序连接；也可选用已保存跳板。高级别名路径与逐级配置二选一。": "Add hops directly with individual host, user, port and authentication settings, or select saved hops. Connections follow list order. Detailed hops and advanced alias paths are mutually exclusive.",
   "高级：ProxyJump 别名路径": "Advanced: ProxyJump alias path",
   "逐级配置将替换高级别名路径。继续？": "Detailed hops will replace the advanced alias path. Continue?",
-  "跳板链": "Jump chain"
+  "跳板链": "Jump chain",
+  "会话运行中": "Session running",
+  "单击选词：松开单击选中词或字符串，双击选中包含折行的完整逻辑行。双击选词：单击清除选区，首次双击选词，再次双击同一词选整行。拖动始终按字符选择；Alt+拖动为矩形。": "Single-click word: release selects a word or string; double-click selects its complete logical line, including wraps. Double-click word: single click clears; first double-click selects a word; double-click the same word again for its line. Drag selects characters; Alt+drag selects a rectangle.",
+  "右键、自动复制、中键和缩放设置立即应用并保存。": "Right-click, auto-copy, middle-click and zoom choices apply and save immediately.",
+  "右键始终按所选动作执行一次；Shift+右键打开菜单。远端接管左键时，按住 Shift 可本地选择。": "Right-click performs the selected action once. Shift+right-click opens the menu. Hold Shift for local selection when the remote application owns the left button.",
+  "快速模式为标准滚动的 4 倍，按页模式发送 Page Up / Page Down；普通 Shell 历史不变，内置 Codex 始终标准滚动。": "Fast mode scrolls 4 times as far; Pages sends Page Up / Page Down. Ordinary shell history is unchanged; built-in Codex always uses standard scrolling.",
+  "拖动选择（原生）": "Drag selection (native)",
+  "选择、全屏滚动和响铃设置立即应用并保存。": "Selection, full-screen scrolling and bell settings apply and save immediately.",
+  "当前原生组件不含鼠标行为扩展；已有设置保留。": "This native component has no mouse behavior extension; saved choices are preserved."
 }

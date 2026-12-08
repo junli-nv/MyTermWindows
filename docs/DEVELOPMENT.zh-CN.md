@@ -9,13 +9,13 @@
 ```powershell
 ./native/build.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.6
-./build/package-v1.2.6.ps1 -Phase App
-Expand-Archive dist/MyTermWindows-v1.2.6-win-x64.zip "dist/Verified MyTerm 1.2.6"
-./build/validate-v1.2.6.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.6/MyTermWindows"
-./build/validate-v1.2.6.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.6/MyTermWindows" -Ssh
-./build/package-v1.2.6.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.6/MyTermWindows"
-./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.6/MyTermWindows"
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.7
+./build/package-v1.2.7.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v1.2.7-win-x64.zip "dist/Verified MyTerm 1.2.7"
+./build/validate-v1.2.7.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.7/MyTermWindows"
+./build/validate-v1.2.7.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.7/MyTermWindows" -Ssh
+./build/package-v1.2.7.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.7/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.7/MyTermWindows"
 ./run.ps1
 ```
 
@@ -91,8 +91,8 @@ MyTermWindows 是独立 Windows 项目。路线、配置/数据格式、发布�
 ## 发行顺序
 
 1. 执行 `build/check-native-boundary.ps1`、`build/check-docs.ps1` 与 `build/check-locales.ps1`，按锁文件恢复依赖，发布到干净的一次性目录。
-2. 执行 `build/validate-v1.2.6.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh` 运行隔离真实 SSH 集成。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
-3. 使用 `build/package-v1.2.6.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
+2. 执行 `build/validate-v1.2.7.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh` 运行隔离真实 SSH 集成。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
+3. 使用 `build/package-v1.2.7.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
 4. 用 `build/install-local.ps1 -SourceDirectory <解压程序目录>` 安装已验证的包，检查固定目录与快捷方式，再向 Windows 仓库发布匹配的源码、便携包、验证材料和 SHA256。
 
 `build.ps1 -Publish` 构建候选包，优先使用 `tools/dotnet/dotnet.exe`。最终解压包完成验收后，再执行 `build/install-local.ps1 -SourceDirectory <解压目录>` 更新本机；安装暂存文件并保留上一版，固定快捷方式指向 `dist/MyTermWindows/MyTerm.Windows.exe`。正在运行的 SSH 会话不会被自动结束；AppData 配置独立于程序更新。
@@ -166,3 +166,11 @@ SFTP 文件操作集中在右键菜单，保留“更多操作”入口。删除
 
 
 原生查找栏展开后须先完成布局，再将焦点交给查询框；回归等待实际 HWND 焦点离开终端，并核对完整 Unicode 查询进入编辑框后才按 Enter，再验证原生跨行查找/复制和返回真实 Shell 命令。查询误发到 Shell 不得算通过。
+
+### 鼠标与 tmux 验收
+
+原生 API 2 接管完整右键动作，禁止原生按下和应用松开各粘贴一次；读取剪贴板内容时保留原生选区。鼠标/选择/滚动/响铃选项通过真实界面立即应用。执行 `build/prepare-tmux-fixture.ps1` 准备固定版本的测试专用 tmux 3.7b（Cygwin 标为测试包）、libevent 和 ncurses，不随应用发行；需有 Cygwin script/zstd 和 Python。用例通过原始 PTY 字节桥运行，隔离 HOME/socket/配置，并针对 Cygwin 的 UTF-16 emoji 转换使用测试专用 U+D83D=2 宽度设置；不改用户 tmux 配置，也不能证明全部 Cygwin Unicode 组合通过。
+
+最终解压包加完整交互 smoke 参数，分别串行运行 `--mouse-ui-test` 和 `--tmux-ui-test`。鼠标覆盖四种主题/语言、真实拖选、重复右键、准确的括号 Unicode 字节、两种选择方式、关闭自动复制/中键/缩放、菜单/回车、标准/快速/按页及应用鼠标/Shift 选择。tmux 须核对真实模式/滚动/光标变化，连续两次上翻页、下翻页和逐行导航后按独立已知记录核对复制内容，再输入真实 Shell 命令。画面未变、截图或属性正确不能算通过；保留重复粘贴复现。
+
+选择使用微软已有单元格缓冲区和选择接口。全屏恢复只拼接占满整屏、非空白连续且属性相同的文字，出现可见窗格竖边框则限制为该窗格物理行，不另造渲染器或 VT 解析器。同样式无边框窗格、占满整屏的硬换行仍有歧义。特殊 Unicode 空白、实际音频设备响铃、触控板及完整输入法/DPI/GPU/多屏仍须另验。

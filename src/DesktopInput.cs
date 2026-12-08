@@ -1,3 +1,4 @@
+using System.Windows.Automation.Text;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -24,15 +25,15 @@ internal static class DesktopInput
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hwnd);
     internal static async Task Activate(Window window){var hwnd=new WindowInteropHelper(window).Handle;SetForegroundWindow(hwnd);await Task.Run(()=>AutomationElement.FromHandle(hwnd).SetFocus());await Task.Delay(200);Own(GetForegroundWindow());}
     internal static async Task Minimize(Window window){var hwnd=new WindowInteropHelper(window).Handle;Own(hwnd);await Task.Run(()=>((WindowPattern)AutomationElement.FromHandle(hwnd).GetCurrentPattern(WindowPattern.Pattern)).SetWindowVisualState(WindowVisualState.Minimized));await Task.Delay(140);}
-    internal static async Task Reveal(Window window,FrameworkElement target)
+    internal static async Task Reveal(Window window,FrameworkElement target,string scrollName="profileScroll")
     {
         var hwnd=new WindowInteropHelper(window).Handle;Own(hwnd);string controlName=target.Name;
         await Task.Run(()=>{
             var root=AutomationElement.FromHandle(hwnd);
-            var scroller=root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"profileScroll"));
+            var scroller=root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,scrollName));
             var scroll=(ScrollPattern)scroller.GetCurrentPattern(ScrollPattern.Pattern);
             for(int percent=0;percent<=100;percent+=4){
-                scroll.SetScrollPercent(ScrollPattern.NoScroll,percent);Thread.Sleep(30);
+                if(scroll.Current.VerticallyScrollable)scroll.SetScrollPercent(ScrollPattern.NoScroll,percent);Thread.Sleep(30);
                 var item=root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,controlName));
                 if(item!=null&&!item.Current.IsOffscreen){var b=item.Current.BoundingRectangle;var v=scroller.Current.BoundingRectangle;if(b.Top>=v.Top+2&&b.Bottom<=v.Bottom-2)return;}
             }
@@ -138,7 +139,33 @@ internal static class DesktopInput
         var to=destination.PointToScreen(new System.Windows.Point(Math.Min(65,destination.ActualWidth/2),destination.ActualHeight/2));
         await DragPoints(from,to);
     }
-    private static async Task DragPoints(System.Windows.Point from,System.Windows.Point to)
+    internal static async Task ClickNativeText(TerminalPane pane,string text,int count=1,int? characterOffset=null)
+    {
+        var rects=await NativeTerminalAutomation.Run(()=>{var pattern=(TextPattern)AutomationElement.FromHandle(pane.NativeHandleForCheck).GetCurrentPattern(TextPattern.Pattern);var range=pattern.DocumentRange.FindText(text,false,false)??throw new Exception("Native click text missing");if(characterOffset is int offset){range.MoveEndpointByUnit(TextPatternRangeEndpoint.End,TextUnit.Character,offset+1-text.Length);range.MoveEndpointByUnit(TextPatternRangeEndpoint.Start,TextUnit.Character,offset);}return range.GetBoundingRectangles();});
+        if(rects.Length==0)throw new Exception("Native click text is not visible");var rect=rects[0];double px=rect.Left+rect.Width/(characterOffset.HasValue?4:2),py=rect.Top+rect.Height/2;Own(GetForegroundWindow());Own(WindowFromPoint(new Point{x=(int)px,y=(int)py}));
+        int x=(int)Math.Round((px-GetSystemMetrics(76))*65535/Math.Max(1,GetSystemMetrics(78)-1)),y=(int)Math.Round((py-GetSystemMetrics(77))*65535/Math.Max(1,GetSystemMetrics(79)-1));
+        for(int i=0;i<count;i++){Send(new Input{payload=new Payload{mouse=new Mouse{x=x,y=y,flags=0xC001}}},new Input{payload=new Payload{mouse=new Mouse{flags=2}}},new Input{payload=new Payload{mouse=new Mouse{flags=4}}});await Task.Delay(65);}await Task.Delay(160);
+    }
+    internal static async Task SelectNativeText(TerminalPane pane,string text,int preClicks=0)
+    {
+        var hwnd=pane.NativeHandleForCheck;
+        var bounds=await NativeTerminalAutomation.Run(()=>{var pattern=(TextPattern)AutomationElement.FromHandle(hwnd).GetCurrentPattern(TextPattern.Pattern);var range=pattern.DocumentRange.FindText(text,false,false)??throw new Exception("Visible selection text is missing");return range.GetBoundingRectangles();});
+        if(bounds.Length!=1||bounds[0].Width<text.Length)throw new Exception("Selection fixture must occupy one visible physical row");
+        var rect=bounds[0];await DragPoints(new System.Windows.Point(rect.Left+1,rect.Top+rect.Height/2),new System.Windows.Point(rect.Right-1,rect.Top+rect.Height/2),preClicks);
+    }
+    internal static async Task Modifiers(Func<Task> action,params ushort[] keys)
+    {
+        Input Event(ushort key,bool up)=>new(){type=1,payload=new Payload{key=new Key{vk=key,scan=(ushort)MapVirtualKey(key,0),flags=8u|(up?2u:0u)}}};
+        Send(keys.Select(k=>Event(k,false)).ToArray());
+        try{await Task.Delay(60);await action();}finally{var releases=keys.Reverse().Select(k=>Event(k,true)).ToArray();SendInput((uint)releases.Length,releases,Marshal.SizeOf<Input>());await Task.Delay(60);}
+    }
+    internal static async Task MiddleClick(FrameworkElement target)
+    {
+        var p=target.PointToScreen(new System.Windows.Point(Math.Min(70,target.ActualWidth/2),target.ActualHeight/2));Own(GetForegroundWindow());Own(WindowFromPoint(new Point{x=(int)p.X,y=(int)p.Y}));
+        int x=(int)Math.Round((p.X-GetSystemMetrics(76))*65535/Math.Max(1,GetSystemMetrics(78)-1)),y=(int)Math.Round((p.Y-GetSystemMetrics(77))*65535/Math.Max(1,GetSystemMetrics(79)-1));
+        Send(new Input{payload=new Payload{mouse=new Mouse{x=x,y=y,flags=0xC001}}},new Input{payload=new Payload{mouse=new Mouse{flags=0x20}}},new Input{payload=new Payload{mouse=new Mouse{flags=0x40}}});await Task.Delay(140);
+    }
+    private static async Task DragPoints(System.Windows.Point from,System.Windows.Point to,int preClicks=0)
     {
         int left=GetSystemMetrics(76),top=GetSystemMetrics(77),width=GetSystemMetrics(78),height=GetSystemMetrics(79);
         Input Move(double x,double y)=>new(){payload=new Payload{mouse=new Mouse{x=(int)Math.Round((x-left)*65535/Math.Max(1,width-1)),y=(int)Math.Round((y-top)*65535/Math.Max(1,height-1)),flags=0xC001}}};
@@ -146,6 +173,7 @@ internal static class DesktopInput
         await Task.Run(async()=>{
             bool down=false;
             try{
+                for(int n=0;n<preClicks;n++){Send(Move(from.X,from.Y),new Input{payload=new Payload{mouse=new Mouse{flags=2}}},new Input{payload=new Payload{mouse=new Mouse{flags=4}}});await Task.Delay(65);}
                 Send(Move(from.X,from.Y));await Task.Delay(100);Send(Move(from.X,from.Y),new Input{payload=new Payload{mouse=new Mouse{flags=2}}});down=true;
                 for(int i=1;i<=24;i++){await Task.Delay(25);Send(Move(from.X+(to.X-from.X)*i/24,from.Y+(to.Y-from.Y)*i/24));}
                 await Task.Delay(400);Send(Move(to.X,to.Y),new Input{payload=new Payload{mouse=new Mouse{flags=4}}});down=false;

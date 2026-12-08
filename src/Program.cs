@@ -11,6 +11,8 @@ public static class Program
         if(args.Length==1&&args[0]=="--myterm-mcp")return CodexMcp.Run();
         if(args.Length==2&&args[0]=="--input-fixture")return InputFixture.Run(int.Parse(args[1]));
         if(args.Length==2&&args[0]=="--keyboard-fixture")return InputFixture.RunKeyboard(args[1]);
+        if(args.Length==2&&args[0]=="--mouse-fixture")return InputFixture.RunMouse(args[1]);
+        if(args.Length==2&&args[0]=="--pty-fixture")return InputFixture.RunPty(args[1]);
         // A GUI app launched by dotnet/SSH must not pass the caller's redirected handles into ConPTY children.
         FreeConsole();
         SetStdHandle(-10,IntPtr.Zero);SetStdHandle(-11,IntPtr.Zero);SetStdHandle(-12,IntPtr.Zero);
@@ -24,7 +26,7 @@ public static class Program
         if(args.Contains("--self-test"))return CoreChecks.Run();
         if(args.Contains("--codex-mcp-live-test"))return CodexMcpLiveCheck.Run();
         Environment.SetEnvironmentVariable("PATH",Path.Combine(Environment.SystemDirectory,"OpenSSH")+";"+Environment.GetEnvironmentVariable("PATH"));
-        using var watchdog=args.Contains("--smoke-test")?new System.Threading.Timer(_=>{File.AppendAllText(Path.Combine(AppContext.BaseDirectory,interactive?"interactive-ui-result.txt":"smoke-result.txt"),"\nFAIL process watchdog expired");Environment.Exit(124);},null,interactive?480000:40000,Timeout.Infinite):null;
+        using var watchdog=args.Contains("--smoke-test")?new System.Threading.Timer(_=>{File.AppendAllText(Path.Combine(AppContext.BaseDirectory,args.Contains("--mouse-ui-test")?"mouse-ui-result.txt":args.Contains("--tmux-ui-test")?"tmux-ui-result.txt":interactive?"interactive-ui-result.txt":"smoke-result.txt"),"\nFAIL process watchdog expired");Environment.Exit(124);},null,interactive?(args.Contains("--mouse-ui-test")?1200000:480000):40000,Timeout.Infinite):null;
         var app=new Application {ShutdownMode=ShutdownMode.OnMainWindowClose};
         SettingsStore.Initialize(args.Contains("--smoke-test"));
         if(interactive)SettingsStore.Save(SettingsStore.Current with{LocalShell=LocalShell.CommandPrompt,Theme=AppTheme.Dark,Language=InterfaceLanguage.Chinese});

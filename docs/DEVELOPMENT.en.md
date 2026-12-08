@@ -9,13 +9,13 @@ Use Windows x64, .NET SDK 10, Windows OpenSSH Client. Dependencies are pinned in
 ```powershell
 ./native/build.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.6
-./build/package-v1.2.6.ps1 -Phase App
-Expand-Archive dist/MyTermWindows-v1.2.6-win-x64.zip "dist/Verified MyTerm 1.2.6"
-./build/validate-v1.2.6.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.6/MyTermWindows"
-./build/validate-v1.2.6.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.6/MyTermWindows" -Ssh
-./build/package-v1.2.6.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.6/MyTermWindows"
-./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.6/MyTermWindows"
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.7
+./build/package-v1.2.7.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v1.2.7-win-x64.zip "dist/Verified MyTerm 1.2.7"
+./build/validate-v1.2.7.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.7/MyTermWindows"
+./build/validate-v1.2.7.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.7/MyTermWindows" -Ssh
+./build/package-v1.2.7.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.7/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.7/MyTermWindows"
 ./run.ps1
 ```
 
@@ -91,8 +91,8 @@ Follow [UI regression and acceptance requirements](UI-REGRESSION.en.md): record 
 ## Release sequence
 
 1. Run `build/check-native-boundary.ps1`, `build/check-docs.ps1` and `build/check-locales.ps1`; restore locked dependencies and publish to a clean disposable directory.
-2. Run `build/validate-v1.2.6.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` for isolated live SSH integration. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
-3. Package with `build/package-v1.2.6.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
+2. Run `build/validate-v1.2.7.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` for isolated live SSH integration. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
+3. Package with `build/package-v1.2.7.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
 4. Install the validated extracted folder with `build/install-local.ps1 -SourceDirectory <folder>`. Verify the fixed installation and shortcut, then publish matching source, portable archive, evidence and SHA256 checksums to the Windows repository.
 
 `build.ps1 -Publish` is a development convenience that publishes and installs immediately; it does **not** run acceptance or authorize skipping the release sequence. The GitHub workflow builds and uploads artifacts; it does **not** perform real desktop acceptance or automatically establish a verified GitHub Release. Update versioned script paths when advancing the version.
@@ -166,3 +166,11 @@ Cross-process drag acceptance must acknowledge a real pointer selection in the s
 
 
 Native Find must complete the newly visible bar layout before focusing its query box. Regression must wait for actual HWND focus to leave the terminal and for the complete Unicode query to arrive in the edit field before Enter. Continue through native wrapped Find/Copy and return to an actual shell command; never accept query text accidentally sent to the shell.
+
+### Mouse and tmux acceptance
+
+Native API 2 owns the complete right-click gesture; upstream DOWN and application UP must never both paste. Clipboard reads preserve native selection. Mouse/selection/scroll/bell choices apply immediately through real UI changes. Run `build/prepare-tmux-fixture.ps1` for pinned test-only tmux 3.7b (Cygwin labels it a test package), libevent and ncurses; these are not shipped with MyTerm. Cygwin script/zstd and Python are prerequisites. The fixture uses a raw PTY byte bridge, isolated HOME/socket/config and a test-only U+D83D=2 width override for Cygwin’s UTF-16 emoji conversion; it never modifies user tmux settings or proves all Cygwin Unicode combinations.
+
+Run separate serial `--mouse-ui-test` and `--tmux-ui-test` suites with the interactive smoke flags on the final extracted package. Mouse acceptance covers four theme/language states, physical selection, repeated right-click, exact bracketed Unicode bytes, both selection modes, disabled auto-copy/middle/zoom, menus/Enter, Standard/Fast/Pages and application mouse/Shift selection. tmux acceptance must assert actual mode/scroll/cursor changes and independently known copied records after consecutive page up twice, page down and line navigation, then real shell input. An unchanged screen, screenshot or property alone cannot pass. Preserve the duplicate-paste baseline.
+
+Selection operates on Microsoft’s existing cell buffer and selection APIs. Full-screen recovery only joins a full-width unbroken non-whitespace continuation with matching attributes, limiting selection to the pane’s physical row at visible borders; it is not a separate renderer or VT parser. Same-style borderless panes and full-width hard line breaks remain ambiguous. Special Unicode whitespace, sound-device bell output, touchpad hardware and full IME/DPI/GPU/multi-monitor coverage require separate acceptance.

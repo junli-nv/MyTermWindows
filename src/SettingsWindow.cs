@@ -15,7 +15,7 @@ public sealed class SettingsWindow : Window
     private readonly TextBlock error=new(){Foreground=Brushes.IndianRed,TextWrapping=TextWrapping.Wrap,MaxHeight=70};
     private readonly TextBlock sample=new(){Text="MyTerm > ssh production\n连接已建立 · 中文 / UTF-8\n$ echo Hello, Windows!\nHello, Windows!",LineHeight=25};
     private readonly Border preview=new(){Padding=new Thickness(18),CornerRadius=new CornerRadius(7),Margin=new Thickness(0,12,0,0)};
-    private readonly ComboBox palette=new(){ItemsSource=TerminalAppearance.PresetNames},selectionMode=new(){ItemsSource=new[]{"拖动选择（mintty）","单击选词","双击选词"}},alternateScroll=new(){ItemsSource=new[]{"标准滚动","快速滚动","按页翻动"}};
+    private readonly ComboBox palette=new(){ItemsSource=TerminalAppearance.PresetNames},selectionMode=new(){ItemsSource=new[]{"拖动选择（原生）","单击选词","双击选词"}},alternateScroll=new(){ItemsSource=new[]{"标准滚动","快速滚动","按页翻动"}};
     private readonly CheckBox brightBold=new(){Content="粗体使用明亮 ANSI 颜色"},disableBell=new(){Content="禁用终端响铃"};
     private readonly TextBox foreground=new(),background=new(),cursorColor=new(),cursorTextColor=new(),selectionColor=new(),selectionTextColor=new(),ansiColors=new(){TextWrapping=TextWrapping.Wrap,MinHeight=70};
     private readonly HighlightEditor highlightEditor=new();
@@ -52,7 +52,7 @@ public sealed class SettingsWindow : Window
             var body=new StackPanel{Margin=new Thickness(3,0,10,5)};
             body.Children.Add(new TextBlock{Text=title,FontSize=18,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,3,0,5)});
             body.Children.Add(Note(description));
-            var view=new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Visibility=Visibility.Collapsed};
+            var view=new ScrollViewer{Name="settingsPage_"+pages.Count,Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Visibility=Visibility.Collapsed};
             host.Children.Add(view);pages.Add(view);return body;
         }
         var appearance=Page("外观","应用主题与终端配色可分别设置，保存后立即生效。");
@@ -73,16 +73,20 @@ public sealed class SettingsWindow : Window
         var keys=Page("按键","沿用 mintty 的剪贴板快捷键；也可切换为 Windows 风格。");
         foreach(var item in new[]{("clipboardKeys",clipboardKeys),("ctrlShiftKeys",ctrlShiftKeys),("windowsKeys",windowsKeys),("zoomKeys",zoomKeys)}){Named(item.Item1,item.Item2);keys.Children.Add(item.Item2);}
         keys.Children.Add(Note("默认 Ctrl+C 发送中断。启用 Windows 风格后，使用 Ctrl+Shift+C 发送中断。\nAlt+Enter 全屏 · Alt+F2 本地终端 · Ctrl+Tab 切换标签。"));
-        var mouse=Page("鼠标","拖动选择；Alt+拖动矩形选择；双击选择词；三击选择整行。");
+        var mouse=Page("鼠标","右键、自动复制、中键和缩放设置立即应用并保存。");
         foreach(var item in new[]{("copyOnSelect",copyOnSelect),("middlePaste",middlePaste),("zoomMouse",zoomMouse)}){Named(item.Item1,item.Item2);mouse.Children.Add(item.Item2);}
-        Field(mouse,"文本选择方式",selectionMode);Field(mouse,"全屏终端滚动",alternateScroll);mouse.Children.Add(disableBell);mouse.Children.Add(Note("快速滚动发送 4 倍方向键，按页模式发送 Page Up / Page Down；内置 Codex 始终使用标准滚动。"));
+
         rightClick.ItemsSource=new[]{"菜单","粘贴","回车"};Named("rightClick",rightClick);Field(mouse,"右键操作",rightClick);
-        mouse.Children.Add(Note("Vim / tmux 接管鼠标时，按住 Shift 使用终端自己的选择与菜单。"));
+        mouse.Children.Add(Note("右键始终按所选动作执行一次；Shift+右键打开菜单。远端接管左键时，按住 Shift 可本地选择。"));
         var window=Page("窗口","设置滚动条、关闭确认与会话结束行为。");
         Named("showScrollbar",scrollbarVisible);window.Children.Add(scrollbarVisible);Named("closeOnExit",closeOnExit);window.Children.Add(closeOnExit);
         scrollModifier.ItemsSource=new[]{"Shift","Alt","Ctrl","关闭"};Named("scrollModifier",scrollModifier);Field(window,"滚动修饰键",scrollModifier);
         window.Children.Add(Note("配合方向键、PageUp / PageDown、Home / End 浏览历史输出。"));
         var general=Page("终端","本地 Shell 和起始目录用于新打开的本地终端。");
+        Field(general,"文本选择方式",Named("terminalSelection",selectionMode));
+        general.Children.Add(Note("单击选词：松开单击选中词或字符串，双击选中包含折行的完整逻辑行。双击选词：单击清除选区，首次双击选词，再次双击同一词选整行。拖动始终按字符选择；Alt+拖动为矩形。"));
+        Field(general,"全屏终端滚动",Named("alternateScroll",alternateScroll));general.Children.Add(Note("快速模式为标准滚动的 4 倍，按页模式发送 Page Up / Page Down；普通 Shell 历史不变，内置 Codex 始终标准滚动。"));
+        Named("disableBell",disableBell);general.Children.Add(disableBell);general.Children.Add(Note("选择、全屏滚动和响铃设置立即应用并保存。"));
         shell.ItemsSource=new[]{"Windows PowerShell","命令提示符（cmd）","PowerShell 7（需安装）","Cygwin Bash（需安装）","WSL（可选，需安装发行版）"};Named("localShell",shell);
         Field(general,"默认本地 Shell",shell);Field(general,"Cygwin 安装目录（留空自动检测）",Named("cygwinRoot",cygwinRoot));
         var cygwinActions=new WrapPanel();general.Children.Add(cygwinActions);Button findCygwin=new Button{Content="检测 Cygwin",Margin=new Thickness(0,4,8,8)},browseCygwin=new Button{Content="选择 Cygwin 目录…",Margin=new Thickness(0,4,0,8)};cygwinActions.Children.Add(findCygwin);cygwinActions.Children.Add(browseCygwin);findCygwin.Click+=(_,_)=>{cygwinRoot.Text=CygwinIntegration.ResolveRoot();error.Text=cygwinRoot.Text.Length>0?"":"未检测到 Cygwin，请选择安装目录。";};browseCygwin.Click+=(_,_)=>{var picker=new OpenFolderDialog{Title=L10n.T("选择 Cygwin 安装目录")};if(picker.ShowDialog(this)==true)cygwinRoot.Text=picker.FolderName;};general.Children.Add(Note("Cygwin 使用内嵌 Bash 登录终端；需自行安装，不会启动外部 mintty。"));
@@ -98,8 +102,10 @@ public sealed class SettingsWindow : Window
         openFolder.Click+=(_,_)=>{try{Process.Start(new ProcessStartInfo(ProfileStore.DirectoryPath){UseShellExecute=true});}catch(Exception ex){error.Text=ex.Message;}};
         var languagePage=Page("语言 / Language","选择后立即切换并自动保存，无需点击保存设置。关闭或取消设置窗口也会保留语言选择。");Field(languagePage,"界面语言 / Interface language",Named("interfaceLanguage",language));
         var highlightingPage=Page("输出着色","配置关键词颜色，保持终端原文不变。");highlightingPage.Children.Add(Note(NativeTerminalExtensions.Available?"关键词着色由原生控件处理，不改写终端原文。":"当前原生组件未包含关键词着色扩展；已有规则保留。"));highlightEditor.IsEnabled=NativeTerminalExtensions.Available;highlightingPage.Children.Add(highlightEditor);
-        foreach(var control in new Control[]{selectionMode,alternateScroll,cursorTextColor,selectionTextColor}){control.IsEnabled=false;control.ToolTip=L10n.T("此高级选项尚未接入原生控件，旧值保留。原生拖动和双击选择正常可用。");}
-        brightBold.IsEnabled=NativeTerminalExtensions.Available;historyMemory.IsEnabled=NativeTerminalExtensions.Available;general.Children.Add(Note(NativeTerminalExtensions.Available?"回看预算按所有原生窗格均分，以每格 16 字节加每行 256 字节估算；不限制应用总内存。预算减少会丢弃最早的回看内容。":"原生终端暂不支持共享历史内存预算；日志的行数、文件和磁盘容量限制继续生效。"));mouse.Children.Add(Note("原生终端使用自带的拖动、双击选择及滚动行为；高级选择与备用屏滚动选项的旧值保留。"));
+        foreach(var control in new Control[]{cursorTextColor,selectionTextColor}){control.IsEnabled=false;control.ToolTip=L10n.T("此高级选项尚未接入原生控件，旧值保留。原生拖动和双击选择正常可用。");}
+        selectionMode.IsEnabled=alternateScroll.IsEnabled=disableBell.IsEnabled=NativeTerminalExtensions.Available;
+        if(!NativeTerminalExtensions.Available)foreach(var control in new Control[]{selectionMode,alternateScroll,disableBell})control.ToolTip=L10n.T("当前原生组件不含鼠标行为扩展；已有设置保留。");
+        brightBold.IsEnabled=NativeTerminalExtensions.Available;historyMemory.IsEnabled=NativeTerminalExtensions.Available;general.Children.Add(Note(NativeTerminalExtensions.Available?"回看预算按所有原生窗格均分，以每格 16 字节加每行 256 字节估算；不限制应用总内存。预算减少会丢弃最早的回看内容。":"原生终端暂不支持共享历史内存预算；日志的行数、文件和磁盘容量限制继续生效。"));
         appearance.Children.Add(Note("原生控件暂不支持调整选择文字色和光标文字色；相关旧值保留。"));
         int[] pageOrder=[6,0,7,5,1,2,3,4];navigation.SelectionChanged+=(_,_)=>{for(int i=0;i<pages.Count;i++)pages[i].Visibility=navigation.SelectedIndex>=0&&pageOrder[navigation.SelectedIndex]==i?Visibility.Visible:Visibility.Collapsed;};navigation.SelectedIndex=0;
         foreach(var c in new[]{appTheme,terminalTheme,font})c.SelectionChanged+=(_,_)=>UpdatePreview();
@@ -107,6 +113,8 @@ public sealed class SettingsWindow : Window
         reset.Click+=(_,_)=>{LoadDraft(new(){Language=SettingsStore.Current.Language});error.Text="默认值已填入；保存后生效。语言保持当前选择。";};
         save.Click+=(_,_)=>{try{SettingsStore.Save(ReadDraft());DialogResult=true;}catch(Exception ex){error.Text=ex.Message;}};
         LoadDraft(SettingsStore.Current);error.Text=SettingsStore.LoadError??"";
+        void ApplyMouse(){if(loadingDraft||applyingLanguage||rightClick.SelectedIndex<0||selectionMode.SelectedIndex<0||alternateScroll.SelectedIndex<0)return;try{SettingsStore.Save(SettingsStore.Current with{CopyOnSelect=copyOnSelect.IsChecked==true,MiddleClickPaste=middlePaste.IsChecked==true,ZoomMouse=zoomMouse.IsChecked==true,RightClick=(RightClickAction)rightClick.SelectedIndex,Selection=(TerminalSelection)selectionMode.SelectedIndex,AlternateScroll=(AlternateScroll)alternateScroll.SelectedIndex,DisableBell=disableBell.IsChecked==true});error.Text="";}catch(Exception ex){error.Text=ex.Message;}}
+        foreach(var box in new[]{copyOnSelect,middlePaste,zoomMouse,disableBell}){box.Checked+=(_,_)=>ApplyMouse();box.Unchecked+=(_,_)=>ApplyMouse();}foreach(var box in new[]{rightClick,selectionMode,alternateScroll})box.SelectionChanged+=(_,_)=>ApplyMouse();
         language.SelectionChanged+=(_,_)=>{
             if(loadingDraft||applyingLanguage||language.SelectedIndex<0)return;
             var selected=(InterfaceLanguage)language.SelectedIndex;if(selected==SettingsStore.Current.Language)return;

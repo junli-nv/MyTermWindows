@@ -1,0 +1,23 @@
+MyTerm Windows 1.2.7
+
+中文
+- 修复选中文本后右键重复粘贴；菜单、粘贴、回车三种右键操作每次只执行一次，Shift+右键保留菜单。
+- 在“配置 → 设置 → 终端”启用单击选词/双击逻辑行，以及可选的双击选词模式；再次双击同一词选择整行。保留按字符拖选及 Alt 矩形选择。
+- 鼠标、选择、全屏滚动和响铃配置立即应用并保存；修正中键粘贴关闭后的实际行为。复制时保留选区。
+- 启用标准/快速/按页全屏滚动；普通 Shell 历史沿用原生滚动，内置 Codex 固定标准模式。
+- 修复原生缓冲区的选词边界及重绘折行标记；针对 tmux 重绘保守恢复长行。有可见竖边框的分屏选择限制在对应窗格物理行，避免带上旁边内容。
+- 新增中英文操作体验差异清单和后续事项。Windows 保持微软原生终端路线，独立演进。
+
+边界：分屏内跨行逻辑恢复、无边框同样式窗格、恰好满屏的硬换行以及特殊 Unicode 空白仍有差异。实际触控板、输入法、完整 DPI/GPU/多屏/RDP、WSL 和真实 Codex 账号另行验收。Cygwin tmux 测试采用隔离 PTY 及测试专用代理项宽度设置，不修改用户配置，不代表全部 Cygwin Unicode 组合通过。
+
+English
+- Fix duplicate right-click paste after selection. Menu/Paste/Enter execute once per click; Shift+right-click retains the menu.
+- Enable selection modes under Configuration → Settings → Terminal: single-click word/double-click logical line, or first double-click word/repeated double-click line. Preserve character dragging and Alt rectangle selection.
+- Apply and persist mouse, selection, full-screen scroll and bell choices immediately. Correct disabled middle-paste behavior and preserve selection during Copy.
+- Enable Standard/Fast/Pages full-screen scrolling; ordinary shell history uses native scrolling and built-in Codex uses Standard.
+- Correct native word-boundary/wrap metadata and conservatively recover tmux long lines after redraw. Visible vertical pane borders restrict line selection to that pane's physical row.
+- Include bilingual interaction-difference and backlog documentation. Windows retains Microsoft's native terminal engine and independent releases.
+
+Limits: logical recovery within split panes, same-style borderless panes, full-width hard lines and special Unicode whitespace remain gaps. Physical touchpad, IME, full DPI/GPU/multiple-monitor/RDP, WSL and real-account Codex require separate acceptance. The isolated Cygwin tmux PTY fixture uses a test-only surrogate-width override; it does not modify user configuration or prove every Cygwin Unicode combination.
+
+See the validation ZIP for final extracted-package results, exact receiver/clipboard assertions, real desktop interactions and explicit coverage limits. No customer SSH infrastructure is used.

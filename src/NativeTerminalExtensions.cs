@@ -24,7 +24,7 @@ internal sealed class NativeTerminalExtensions
     {
         get{
             if(module==IntPtr.Zero&&!NativeLibrary.TryLoad(System.IO.Path.Combine(AppContext.BaseDirectory,"Microsoft.Terminal.Control.dll"),out module))return false;
-            return NativeLibrary.TryGetExport(module,"MyTermNativeApiVersion",out var address)&&Marshal.GetDelegateForFunctionPointer<VersionFunction>(address)()==1;
+            return NativeLibrary.TryGetExport(module,"MyTermNativeApiVersion",out var address)&&Marshal.GetDelegateForFunctionPointer<VersionFunction>(address)()==2;
         }
     }
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]private delegate uint VersionFunction();
@@ -53,6 +53,15 @@ internal sealed class NativeTerminalExtensions
         Marshal.ThrowExceptionForHR(MyTermSetKeywordRules(core,terms.ToArray(),colors.ToArray(),flags.ToArray(),(uint)terms.Count,(preferences.PreserveAnsi?1u:0)|(preferences.IncludeAlternate?2u:0)));
         applied=key;
     }
+    [DllImport("Microsoft.Terminal.Control.dll",CallingConvention=CallingConvention.StdCall)]private static extern int MyTermConfigureMouse(IntPtr terminal,int selection,int scrolling,int disableBell);
+    [DllImport("Microsoft.Terminal.Control.dll",CallingConvention=CallingConvention.StdCall)]private static extern int MyTermMouseWheel(IntPtr terminal,UIntPtr wParam,IntPtr lParam);
+    private (TerminalSelection,AlternateScroll,bool)? appliedMouse;
+    internal void ConfigureMouse(AppSettings settings,bool codex){var value=(settings.Selection,codex?AlternateScroll.Standard:settings.AlternateScroll,settings.DisableBell);if(appliedMouse==value)return;Marshal.ThrowExceptionForHR(MyTermConfigureMouse(core,(int)value.Item1,(int)value.Item2,value.Item3?1:0));appliedMouse=value;}
+    [DllImport("Microsoft.Terminal.Control.dll",CallingConvention=CallingConvention.StdCall)]private static extern IntPtr MyTermSelectionText(IntPtr terminal);
+    [DllImport("Microsoft.Terminal.Control.dll",CallingConvention=CallingConvention.StdCall)]private static extern void MyTermClearSelection(IntPtr terminal);
+    internal string SelectionText(){var memory=MyTermSelectionText(core);try{return Marshal.PtrToStringUni(memory)??"";}finally{if(memory!=IntPtr.Zero)Marshal.FreeCoTaskMem(memory);}}
+    internal void ClearSelection()=>MyTermClearSelection(core);
+    internal bool Wheel(IntPtr w,IntPtr l)=>MyTermMouseWheel(core,(UIntPtr)unchecked((ulong)w.ToInt64()),l)!=0;
     internal void Configure(){
         var settings=SettingsStore.Current;int lines=Math.Min(settings.Scrollback,32700);
         if(settings.History.MemoryMiB>0){long rowBytes=256L+Math.Max(2,control.Columns)*16L;long share=(long)settings.History.MemoryMiB*1024*1024/Math.Max(1,instances.Count);lines=(int)Math.Clamp(Math.Min(lines,share/rowBytes-Math.Max(1,control.Rows)),0,32700);}

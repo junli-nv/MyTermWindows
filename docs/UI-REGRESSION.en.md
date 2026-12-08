@@ -41,7 +41,7 @@ The macOS test organization informed this workflow: serial GUI checks, actual bu
 
 Run `MyTerm.Windows.exe --smoke-test --interactive-ui --uia-input` from a disposable extracted release directory. The application shows real windows, uses Windows UI Automation user-action patterns and sends actual keyboard input. It uses isolated settings/profiles, checks the foreground process, and does not enable offscreen-rendering switches. `interactive-ui-result.txt` records build identity, input mode, actual steps, failures and not-run scope. A successful exit without the final completion marker is not a pass.
 
-The optional mode without `--uia-input` uses physical SendInput mouse/keyboard injection. Pointer movement was unreliable in this RDP environment; do not count failed pointer runs as UIA success or claim physical mouse coverage from a UIA run. Record the selected input method and remaining manual checks explicitly. These are real-window acceptance runs; component template checks are reported separately.
+The optional mode without `--uia-input` uses physical SendInput mouse/keyboard injection. Pointer cases use atomic move/button batches and process ownership guards in this RDP environment; do not count failed pointer runs as UIA success or infer physical coverage from an unrelated UIA action. Record the selected input method and remaining manual checks explicitly. These are real-window acceptance runs; component template checks are reported separately.
 
 ## Transfer and manager regression
 
@@ -106,3 +106,11 @@ Cross-process drag acceptance must acknowledge a real pointer selection in the s
 
 
 Native Find must complete the newly visible bar layout before focusing its query box. Regression must wait for actual HWND focus to leave the terminal and for the complete Unicode query to arrive in the edit field before Enter. Continue through native wrapped Find/Copy and return to an actual shell command; never accept query text accidentally sent to the shell.
+
+### Mouse and tmux acceptance
+
+Native API 2 owns the complete right-click gesture; upstream DOWN and application UP must never both paste. Clipboard reads preserve native selection. Mouse/selection/scroll/bell choices apply immediately through real UI changes. Run `build/prepare-tmux-fixture.ps1` for pinned test-only tmux 3.7b (Cygwin labels it a test package), libevent and ncurses; these are not shipped with MyTerm. Cygwin script/zstd and Python are prerequisites. The fixture uses a raw PTY byte bridge, isolated HOME/socket/config and a test-only U+D83D=2 width override for Cygwin’s UTF-16 emoji conversion; it never modifies user tmux settings or proves all Cygwin Unicode combinations.
+
+Run separate serial `--mouse-ui-test` and `--tmux-ui-test` suites with the interactive smoke flags on the final extracted package. Mouse acceptance covers four theme/language states, physical selection, repeated right-click, exact bracketed Unicode bytes, both selection modes, disabled auto-copy/middle/zoom, menus/Enter, Standard/Fast/Pages and application mouse/Shift selection. tmux acceptance must assert actual mode/scroll/cursor changes and independently known copied records after consecutive page up twice, page down and line navigation, then real shell input. An unchanged screen, screenshot or property alone cannot pass. Preserve the duplicate-paste baseline.
+
+Selection operates on Microsoft’s existing cell buffer and selection APIs. Full-screen recovery only joins a full-width unbroken non-whitespace continuation with matching attributes, limiting selection to the pane’s physical row at visible borders; it is not a separate renderer or VT parser. Same-style borderless panes and full-width hard line breaks remain ambiguous. Special Unicode whitespace, sound-device bell output, touchpad hardware and full IME/DPI/GPU/multi-monitor coverage require separate acceptance.

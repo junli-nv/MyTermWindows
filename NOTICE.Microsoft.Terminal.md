@@ -533,3 +533,5 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
+
+MyTerm native API 2 adds mouse/selection/scroll/bell policy over the existing cell buffer, non-clearing selection access and bounded upstream word-boundary/wrap-metadata fixes. Microsoft retains VT parsing, cell layout, glyph rendering, native selection storage and input encoding. No separate renderer is introduced.

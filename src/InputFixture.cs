@@ -40,5 +40,38 @@ internal static class InputFixture
             Console.WriteLine("\r\nKEY_PROBE_DONE");return 0;
         }finally{SetConsoleMode(input,original);}
     }
+    internal static int RunMouse(string record)
+    {
+        var input=GetStdHandle(-10);if(!GetConsoleMode(input,out uint original)||!SetConsoleMode(input,(original&~7u)|0x200))return 3;
+        using var stop=new CancellationTokenSource();using var output=new System.IO.FileStream(record,System.IO.FileMode.Create,System.IO.FileAccess.Write,System.IO.FileShare.ReadWrite);
+        System.IO.File.WriteAllText(record+".pid",Environment.ProcessId.ToString());Console.OutputEncoding=new UTF8Encoding(false);
+        for(int i=0;i<120;i++)Console.WriteLine("MOUSE_HISTORY_"+i);Console.Write("\x1b[?1l\x1b[?2004l\r\nMOUSE_PROBE_READY\r\n");
+        var control=Task.Run(async()=>{string previous="";while(!stop.IsCancellationRequested){try{if(System.IO.File.Exists(record+".control")){string value=System.IO.File.ReadAllText(record+".control");if(value!=previous){var parts=value.Split('|');if(parts.Length==2&&int.TryParse(parts[0],out int generation)){previous=value;Console.Write("\x1b[?1000l\x1b[?1006l\x1b[?2004l"+(parts[1].StartsWith("alt")?"\x1b[?1049h":"\x1b[?1049l")+(parts[1].Contains("mouse")?"\x1b[?1000h\x1b[?1006h":parts[1]=="bracketed"?"\x1b[?2004h":"")+"\r\n\x1b[2KMOUSE_ROW_"+generation+" "+new string('x',220)+" 中文😀 tail_"+generation+"\r\n\x1b[2KMOUSE_SELECT_"+generation+"\r\n\x1b[2KMOUSE_MODE_READY_"+generation+"\r\n");}}}}catch(System.IO.IOException){}try{await Task.Delay(25,stop.Token);}catch(OperationCanceledException){break;}}});
+        try{var text=new StringBuilder();var buffer=new char[256];var encoder=new UTF8Encoding(false,true).GetEncoder();var encoded=new byte[2048];while(true){if(!ReadConsoleW(input,buffer,(uint)buffer.Length,out uint read,IntPtr.Zero)||read==0)return 4;var value=new string(buffer,0,(int)read);text.Append(value);int count=encoder.GetBytes(value.AsSpan(),encoded,false);output.Write(encoded,0,count);output.Flush();if(text.ToString().EndsWith("MYTERM_KEY_DONE",StringComparison.Ordinal))break;}return 0;}
+        finally{stop.Cancel();control.GetAwaiter().GetResult();Console.Write("\x1b[?1000l\x1b[?1006l\x1b[?2004l\x1b[?1049l");SetConsoleMode(input,original);}
+    }
+
+    // Test-only byte bridge: a real Cygwin PTY, without Cygwin's Win32 console
+    // translation. This models the byte stream received from a remote SSH PTY.
+    internal sealed record PtySpec(string Executable,string Command,Dictionary<string,string> Environment);
+    internal static int RunPty(string specification)
+    {
+        Console.OutputEncoding=new UTF8Encoding(false);
+        var spec=System.Text.Json.JsonSerializer.Deserialize<PtySpec>(System.IO.File.ReadAllText(specification))!;
+        var input=GetStdHandle(-10);var output=GetStdHandle(-11);
+        if(!GetConsoleMode(input,out uint inputMode)||!GetConsoleMode(output,out uint outputMode))return 3;
+        if(!SetConsoleMode(input,(inputMode&~7u)|0x200)||!SetConsoleMode(output,outputMode|12u))return 3;
+        static string Q(string value)=>"'"+value.Replace("'","'\"'\"'")+"'";
+        System.IO.File.WriteAllText(specification+".size",Console.WindowWidth+"x"+Console.WindowHeight);
+        var start=new System.Diagnostics.ProcessStartInfo(spec.Executable){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true};
+        foreach(var pair in spec.Environment)start.Environment[pair.Key]=pair.Value;
+        foreach(var argument in new[]{"--noprofile","--norc","-c","/usr/bin/script -q -c "+Q("stty cols "+Console.WindowWidth+" rows "+Console.WindowHeight+"; "+spec.Command)+" /dev/null"})start.ArgumentList.Add(argument);
+        using var child=System.Diagnostics.Process.Start(start)!;
+        using var stdout=Console.OpenStandardOutput();using var stderr=Console.OpenStandardError();
+        var reader=child.StandardOutput.BaseStream.CopyToAsync(stdout);var errors=child.StandardError.BaseStream.CopyToAsync(stderr);
+        _=Task.Factory.StartNew(()=>{try{var buffer=new char[256];var encoder=new UTF8Encoding(false,true).GetEncoder();var bytes=new byte[2048];while(ReadConsoleW(input,buffer,(uint)buffer.Length,out uint read,IntPtr.Zero)&&read>0){int count=encoder.GetBytes(buffer.AsSpan(0,(int)read),bytes,false);using(var capture=new System.IO.FileStream(specification+".input",System.IO.FileMode.Append,System.IO.FileAccess.Write,System.IO.FileShare.ReadWrite))capture.Write(bytes,0,count);child.StandardInput.BaseStream.Write(bytes,0,count);child.StandardInput.BaseStream.Flush();}}catch(System.IO.IOException){}},CancellationToken.None,TaskCreationOptions.LongRunning,TaskScheduler.Default);
+        try{child.WaitForExit();Task.WhenAll(reader,errors).GetAwaiter().GetResult();return child.ExitCode;}
+        finally{SetConsoleMode(input,inputMode);SetConsoleMode(output,outputMode);}
+    }
 
 }
