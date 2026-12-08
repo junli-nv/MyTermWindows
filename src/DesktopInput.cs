@@ -36,7 +36,33 @@ internal static class DesktopInput
         if(desktop==IntPtr.Zero)throw new Exception("BLOCKED: no interactive input desktop");
         try{if(!SwitchDesktop(desktop))throw new Exception("BLOCKED: desktop is locked or unavailable");}finally{CloseDesktop(desktop);}
     }
-    private static void Own(IntPtr hwnd){GetWindowThreadProcessId(hwnd,out uint pid);if(pid!=(uint)Environment.ProcessId)throw new Exception("Input aborted: window is not owned by isolated test process");}
+    private static System.Diagnostics.Process? transferProcess;
+    internal static void AllowTransferHelper(int pid){var p=System.Diagnostics.Process.GetProcessById(pid);if(!string.Equals(p.MainModule?.FileName,TrzszSupport.Executable,StringComparison.OrdinalIgnoreCase))throw new Exception("Unexpected transfer helper");transferProcess?.Dispose();transferProcess=p;}
+    internal static void ClearTransferHelper(){transferProcess?.Dispose();transferProcess=null;}
+    private static void Own(IntPtr hwnd){GetWindowThreadProcessId(hwnd,out uint pid);if(pid!=(uint)Environment.ProcessId&&!(transferProcess!=null&&!transferProcess.HasExited&&pid==(uint)transferProcess.Id))throw new Exception("Input aborted: window is not owned by isolated test process");}
+    private delegate bool WindowVisitor(IntPtr hwnd,IntPtr parameter);
+    [DllImport("user32.dll")] private static extern bool EnumWindows(WindowVisitor visitor,IntPtr parameter);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
+    internal static async Task<bool> TransferPicker(string? path,bool appOwned=false)
+    {
+        AutomationElement? folderConfirm=null;
+        bool found=await Task.Run(()=>{
+            int pid=appOwned?Environment.ProcessId:(transferProcess??throw new Exception("No owned transfer helper")).Id;
+            var handles=new List<IntPtr>();EnumWindows((hwnd,_)=>{GetWindowThreadProcessId(hwnd,out uint owner);if(owner==pid&&IsWindowVisible(hwnd)){var name=new System.Text.StringBuilder(100);GetClassName(hwnd,name,100);if(name.ToString()=="#32770")handles.Add(hwnd);}return true;},IntPtr.Zero);
+            var windows=handles.Select(AutomationElement.FromHandle);
+            foreach(var w in windows){
+                if(w.Current.IsOffscreen||w.Current.ClassName!="#32770")continue;
+                Own(new IntPtr(w.Current.NativeWindowHandle));SetForegroundWindow(new IntPtr(w.Current.NativeWindowHandle));
+                if(path==null)return true;
+                var edits=w.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit));
+                var edit=edits.Cast<AutomationElement>().FirstOrDefault(e=>!e.Current.IsOffscreen&&e.Current.IsEnabled&&(e.Current.AutomationId=="1148"||e.Current.AutomationId=="1001"||e.Current.AutomationId=="1152"));
+                if(edit==null)return false;if(edit.Current.AutomationId=="1152")folderConfirm=w.FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.AutomationIdProperty,"1"),new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button)));edit.SetFocus();return true;
+            }return false;
+        });
+        if(!found)return false;
+        if(path==null){await Keys(0x1B);return true;}
+        await Keys(0x11,0x41);await Text(path);await Keys(0x0D);if(folderConfirm!=null){await Task.Delay(200);await Task.Run(()=>folderConfirm.SetFocus());await Keys(0x20);}Trace?.Invoke("native picker confirmed through real keyboard");return true;
+    }
     private static void Send(params Input[] input){Own(GetForegroundWindow());if(SendInput((uint)input.Length,input,Marshal.SizeOf<Input>())!=input.Length)throw new Win32Exception(Marshal.GetLastWin32Error(),"Windows input injection failed");}
     internal static async Task Click(FrameworkElement target,bool right=false)
     {
@@ -55,13 +81,13 @@ internal static class DesktopInput
                     if(!right&&element.Current.IsKeyboardFocusable&&element.Current.ControlType==ControlType.Edit){element.SetFocus();return;}
                     if(right)continue;
                     if(element.TryGetCurrentPattern(InvokePattern.Pattern,out var invoke)){((InvokePattern)invoke).Invoke();return;}
-                    if(element.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out var expand)){((ExpandCollapsePattern)expand).Expand();return;}
+                    if(element.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out var expand)){var pattern=(ExpandCollapsePattern)expand;if(target is System.Windows.Controls.Primitives.ToggleButton&&pattern.Current.ExpandCollapseState==ExpandCollapseState.Expanded)pattern.Collapse();else pattern.Expand();return;}
                     if(element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var select)){((SelectionItemPattern)select).Select();return;}
                     if(element.TryGetCurrentPattern(TogglePattern.Pattern,out var toggle)){((TogglePattern)toggle).Toggle();return;}
                 }
                 throw new Exception("No accessible user action for "+targetName);
             });
-            if(right)await Keys(0x5D);
+            if(right){if(terminalHandle!=IntPtr.Zero)await Keys(0x10,0x79);else await Keys(0x5D);}
             await Task.Delay(140);Trace?.Invoke($"UIA {target.GetType().Name}/{target.Name} context={right}");return;
         }
         Trace?.Invoke($"CLICK {target.GetType().Name}/{target.Name} right={right} at {p.X},{p.Y}");

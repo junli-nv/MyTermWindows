@@ -16,7 +16,7 @@ public static class Program
         bool interactive=args.Contains("--interactive-ui");
         if(args.Contains("--performance-test")&&(!interactive||!args.Contains("--smoke-test")))return 2;
         if(interactive&&!args.Contains("--smoke-test"))return 2; // Never drive a customer's settings/session instance.
-        if(!interactive&&(args.Contains("--smoke-test")||args.Contains("--ssh-integration"))){AppContext.SetSwitch("Switch.System.Windows.Media.ShouldRenderEvenWhenNoDisplayDevicesAreAvailable",true);System.Windows.Media.RenderOptions.ProcessRenderMode=System.Windows.Interop.RenderMode.SoftwareOnly;}
+        if(!interactive&&args.Contains("--smoke-test")){AppContext.SetSwitch("Switch.System.Windows.Media.ShouldRenderEvenWhenNoDisplayDevicesAreAvailable",true);System.Windows.Media.RenderOptions.ProcessRenderMode=System.Windows.Interop.RenderMode.SoftwareOnly;}
         Directory.CreateDirectory(ProfileStore.DirectoryPath);
         if(args.Contains("--ssh-integration"))return SshIntegrationChecks.Run(args.Last());
         if(args.Contains("--self-test"))return CoreChecks.Run();

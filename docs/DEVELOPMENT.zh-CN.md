@@ -9,13 +9,13 @@
 ```powershell
 ./native/build.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.0
-./build/package-v1.2.0.ps1 -Phase App
-Expand-Archive dist/MyTermWindows-v1.2.0-win-x64.zip "dist/Verified MyTerm 1.2.0"
-./build/validate-v1.2.0.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.0/MyTermWindows"
-./build/validate-v1.2.0.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.0/MyTermWindows" -Ssh
-./build/package-v1.2.0.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.0/MyTermWindows"
-./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.0/MyTermWindows"
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.1
+./build/package-v1.2.1.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v1.2.1-win-x64.zip "dist/Verified MyTerm 1.2.1"
+./build/validate-v1.2.1.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.1/MyTermWindows"
+./build/validate-v1.2.1.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.1/MyTermWindows" -Ssh
+./build/package-v1.2.1.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.1/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.1/MyTermWindows"
 ./run.ps1
 ```
 
@@ -72,7 +72,7 @@ MyTermWindows 是独立 Windows 项目。路线、配置/数据格式、发布�
 正式版从 1.0.0 开始，采用“主版本.小版本.补丁版本”，小版本号与补丁号均为 0..12。1.0.12 后为 1.1.0，1.12.12 后为 2.0.0。构建会拒绝超出范围的版本；版本号不跟随任何其他平台。
 
 默认本地 Shell、Cygwin 安装目录和可选 WSL 发行版保存在 AppSettings。复制会话须保留仅对子进程生效的 Cygwin 环境。存在 Cygwin 时用真实内嵌 Shell 回归。WSL 参数/配置测试不代表 Linux 会话已验证；须记录实际可用性，不自动安装发行版或修改系统默认设置。
-主题回归须覆盖真实深浅色弹窗、跳板编辑、下拉/列表/滚动条/复选框及菜单操作。离屏渲染开关仅限组件/SSH 检查，真实界面验收禁用此开关。交互终端标识在 TerminalEnvironment 统一处理，不改重定向探测；实时授权调整保留已用次数，审批返回后必须重新检查授权。
+主题回归须覆盖真实深浅色弹窗、跳板编辑、下拉/列表/滚动条/复选框及菜单操作。离屏渲染开关仅限非交互组件检查，真实界面与 SSH 桌面验收禁用此开关。交互终端标识在 TerminalEnvironment 统一处理，不改重定向探测；实时授权调整保留已用次数，审批返回后必须重新检查授权。
 
 ## 当前原生架构
 
@@ -91,10 +91,16 @@ MyTermWindows 是独立 Windows 项目。路线、配置/数据格式、发布�
 ## 发行顺序
 
 1. 执行 `build/check-native-boundary.ps1`、`build/check-docs.ps1` 与 `build/check-locales.ps1`，按锁文件恢复依赖，发布到干净的一次性目录。
-2. 执行 `build/validate-v1.2.0.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh` 运行隔离真实 SSH 集成。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
-3. 使用 `build/package-v1.2.0.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
+2. 执行 `build/validate-v1.2.1.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh` 运行隔离真实 SSH 集成。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
+3. 使用 `build/package-v1.2.1.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
 4. 用 `build/install-local.ps1 -SourceDirectory <解压程序目录>` 安装已验证的包，检查固定目录与快捷方式，再向 Windows 仓库发布匹配的源码、便携包、验证材料和 SHA256。
 
 `build.ps1 -Publish` 构建候选包，优先使用 `tools/dotnet/dotnet.exe`。最终解压包完成验收后，再执行 `build/install-local.ps1 -SourceDirectory <解压目录>` 更新本机；安装暂存文件并保留上一版，固定快捷方式指向 `dist/MyTermWindows/MyTerm.Windows.exe`。正在运行的 SSH 会话不会被自动结束；AppData 配置独立于程序更新。
 
 原生编译步骤与边界见[原生架构文档](NATIVE-TERMINAL.zh-CN.md)。性能入口 `--smoke-test --interactive-ui --uia-input --performance-test` 测量完整进程树、真实 Shell 回应（含输入驱动的 280 毫秒等待）、后台输出时的响应和子进程清理，不等于首帧或按键到光子的延迟。
+
+## 传输与管理界面回归
+
+修改终端输入或 SSH 的每次发布，必须用可见原生终端，在直连与三级跳转回环链路实际执行 `trz` 上传、`tsz` 下载。操作真实 Windows 文件/保存目录选择器，核对完整二进制 SHA256，取消选择后再执行 Shell 命令。仅 ConPTY 传输或预设下载目录不能代替选择器验收。使用合成 HOME；等待传输结束返回提示符后再输入。
+
+四种主题/语言组合须选择有数据的密码/密钥行，查看和隐藏合成密码、打开所选公钥、切换焦点并刷新。通过侧栏创建/移动/重命名/解散分组，核对持久化的连接身份和密码。最小窗口下操作 Codex 底栏各按钮；合成启动回调用于按钮路由，实际执行由 SSH/MCP 集成另验。真实账号登录/模型调用不在这些夹具范围内。

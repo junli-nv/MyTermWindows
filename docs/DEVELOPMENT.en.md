@@ -9,13 +9,13 @@ Use Windows x64, .NET SDK 10, Windows OpenSSH Client. Dependencies are pinned in
 ```powershell
 ./native/build.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.0
-./build/package-v1.2.0.ps1 -Phase App
-Expand-Archive dist/MyTermWindows-v1.2.0-win-x64.zip "dist/Verified MyTerm 1.2.0"
-./build/validate-v1.2.0.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.0/MyTermWindows"
-./build/validate-v1.2.0.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.0/MyTermWindows" -Ssh
-./build/package-v1.2.0.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.0/MyTermWindows"
-./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.0/MyTermWindows"
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.1
+./build/package-v1.2.1.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v1.2.1-win-x64.zip "dist/Verified MyTerm 1.2.1"
+./build/validate-v1.2.1.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.1/MyTermWindows"
+./build/validate-v1.2.1.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.1/MyTermWindows" -Ssh
+./build/package-v1.2.1.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.1/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.1/MyTermWindows"
 ./run.ps1
 ```
 
@@ -72,7 +72,7 @@ MyTermWindows is a standalone Windows project. Its roadmap, configuration/data f
 Stable releases begin with 1.0.0. Use major.minor.patch, with minor and patch each in 0..12. After 1.0.12 use 1.1.0; after 1.12.12 use 2.0.0. The project rejects out-of-range minor/patch values during build. Do not infer this project's version from any other platform.
 
 Local terminal defaults, Cygwin root and optional WSL distribution live in AppSettings. Preserve child-only Cygwin environment settings when duplicating a session. Use installed Cygwin for real rendered-shell regression when available. WSL argument/config tests are not proof of Linux-session support; record actual availability and do not automatically install distributions or change system defaults.
-Theme regression covers real light/dark dialogs, jump editors, popups, lists, scrollbars, checkboxes and menu actions. Offscreen-rendering switches are confined to component/SSH checks and are disabled for interactive UI acceptance. Interactive terminal identity belongs in TerminalEnvironment; leave redirected probes alone. Live grant edits must retain consumed commands and revalidate authorization after pending approval.
+Theme regression covers real light/dark dialogs, jump editors, popups, lists, scrollbars, checkboxes and menu actions. Offscreen-rendering switches are confined to noninteractive component checks and disabled for actual UI and SSH desktop acceptance. Interactive terminal identity belongs in TerminalEnvironment; leave redirected probes alone. Live grant edits must retain consumed commands and revalidate authorization after pending approval.
 
 ## Current native architecture
 
@@ -91,10 +91,16 @@ Follow [UI regression and acceptance requirements](UI-REGRESSION.en.md): record 
 ## Release sequence
 
 1. Run `build/check-native-boundary.ps1`, `build/check-docs.ps1` and `build/check-locales.ps1`; restore locked dependencies and publish to a clean disposable directory.
-2. Run `build/validate-v1.2.0.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` for isolated live SSH integration. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
-3. Package with `build/package-v1.2.0.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
+2. Run `build/validate-v1.2.1.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` for isolated live SSH integration. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
+3. Package with `build/package-v1.2.1.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
 4. Install the validated extracted folder with `build/install-local.ps1 -SourceDirectory <folder>`. Verify the fixed installation and shortcut, then publish matching source, portable archive, evidence and SHA256 checksums to the Windows repository.
 
 `build.ps1 -Publish` is a development convenience that publishes and installs immediately; it does **not** run acceptance or authorize skipping the release sequence. The GitHub workflow builds and uploads artifacts; it does **not** perform real desktop acceptance or automatically establish a verified GitHub Release. Update versioned script paths when advancing the version.
 
 Native build instructions and boundaries are maintained in [the native architecture guide](NATIVE-TERMINAL.en.md). The performance runner `--smoke-test --interactive-ui --uia-input --performance-test` measures the full application process tree, confirmed shell response (including 280 ms of input-driver waits), background-output responsiveness and child cleanup. It is not a first-paint or keystroke-to-photon benchmark.
+
+## Transfer and manager regression
+
+Every release affecting terminal input or SSH must run actual `trz` upload and `tsz` download via visible native terminals over direct and three-hop loopback routes. Operate real Windows file/destination pickers, verify full binary SHA256, cancel a picker, then execute a new shell command. A ConPTY-only transfer or configured default destination does not replace picker acceptance. Use a synthetic HOME and wait for the transfer to return to the prompt before typing again.
+
+The four theme/language combinations must also select populated credentials/key rows, reveal/hide a synthetic credential, open the selected public key, move focus and refresh. Create/move/rename/dissolve groups through the sidebar and check persisted connection identity and credentials. Exercise all Codex footer actions at minimum size; synthetic launch callbacks cover button routing, while SSH/MCP integration separately covers actual execution. Real account login/model calls remain outside these fixtures.

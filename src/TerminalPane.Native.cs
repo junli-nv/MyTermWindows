@@ -72,6 +72,7 @@ public sealed class TerminalPane : Grid,IDisposable
     internal string SurfaceBackgroundForCheck=>((SolidColorBrush)Background).Color.ToString();
     internal (string Background,int FontSize)? StartupSnapshot{get;private set;}
     internal IntPtr NativeHandleForCheck=>hwnd;
+    internal int ProcessIdForCheck=>session.ProcessId;
 
     public TerminalPane(string executable,string[] arguments,Action<string> status,string? workingDirectory=null,IReadOnlyDictionary<string,string>? environment=null,bool remote=false,bool codex=false,SessionLogging logging=SessionLogging.FollowGlobal,ServerProfile? appearanceProfile=null)
     {
@@ -175,7 +176,7 @@ foreach(Match match in Regex.Matches(all,"\x1b\\[\\?([0-9;]+)([hl])"))foreach(st
     }
     private async void RunAction(string action)
     {
-        try{switch(action){case "copy":Copy();break;case "paste":Paste();break;case "interrupt":SubmitUserControl("\x03");break;case "literalPaste":SubmitUserControl("\x16");break;case "settings":SettingsRequested?.Invoke();break;case "find":Find();break;case "menu":ShowTerminalMenu();break;case "zoomIn":Zoom(1);break;case "zoomOut":Zoom(-1);break;case "zoomReset":Zoom(0);break;case "top":case "bottom":case "lineUp":case "lineDown":case "pageUp":case "pageDown":Scroll(action);break;case "selectAll":await NativeTerminalAutomation.SelectAll(hwnd);break;default:WindowActionRequested?.Invoke(action);break;}}catch(Exception e){status(e.Message);}
+        try{switch(action){case "copy":Copy();break;case "paste":Paste();break;case "interrupt":SubmitUserControl("\x03");break;case "literalPaste":SubmitUserControl("\x16");break;case "settings":SettingsRequested?.Invoke();break;case "find":Find();break;case "menu":ShowTerminalMenu(true);break;case "zoomIn":Zoom(1);break;case "zoomOut":Zoom(-1);break;case "zoomReset":Zoom(0);break;case "top":case "bottom":case "lineUp":case "lineDown":case "pageUp":case "pageDown":Scroll(action);break;case "selectAll":await NativeTerminalAutomation.SelectAll(hwnd);break;default:WindowActionRequested?.Invoke(action);break;}}catch(Exception e){status(e.Message);}
     }
     private void BuildFindBar()
     {
@@ -224,17 +225,17 @@ foreach(Match match in Regex.Matches(all,"\x1b\\[\\?([0-9;]+)([hl])"))foreach(st
         }catch(Exception e)when(e is ElementNotAvailableException or System.Runtime.InteropServices.COMException or TimeoutException){lastMatch=null;findResult.Text=L10n.T("终端查找暂不可用，请重试。");return false;}
         finally{searchGate.Release();}
     }
-    private void ShowTerminalMenu()
+    private void ShowTerminalMenu(bool keyboard=false)
     {
-        var menu=new ContextMenu{PlacementTarget=terminal,Placement=PlacementMode.MousePoint};openMenu=menu;void Add(string title,Action action){var item=new MenuItem{Header=L10n.T(title)};item.Click+=(_,_)=>action();menu.Items.Add(item);}
+        var menu=new ContextMenu{PlacementTarget=terminal,Placement=keyboard?PlacementMode.RelativePoint:PlacementMode.MousePoint,HorizontalOffset=keyboard?12:0,VerticalOffset=keyboard?12:0};openMenu=menu;void Add(string title,Action action){var item=new MenuItem{Header=L10n.T(title)};item.Click+=(_,_)=>action();menu.Items.Add(item);}
         Add("复制",Copy);Add("粘贴",Paste);Add("全选",()=>RunAction("selectAll"));Add("查找终端内容…",Find);
-        if(remote){Add("trzsz 上传文件…",()=>UploadTrzsz());Add("trzsz 上传文件夹…",()=>UploadTrzsz(true));}
+        if(remote){Add("trzsz 上传文件…",()=>UploadTrzsz());Add("trzsz 上传文件夹…",()=>UploadTrzsz(true));Add("trzsz 使用说明…",()=>ManagementActions.Text(Window.GetWindow(this),L10n.T("trzsz 使用说明"),L10n.T("远端须安装 trzsz：提供 trz 和 tsz 命令，并加入远端 PATH。\n\n上传：在远端空 Shell 提示符输入 trz，选择本机文件；或使用终端右键的 trzsz 上传。上传文件夹使用 trz -d。\n\n下载：在远端输入 tsz 文件名（目录用 tsz -d 目录），然后选择本机保存目录。\n\n取消文件选择不会传输文件；返回终端后可继续输入。MyTerm 自动启用 trzsz 客户端，多级 SSH 跳转同样适用。\n\nrz/sz 是另一种协议，当前 Windows 接入不支持。安装与排障：https://trzsz.github.io/"),760,540).ShowDialog());}
         Add("导出终端输出…",async()=>{try{var picker=new Microsoft.Win32.SaveFileDialog{Title=L10n.T("导出终端输出"),Filter="Text (*.txt)|*.txt",FileName="terminal-output.txt"};if(picker.ShowDialog(Window.GetWindow(this))==true)File.WriteAllText(picker.FileName,await ReadScreen(),new UTF8Encoding(false));}catch(Exception e){status(e.Message);}});
         Add("设置…",()=>SettingsRequested?.Invoke());menu.Closed+=(_,_)=>FocusTerminal();menu.IsOpen=true;
     }
     public async void UploadTrzsz(bool directory=false)
     {
-        if(!remote||stopped||disposed)return;try{string[] paths;if(directory){var picker=new Microsoft.Win32.OpenFolderDialog{Title=L10n.T("trzsz 上传文件夹")};if(picker.ShowDialog(Window.GetWindow(this))!=true)return;paths=[picker.FolderName];}else{var picker=new Microsoft.Win32.OpenFileDialog{Title=L10n.T("trzsz 上传文件"),Multiselect=true};if(picker.ShowDialog(Window.GetWindow(this))!=true)return;paths=picker.FileNames;}
+        if(!remote||stopped||disposed)return;try{string[] paths;if(directory){var picker=new Microsoft.Win32.OpenFolderDialog{Title=L10n.T("trzsz 上传文件夹"),InitialDirectory=workingDirectory};if(picker.ShowDialog(Window.GetWindow(this))!=true)return;paths=[picker.FolderName];}else{var picker=new Microsoft.Win32.OpenFileDialog{Title=L10n.T("trzsz 上传文件"),Multiselect=true,InitialDirectory=workingDirectory,RestoreDirectory=true};if(picker.ShowDialog(Window.GetWindow(this))!=true)return;paths=picker.FileNames;}
             if(AppDialog.Show(Window.GetWindow(this),"请确认 SSH 已停在空的 Shell 提示符。此操作将清除未提交输入，并运行远端 trz。","trzsz 上传",MessageBoxButton.OKCancel,MessageBoxImage.Information)!=MessageBoxResult.OK)return;
             await session.WriteAsync(string.Join(' ',paths.Select(path=>"\""+path+"\""))+" ",cancellation.Token);
         }catch(Exception e){status(e.Message);}

@@ -1,10 +1,10 @@
 param([string]$OutputDirectory,[switch]$Ssh)
 $ErrorActionPreference='Stop'
 $projectRoot=Split-Path $PSScriptRoot -Parent
-if(-not $OutputDirectory){$OutputDirectory=Join-Path $projectRoot 'dist\MyTermWindows-v1.2.0'}
+if(-not $OutputDirectory){$OutputDirectory=Join-Path $projectRoot 'dist\MyTermWindows-v1.2.1'}
 $binary=Join-Path ([IO.Path]::GetFullPath($OutputDirectory)) 'MyTerm.Windows.exe'
 $assembly=Get-Item -LiteralPath (Join-Path $OutputDirectory 'MyTerm.Windows.dll')
-if((Get-Item -LiteralPath $binary).VersionInfo.FileVersion -ne '1.2.0.0'){throw 'Unexpected executable version'}
+if((Get-Item -LiteralPath $binary).VersionInfo.FileVersion -ne '1.2.1.0'){throw 'Unexpected executable version'}
 $sourceRoot=[IO.Path]::GetFullPath((Join-Path $projectRoot 'src'))
 foreach($line in Get-Content -LiteralPath (Join-Path $OutputDirectory 'source-files.sha256')){
     if(-not $line){continue};$parts=$line -split '  ',2;$source=[IO.Path]::GetFullPath((Join-Path $sourceRoot $parts[1]))

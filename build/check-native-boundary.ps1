@@ -1,7 +1,8 @@
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 $source=Join-Path $root 'src'
-$files=@(Get-ChildItem -LiteralPath $source -Recurse -File | Where-Object {$_.FullName -notmatch '[\\/](bin|obj)[\\/]'})
+function Get-SourceFiles([string]$directory){Get-ChildItem -LiteralPath $directory -File;foreach($child in Get-ChildItem -LiteralPath $directory -Directory | Where-Object {$_.Name -notin @('bin','obj')}){Get-SourceFiles $child.FullName}}
+$files=@(Get-SourceFiles $source)
 $unexpected=@($files | Where-Object {$_.Extension -in @('.html','.htm','.css','.js','.ts')})
 if($unexpected.Count){throw 'Browser assets found in native application source'}
 [xml]$project=Get-Content -LiteralPath (Join-Path $source 'MyTerm.Windows.csproj') -Raw

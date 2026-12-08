@@ -1,4 +1,4 @@
-# MyTerm Windows 1.2.0 user guide
+# MyTerm Windows 1.2.1 user guide
 
 [简体中文](README.zh-CN.md) · [Developer guide](docs/DEVELOPMENT.en.md) · [Backlog](docs/BACKLOG.en.md)
 
@@ -88,3 +88,15 @@ Drag tabs to reorder, use Ctrl+Shift+PageUp/PageDown, or select any session from
 Favorites and Recently used filter the existing connection sidebar without changing connection IDs. Codex access preselects the active SSH pane; live execution limits remain available from Configuration. Native search supports previous/next, case sensitivity and Chinese/emoji matches across physical wraps. Escape closes the find bar.
 
 SFTP is linked per running SSH session, including separate windows for duplicate connections. “Go to terminal directory” follows a valid OSC 7 file URI reported by the interactive shell; plain prompts are not parsed and no hidden pwd command is injected. Enable OSC 7 in the remote shell prompt or use the SFTP path bar. Reconnect retains the session’s profile snapshot, hops and proxy.
+
+## SSH groups and trzsz transfers
+
+Use the group button beside the sidebar heading, or **Manage SSH Groups…** in the server context menu, to create groups, move connections, rename or dissolve groups. The connection editor still accepts group names directly. Dissolving keeps connections and credentials. Empty groups are local; connection exports retain each connection’s group field.
+
+MyTerm bundles the trzsz client. Install [trzsz](https://trzsz.github.io/) on the remote host too, with `trz` and `tsz` in its PATH.
+
+- Upload: enter `trz` at an empty remote shell prompt and select local files; use `trz -d` for folders. The terminal context menu also offers **trzsz Upload Files…**.
+- Download: enter `tsz filename`, or `tsz -d directory`, then choose a local destination.
+- After cancelling, wait until the transfer ends and the shell prompt returns before typing. Multi-hop connections need no extra setup. The separate `rz/sz` protocol is unsupported by this Windows integration.
+
+The Codex SSH access page has a fixed **Save Configuration / Start Codex Tab / Close** footer. Save stores defaults; Start creates access to the selected SSH tab.

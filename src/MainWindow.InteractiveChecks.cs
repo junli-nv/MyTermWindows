@@ -56,6 +56,7 @@ public sealed partial class MainWindow
             DesktopInput.RequireDesktop();Activate();await Task.Delay(400);await DesktopInput.Activate(this);
             await Menu(1,newLocalMenu);await Wait(()=>tabs.Items.Count==1&&Current!.Pane.Running,"first real local shell running");
             await DesktopInput.Keys(0x11,0x54);await Wait(()=>tabs.Items.Count==2&&Current!.Pane.Running,"Ctrl+T opens independent shell");
+            if(Environment.GetCommandLineArgs().Contains("--management-ui-test")){foreach(var theme in new[]{AppTheme.Dark,AppTheme.Light})foreach(var language in new[]{InterfaceLanguage.Chinese,InterfaceLanguage.English}){SettingsStore.Save(SettingsStore.Current with{Theme=theme,Language=language});await CheckManagementInteractions(Assert,$"{theme}/{language}");}SettingsStore.Save(SettingsStore.Current with{ConfirmClose=false});Pass("management walkthrough complete");Application.Current.Shutdown();return;}
             await CheckWorkspaceInteractions();
             await CygwinDesktopCheck.Run(this,Assert);
             for(int theme=2;theme>=1;theme--)for(int language=1;language<=2;language++){
@@ -69,6 +70,7 @@ public sealed partial class MainWindow
                 await Wait(()=>!settings.IsVisible,"settings save closes window");
                 Assert((int)SettingsStore.LoadFrom(SettingsStore.FilePath).Theme==theme,"theme persisted through real Save");
                 string state=$"theme={theme}, language={language}";
+                await CheckManagementInteractions(Assert,state);
                 foreach(var tab in tabs.Items.Cast<TabItem>().ToArray()){
                     var header=(FrameworkElement)tab.Header;await DesktopInput.Click(header);Assert(tabs.SelectedItem==tab,"actual tab selection: "+state);
                     await DesktopInput.Click(header,true);await Wait(()=>header.ContextMenu!.IsOpen,"actual context command opens tab popup: "+state);
@@ -130,7 +132,7 @@ public sealed partial class MainWindow
             await ConfirmClose(MessageBoxResult.No,2);
             await ConfirmClose(MessageBoxResult.Yes,1);
             await ConfirmClose(MessageBoxResult.Yes,0);
-            File.AppendAllText(report,"NOT RUN: native file pickers, user clipboard, IME, DPI/GPU matrix, live SSH/SFTP/Codex workflows (separate isolated integration suite); physical-pointer driver unreliable in this RDP session, UI Automation mode is recorded explicitly.\n");
+            File.AppendAllText(report,"NOT RUN in this suite: unrelated native file pickers (trzsz pickers run in isolated SSH suite), user clipboard, IME, DPI/GPU matrix, live SSH/SFTP/Codex workflows (separate isolated integration suite); physical-pointer driver unreliable in this RDP session, UI Automation mode is recorded explicitly.\n");
             Closed+=(_,_)=>File.AppendAllText(report,"PASS interactive walkthrough complete; actual Session/Exit closed the window; no screenshots used\n");
             await Menu(1,exitMenu);
         }catch(Exception e){File.AppendAllText(report,"FAIL "+e+"\n");SettingsStore.Save(SettingsStore.Current with{ConfirmClose=false});Application.Current.Shutdown(1);}

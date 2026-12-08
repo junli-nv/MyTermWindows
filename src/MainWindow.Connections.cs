@@ -12,6 +12,7 @@ public sealed partial class MainWindow
         connectionFilter.SelectionChanged+=(_,_)=>RefreshConnectionView();RefreshConnectionView();
         SettingsStore.Changed+=RefreshConnectionView;Closed+=(_,_)=>SettingsStore.Changed-=RefreshConnectionView;
         var favorite=AddMenu(servers.ContextMenu!,"收藏 / 取消收藏",ToggleFavorite);favorite.Name="toggleFavoriteConnection";favorite.IsCheckable=true;
+        InitializeGroups();
         servers.ContextMenu!.Opened+=(_,_)=>{favorite.IsEnabled=servers.SelectedItem is ServerProfile;favorite.IsChecked=servers.SelectedItem is ServerProfile{Favorite:true};};
     }
     private void RefreshConnectionView()
@@ -19,7 +20,7 @@ public sealed partial class MainWindow
         var view=CollectionViewSource.GetDefaultView(profiles);int filter=connectionFilter.SelectedIndex;
         using(view.DeferRefresh()){
             view.GroupDescriptions.Clear();view.SortDescriptions.Clear();
-            if(filter==0){view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ServerProfile.GroupName)));view.SortDescriptions.Add(new(nameof(ServerProfile.GroupName),ListSortDirection.Ascending));}
+            var grouping=new PropertyGroupDescription(nameof(ServerProfile.Group));if(filter==0&&search.Text.Length==0)foreach(var name in connectionGroups)grouping.GroupNames.Add(name);view.GroupDescriptions.Add(grouping);view.SortDescriptions.Add(new(nameof(ServerProfile.GroupName),ListSortDirection.Ascending));
             if(filter==2)view.SortDescriptions.Add(new(nameof(ServerProfile.LastUsed),ListSortDirection.Descending));
             view.SortDescriptions.Add(new(nameof(ServerProfile.DisplayName),ListSortDirection.Ascending));
             view.Filter=item=>item is ServerProfile p&&(filter!=1||p.Favorite)&&(filter!=2||p.LastUsed!=null)&&(p.DisplayName+" "+p.Endpoint+" "+p.Group).Contains(search.Text,StringComparison.OrdinalIgnoreCase);

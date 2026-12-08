@@ -17,6 +17,7 @@ public sealed class ConPtySession : IDisposable
     private readonly object writeGate = new();
     private readonly object pseudoGate = new();
     private readonly SemaphoreSlim inputOrder=new(1,1);
+    internal int ProcessId {get;private set;}
     public bool IsRunning => Volatile.Read(ref disposed) == 0 && process != IntPtr.Zero && Native.WaitForSingleObject(process, 0) == 258;
     public void Start(string executable, string[] args, string? cwd = null, IReadOnlyDictionary<string,string>? environment = null,int columns=120,int rows=32)
     {
@@ -47,7 +48,7 @@ public sealed class ConPtySession : IDisposable
             // ConPTY children must attach their own console standard handles.
             Native.SetStdHandle(-10,IntPtr.Zero);Native.SetStdHandle(-11,IntPtr.Zero);Native.SetStdHandle(-12,IntPtr.Zero);
             Check(Native.CreateProcess(executable, new StringBuilder(WindowsCommandLine.Build(executable, args)), IntPtr.Zero, IntPtr.Zero, false, 0x00080004 | (environmentBlock!=IntPtr.Zero?0x400u:0), environmentBlock, cwd, ref startup, out var pi));
-            process = pi.Process;
+            process = pi.Process;ProcessId=checked((int)pi.ProcessId);
             try {
                 Check(Native.AssignProcessToJobObject(job, process));
                 Check(Native.ResumeThread(pi.Thread) != uint.MaxValue);
