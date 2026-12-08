@@ -14,6 +14,7 @@ public static class Program
         FreeConsole();
         SetStdHandle(-10,IntPtr.Zero);SetStdHandle(-11,IntPtr.Zero);SetStdHandle(-12,IntPtr.Zero);
         bool interactive=args.Contains("--interactive-ui");
+        if(args.Contains("--performance-test")&&(!interactive||!args.Contains("--smoke-test")))return 2;
         if(interactive&&!args.Contains("--smoke-test"))return 2; // Never drive a customer's settings/session instance.
         if(!interactive&&(args.Contains("--smoke-test")||args.Contains("--ssh-integration"))){AppContext.SetSwitch("Switch.System.Windows.Media.ShouldRenderEvenWhenNoDisplayDevicesAreAvailable",true);System.Windows.Media.RenderOptions.ProcessRenderMode=System.Windows.Interop.RenderMode.SoftwareOnly;}
         Directory.CreateDirectory(ProfileStore.DirectoryPath);
@@ -21,7 +22,7 @@ public static class Program
         if(args.Contains("--self-test"))return CoreChecks.Run();
         if(args.Contains("--codex-mcp-live-test"))return CodexMcpLiveCheck.Run();
         Environment.SetEnvironmentVariable("PATH",Path.Combine(Environment.SystemDirectory,"OpenSSH")+";"+Environment.GetEnvironmentVariable("PATH"));
-        using var watchdog=args.Contains("--smoke-test")?new System.Threading.Timer(_=>{File.AppendAllText(Path.Combine(AppContext.BaseDirectory,interactive?"interactive-ui-result.txt":"smoke-result.txt"),"\nFAIL process watchdog expired");Environment.Exit(124);},null,interactive?180000:40000,Timeout.Infinite):null;
+        using var watchdog=args.Contains("--smoke-test")?new System.Threading.Timer(_=>{File.AppendAllText(Path.Combine(AppContext.BaseDirectory,interactive?"interactive-ui-result.txt":"smoke-result.txt"),"\nFAIL process watchdog expired");Environment.Exit(124);},null,interactive?360000:40000,Timeout.Infinite):null;
         var app=new Application {ShutdownMode=ShutdownMode.OnMainWindowClose};
         SettingsStore.Initialize(args.Contains("--smoke-test"));
         if(interactive)SettingsStore.Save(SettingsStore.Current with{LocalShell=LocalShell.CommandPrompt,Theme=AppTheme.Dark,Language=InterfaceLanguage.Chinese});

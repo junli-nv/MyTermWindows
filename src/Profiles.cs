@@ -14,6 +14,8 @@ public sealed record ServerProfile
     public int Port { get; set; }
     public string KeyFile { get; set; } = "";
     public string Group { get; set; } = "";
+    public bool Favorite {get;init;}
+    public DateTimeOffset? LastUsed {get;init;}
     public string JumpHost { get; set; } = "";
     public ValueList<JumpServer> DetailedJumps{get;set;}=[];
     public string ConfigFile { get; set; } = "";

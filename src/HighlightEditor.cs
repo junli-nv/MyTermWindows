@@ -11,6 +11,7 @@ internal sealed class HighlightEditor : StackPanel
     private readonly DataGrid grid=new(){AutoGenerateColumns=false,CanUserAddRows=false,CanUserDeleteRows=false,MinHeight=230,HeadersVisibility=DataGridHeadersVisibility.Column,RowHeaderWidth=0,Margin=new Thickness(0,14,0,12)};
     public HighlightEditor()
     {
+        enabled.Name="enableHighlighting";local.Name="highlightLocal";alternate.Name="highlightAlternate";preserve.Name="highlightPreserveAnsi";grid.Name="highlightRules";
         foreach(var item in new[]{enabled,local,alternate,preserve})Children.Add(item);
         Children.Add(new TextBlock{Text="用逗号分隔关键词；按列表顺序优先匹配。仅匹配文字，不使用正则表达式。",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,10,0,0)});
         grid.Columns.Add(new DataGridCheckBoxColumn{Header="启用",Binding=new Binding(nameof(HighlightRule.Enabled))});grid.Columns.Add(new DataGridTextColumn{Header="关键词",Binding=new Binding(nameof(HighlightRule.Keywords)),Width=new DataGridLength(1,DataGridLengthUnitType.Star)});grid.Columns.Add(new DataGridTextColumn{Header="颜色",Binding=new Binding(nameof(HighlightRule.Color)),Width=90});grid.Columns.Add(new DataGridCheckBoxColumn{Header="完整词",Binding=new Binding(nameof(HighlightRule.WholeWords))});grid.Columns.Add(new DataGridCheckBoxColumn{Header="区分大小写",Binding=new Binding(nameof(HighlightRule.CaseSensitive))});grid.ItemsSource=rules;Children.Add(grid);

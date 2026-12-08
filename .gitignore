@@ -26,3 +26,7 @@ build/*connectivity-result*
 build/*.pid
 build/final-acceptance-*
 build/removed-*
+
+build/native-research/
+build/native-*.log
+build/native-*.exit

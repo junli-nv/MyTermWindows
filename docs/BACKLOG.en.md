@@ -2,22 +2,19 @@
 
 [简体中文](BACKLOG.zh-CN.md) · [Developer guide](DEVELOPMENT.en.md)
 
-Direction: a WPF workspace with Microsoft's native terminal control, focusing on SSH/SFTP and Codex. The former web terminal is retired without a fallback implementation. Windows evolves independently.
+Windows maintains a WPF workspace, Microsoft's native terminal engine and independent SSH/SFTP/Codex modules. No browser fallback or separate VT/layout engine is maintained. Current source targets 1.2.0; an implementation is not a release acceptance result.
 
-These are pending items, not implemented features or promises for this release. Borrow interaction ideas from mature terminals; review licensing and maintenance cost before adopting code or dependencies.
+| Item | Current implementation | Acceptance / remaining work |
+| --- | --- | --- |
+| Workspace and tabs | Configuration/Session/Edit/View/Help, optional compact toolbar; tab drag and keyboard ordering, horizontal overflow list, rename/reconnect/close commands | Real workspace tests preserve HWND/output, select overflow targets and close only intended tabs. Physical drag still needs a reliable pointer environment. |
+| SSH/SFTP linkage | Independent SFTP window per actual SSH pane; profile/route snapshot and OSC 7 directory navigation | Fresh three-hop fixture verifies duplicate-profile windows, separate directories and closing only the corresponding window. Shells without OSC 7 use manual paths. |
+| Splits and broadcast | Up to four independent panes per tab; resize dividers; explicit broadcast targets, persistent warning and immediate stop; Codex excluded | Actual keyboard commands execute in selected targets and do not reach an unselected session. Recheck final portable package. |
+| Connection navigation | Favorites, Recently used and existing grouping/search, compatible profile fields | Real context action/filter and isolated-store persistence verified with fixture profiles. |
+| Codex workflow | Active SSH pane preselected; refreshed lists retain target; configuration, proxy, login and live execution grants remain in existing pages | Fixture verifies target selection. Real-account sign-in/model calls require separate account acceptance. No chat sidebar. |
+| Native search and colors | Upstream native search across physical wraps; previous/next/case/no-match; keyword rules, ANSI precedence and local/full-screen opt-ins | Real settings, Unicode/emoji Find/Copy and continued shell input verified; continue scroll, resize and full-screen stress on the final package. |
+| Native history and bold-bright | Runtime scrollback limit up to 32,700 lines; estimated shared budget; native intense-color mode | Real Save and old-content eviction verified. Shared-budget stress and final full-app performance report required. |
+| Input and rendering | Initial ConPTY size matches native viewport; redundant resizes avoided; bounded batched keyboard queue; shortcut suppression cleared across focus changes | Retained regressions cover background-tab corruption and rapid long commands. Full theme/language/menu regression must finish before release. |
+| Advanced native appearance | Selection foreground, cursor text colors and advanced selection/alternate-scroll settings retain old values but remain disabled | Not implemented. Extend maintained upstream APIs, then validate actual effects; do not imitate them by rewriting output. |
+| Field/environment coverage | Real UIA/keyboard runner and isolated loopback SSH suites | Physical drag/file pickers, IME candidates, DPI/GPU matrix and actual WSL Linux sessions remain unverified on this machine. Do not label these passed. |
 
-The compact toolbar with vector icons, labels and three command groups is implemented in 1.1.1. The workspace item below covers remaining refinements.
-
-| Priority | Pending work | Reference direction | Acceptance criteria |
-| --- | --- | --- | --- |
-| P1 | Remaining workspace spacing, menu groups and icon consistency | Windows Terminal, Tabby and WindTerm information hierarchy; conventional Windows applications | Keep Configuration/Session/Edit/View/Help order; optional frequent-action toolbar, infrequent actions in menus; real interaction in both languages/themes without clipping, white remnants or focus defects |
-| P1 | Tab interactions | Mature rename, drag ordering, overflow, close and reconnect workflows | Actual multi-tab mouse/keyboard use; correct close targets, preserved input/output on switches, accessible current session during overflow |
-| P1 | SSH/SFTP workflow integration | MobaXterm connection workflow and WindTerm session organization | Correct target/directory for active SSH session; consistent hops/proxy/credentials; no cross-session routing on switch/reconnect; isolated multi-hop/resume acceptance |
-| P1 | Native rendering and input performance regression | Windows Terminal native rendering/lifecycle design | Real-window cold start, theme/tab switches and resizing without white flashes; responsive input under output load; repeatable full-process-tree memory, response and cleanup measurements |
-| P2 | Search, selection and copy | Search navigation in Windows Terminal and other mature terminals | Real terminal next/previous/case, physical wraps, Chinese/emoji, no-match feedback and keyboard dismissal; correct focus restoration |
-| P2 | Split panes and broadcast feasibility | Windows Terminal panes and Tabby/WindTerm multi-session interactions | Validate native focus/sizing/lifecycle first; explicit broadcast targets and visible scope, immediate disable, no input sent to unintended sessions |
-| P2 | Connection tree and command efficiency | WindTerm session organization and conventional Windows shortcuts | Evaluate groups, search, recent connections, favorites and shortcuts; retain configuration compatibility and mouse/keyboard access |
-| P2 | Simpler Codex workflow | Native CLI integrated with SSH sessions | Clear configuration/proxy/connection/grant/live-quota paths, visible authorization target and immediate revocation; no standalone chat panel |
-| P3 | Appearance/scrollback capabilities not exposed by the native control | Maintained upstream implementations and public APIs | Verify actual API support first; keep keyword highlighting, shared scrollback budgets and selection foreground options disabled with explanations until supported; do not build another terminal layout engine |
-
-Before each item, inspect the then-current upstream implementation and propose concrete changes. Validate using the [interactive UI regression requirements](UI-REGRESSION.en.md), recording results and coverage gaps. References inform design; they do not imply an architecture migration or reintroduction of Electron/web rendering.
+Before publishing: pass all required suites on the final extracted archive, update both languages and local installation/shortcut, publish only to MyTermWindows, then remove superseded releases/tags. Keep failures and coverage gaps explicit. Follow [actual UI regression requirements](UI-REGRESSION.en.md).

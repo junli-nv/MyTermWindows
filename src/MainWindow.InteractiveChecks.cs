@@ -37,6 +37,7 @@ public sealed partial class MainWindow
         async Task Category(SettingsWindow window,int index)
         {
             var list=(ListBox)window.FindName("settingsCategories");
+            list.UpdateLayout();await Wait(()=>list.ItemContainerGenerator.ContainerFromIndex(index) is FrameworkElement,"settings category container ready "+index);
             await DesktopInput.Click((FrameworkElement)list.ItemContainerGenerator.ContainerFromIndex(index));
             Assert(list.SelectedIndex==index,"settings category "+index);
         }
@@ -52,9 +53,11 @@ public sealed partial class MainWindow
             Pass("visible popup uses current surface/separator templates: "+label);
         }
         try{
-            DesktopInput.RequireDesktop();Activate();await Task.Delay(400);
+            DesktopInput.RequireDesktop();Activate();await Task.Delay(400);await DesktopInput.Activate(this);
             await Menu(1,newLocalMenu);await Wait(()=>tabs.Items.Count==1&&Current!.Pane.Running,"first real local shell running");
             await DesktopInput.Keys(0x11,0x54);await Wait(()=>tabs.Items.Count==2&&Current!.Pane.Running,"Ctrl+T opens independent shell");
+            await CheckWorkspaceInteractions();
+            await CygwinDesktopCheck.Run(this,Assert);
             for(int theme=2;theme>=1;theme--)for(int language=1;language<=2;language++){
                 var settings=(SettingsWindow)await Dialog(0,settingsButton,typeof(SettingsWindow));
                 for(int category=0;category<12;category++)await Category(settings,category);
@@ -94,6 +97,7 @@ public sealed partial class MainWindow
                 string marker="UI_WALK_"+theme+"_"+language;
                 await DesktopInput.Text("echo "+marker);await DesktopInput.Keys(0x0D);
                 string screen="";for(int i=0;i<40;i++){screen=await pane.ReadScreen();if(screen.Split('\n').Any(line=>line.Trim()==marker))break;await Task.Delay(100);}
+                if(!screen.Split('\n').Any(line=>line.Trim()==marker))File.AppendAllText(report,"SYNTHETIC SHELL FAILURE "+pane.DiagnosticState+"\n"+screen+"\n");
                 Assert(screen.Split('\n').Any(line=>line.Trim()==marker),"actual native shell executes keyboard input after menu/focus changes: "+state);
                 await Menu(2,findMenu);Assert(pane.SearchVisible,"Edit menu opens real terminal search");await DesktopInput.Text(marker);await DesktopInput.Keys(0x1B);Assert(!pane.SearchVisible,"Esc closes search and returns to terminal");
                 var before=sidebar.Visibility;await Menu(3,toggleSidebarMenu);Assert(sidebar.Visibility!=before,"View menu toggles sidebar");await Menu(3,toggleSidebarMenu);

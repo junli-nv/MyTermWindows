@@ -1,0 +1,44 @@
+param([string]$PublishedDirectory,[ValidateSet('All','App','Evidence')][string]$Phase='All',[string]$EvidenceDirectory)
+$ErrorActionPreference='Stop'
+$ProgressPreference='SilentlyContinue'
+$projectRoot=Split-Path $PSScriptRoot -Parent
+& (Join-Path $PSScriptRoot 'check-docs.ps1')
+& (Join-Path $PSScriptRoot 'check-native-boundary.ps1')
+$published=if($PublishedDirectory){[IO.Path]::GetFullPath($PublishedDirectory)}else{Join-Path $projectRoot 'dist\MyTermWindows-v1.2.0'}
+$staging=Join-Path $projectRoot 'dist\portable-v1.2.0\MyTermWindows'
+$evidence=Join-Path $projectRoot 'dist\validation-v1.2.0'
+$archive=Join-Path $projectRoot 'dist\MyTermWindows-v1.2.0-win-x64.zip'
+$validationArchive=Join-Path $projectRoot 'dist\MyTermWindows-v1.2.0-validation.zip'
+if($Phase -ne 'Evidence'){
+if((Test-Path $archive) -or (Test-Path $staging)){throw 'Release staging/archive already exists; do not overwrite prepared artifacts'}
+New-Item -ItemType Directory -Path $staging,$evidence -Force|Out-Null
+foreach($file in Get-ChildItem $published -File){if(($file.Extension -in @('.dll','.exe','.json') -or $file.Name -eq 'source-files.sha256') -and $file.Name -notmatch 'InputFixture|result|smoke'){Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $staging $file.Name)}}
+foreach($folder in @('Locales','Transfer','x64','arm64','runtimes')){if(Test-Path (Join-Path $published $folder)){Copy-Item -LiteralPath (Join-Path $published $folder) -Destination (Join-Path $staging $folder) -Recurse}}
+Copy-Item -LiteralPath (Join-Path $projectRoot 'docs') -Destination (Join-Path $staging 'Docs') -Recurse
+foreach($name in @('README.md','README.zh-CN.md','README.en.md','THIRD-PARTY-NOTICES.md','LICENSE','LICENSE.ConPTY','LICENSE.Microsoft.Terminal','NOTICE.Microsoft.Terminal.md')){Copy-Item -LiteralPath (Join-Path $projectRoot $name) -Destination (Join-Path $staging $name)}
+foreach($name in @('LICENSE.txt','ThirdPartyNotices.txt')){$source=Join-Path $projectRoot ('tools\dotnet\'+$name);if(Test-Path $source){Copy-Item -LiteralPath $source -Destination (Join-Path $staging ('dotnet-'+$name))}}
+}
+$files=Get-ChildItem $staging -Recurse -File
+$disallowed=@($files|Where-Object {$_.FullName -match '(?i)smoke-browser|smoke-settings|\\settings\.json|\\servers\.json|\\auth\.json|codex-proxy|start-codex|github-release|\\t1$|\\Credentials\\|\\Keys\\'})
+if($disallowed.Count -gt 0){throw 'Unexpected private/development file in release staging'}
+foreach($required in @('MyTerm.Windows.exe','MyTerm.Askpass.exe','source-files.sha256','Locales\en.json','Docs\DEVELOPMENT.en.md','Docs\DEVELOPMENT.zh-CN.md','Microsoft.Terminal.Control.dll','native-engine-info.json','Microsoft.Terminal.Wpf.dll','Transfer\trzsz.exe','Transfer\LICENSE.trzsz')){if(-not(Test-Path (Join-Path $staging $required))){throw ('Required release component missing: '+$required)}}
+$manifest=$files|Sort-Object FullName|ForEach-Object {(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLower()+'  '+$_.FullName.Substring($staging.Length+1).Replace('\','/')}
+[IO.File]::WriteAllLines((Join-Path $evidence 'portable-file-manifest.sha256'),$manifest,(New-Object Text.UTF8Encoding($false)))
+if($Phase -ne 'Evidence'){Compress-Archive -LiteralPath $staging -DestinationPath $archive -CompressionLevel Optimal}
+if($Phase -ne 'App'){
+$reportSource=if($EvidenceDirectory){[IO.Path]::GetFullPath($EvidenceDirectory)}else{$published}
+foreach($test in @(@('checks-result.txt','ALL CHECKS PASSED'),@('interactive-ui-result.txt','PASS interactive walkthrough complete'),@('ssh-integration-result.txt','ALL LIVE SSH CHECKS PASSED'),@('workspace-result.txt','PASS real workspace interactions complete'),@('native-extension-result.txt','PASS native extension interactions complete'))){if(-not(Select-String -LiteralPath (Join-Path $reportSource $test[0]) -SimpleMatch $test[1] -Quiet)){throw ('Missing successful final acceptance: '+$test[0])}}
+if(-not (Get-Content -LiteralPath (Join-Path $reportSource 'performance-result.json') -Raw|ConvertFrom-Json).passed){throw 'Final performance/cleanup regression failed'}
+foreach($line in $manifest){$parts=$line -split '  ',2;$actual=Join-Path $reportSource $parts[1];if(-not(Test-Path -LiteralPath $actual) -or (Get-FileHash -LiteralPath $actual).Hash.ToLower() -ne $parts[0]){throw ('Final accepted file does not match package: '+$parts[1])}}
+foreach($name in @('checks-result.txt','smoke-result.txt','desktop-details.txt','ssh-integration-result.txt','menu-coverage-result.txt','rendering-result.txt','tab-theme-result.txt','interactive-ui-result.txt','workspace-result.txt','native-extension-result.txt','performance-result.json')){Copy-Item -LiteralPath (Join-Path $reportSource $name) -Destination $evidence}
+$live=Join-Path $reportSource 'codex-mcp-live-result.json';if(Test-Path $live){Copy-Item -LiteralPath $live -Destination $evidence}
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'validation-v1.2.0.txt') -Destination $evidence
+Copy-Item -LiteralPath (Join-Path $projectRoot 'VALIDATION.md') -Destination $evidence
+Copy-Item -LiteralPath (Join-Path $projectRoot 'docs') -Destination (Join-Path $evidence 'docs') -Recurse
+
+Compress-Archive -Path (Join-Path $evidence '*') -DestinationPath $validationArchive -CompressionLevel Optimal
+}
+$checksums=foreach($path in @($archive,$validationArchive)){if(Test-Path -LiteralPath $path){(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLower()+'  '+[IO.Path]::GetFileName($path)}}
+[IO.File]::WriteAllLines((Join-Path $projectRoot 'dist\SHA256SUMS-windows-v1.2.0.txt'),$checksums,(New-Object Text.UTF8Encoding($false)))
+Get-Item $archive,$validationArchive -ErrorAction SilentlyContinue|Select-Object Name,Length
+$checksums

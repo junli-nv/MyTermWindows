@@ -13,11 +13,12 @@ public sealed class ConPtySession : IDisposable
     private Task? reader, waiter, writer;
     private readonly System.Threading.Channels.Channel<string> writes=System.Threading.Channels.Channel.CreateBounded<string>(new System.Threading.Channels.BoundedChannelOptions(32){SingleReader=true,FullMode=System.Threading.Channels.BoundedChannelFullMode.Wait});
     private int disposed;
+    private int lastColumns,lastRows;
     private readonly object writeGate = new();
     private readonly object pseudoGate = new();
     private readonly SemaphoreSlim inputOrder=new(1,1);
     public bool IsRunning => Volatile.Read(ref disposed) == 0 && process != IntPtr.Zero && Native.WaitForSingleObject(process, 0) == 258;
-    public void Start(string executable, string[] args, string? cwd = null, IReadOnlyDictionary<string,string>? environment = null)
+    public void Start(string executable, string[] args, string? cwd = null, IReadOnlyDictionary<string,string>? environment = null,int columns=120,int rows=32)
     {
         if (pseudo != IntPtr.Zero || disposed != 0) throw new InvalidOperationException("Session cannot be started twice.");
         if (!File.Exists(executable)) throw new FileNotFoundException("找不到可执行文件。", executable);
@@ -25,7 +26,8 @@ public sealed class ConPtySession : IDisposable
         try {
             Check(Native.CreatePipe(out inRead, out inWrite, IntPtr.Zero, 0));
             Check(Native.CreatePipe(out outRead, out outWrite, IntPtr.Zero, 0));
-            Marshal.ThrowExceptionForHR(Native.CreatePseudoConsole(new Coord(120, 32), inRead, outWrite, 0x10, out pseudo));
+            lastColumns=Math.Clamp(columns,2,500);lastRows=Math.Clamp(rows,1,300);
+            Marshal.ThrowExceptionForHR(Native.CreatePseudoConsole(new Coord((short)lastColumns,(short)lastRows), inRead, outWrite, 0x10, out pseudo));
             Native.CloseHandle(inRead); inRead = 0;
             Native.CloseHandle(outWrite); outWrite = 0;
             IntPtr size = 0;
@@ -90,7 +92,7 @@ public sealed class ConPtySession : IDisposable
     }
     public async Task WriteAsync(string value,CancellationToken token=default)
     {
-        if(value.Length>8*1024*1024)throw new ArgumentException("单次粘贴最多 8M 个字符，请分段粘贴。");
+        if(value.Length>8*1024*1024+64)throw new ArgumentException("单次粘贴最多 8M 个字符，请分段粘贴。");
         await inputOrder.WaitAsync(token);
         try{
             if(disposed!=0)throw new ObjectDisposedException(nameof(ConPtySession));
@@ -103,8 +105,9 @@ public sealed class ConPtySession : IDisposable
     }
     public void Resize(int cols, int rows)
     {
-        lock(pseudoGate){if (disposed == 0 && pseudo != IntPtr.Zero)
-            Marshal.ThrowExceptionForHR(Native.ResizePseudoConsole(pseudo, new Coord((short)Math.Clamp(cols, 2, 500), (short)Math.Clamp(rows, 1, 300))));}
+        cols=Math.Clamp(cols,2,500);rows=Math.Clamp(rows,1,300);
+        lock(pseudoGate){if (disposed == 0 && pseudo != IntPtr.Zero&&(cols!=lastColumns||rows!=lastRows)){
+            Marshal.ThrowExceptionForHR(Native.ResizePseudoConsole(pseudo, new Coord((short)cols,(short)rows)));lastColumns=cols;lastRows=rows;}}
     }
     private void CloseConsole()
     {

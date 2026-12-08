@@ -26,14 +26,14 @@ internal static class WindowThemeAudit
                             Brush? brush=item switch{TextBlock text when text.Text.Length>0=>text.Foreground,Control control=>control.Foreground,_=>null};
                             if(brush is SolidColorBrush color&&color.Color.R<50&&color.Color.G<50&&color.Color.B<50)throw new Exception("Dark text in "+window.GetType().Name+": "+item.GetType().Name);
                         }}
-                        DesktopChecks.Capture(window,Path.Combine(AppContext.BaseDirectory,"audit-"+window.GetType().Name+"-"+mode+"-"+page+"-smoke.png"));
-                        if(window is ProfileDialog){var section=Descendants(window).OfType<Expander>().First();section.BringIntoView();window.UpdateLayout();await Task.Delay(40);DesktopChecks.Capture(window,Path.Combine(AppContext.BaseDirectory,"audit-jump-chain-"+mode+"-smoke.png"));}
+                        
+                        if(window is ProfileDialog){var section=Descendants(window).OfType<Expander>().First();section.BringIntoView();window.UpdateLayout();await Task.Delay(40);}
                     }
                     check(true,"window theme audit "+mode+": "+window.GetType().Name);
                 }catch(Exception ex){failure=ex;}finally{window.Close();}};window.ShowDialog();if(failure!=null)throw failure;}
                 foreach(var buttons in new[]{MessageBoxButton.OK,MessageBoxButton.OKCancel,MessageBoxButton.YesNo,MessageBoxButton.YesNoCancel}){
                     var dialog=new ThemedMessageWindow("关闭窗口将结束所有会话。继续？","MyTerm",buttons,MessageBoxImage.Question){Owner=owner};
-                    dialog.Loaded+=async(_,_)=>{dialog.UpdateLayout();L10n.Refresh();await Task.Delay(80);DesktopChecks.Capture(dialog,Path.Combine(AppContext.BaseDirectory,"audit-confirm-"+mode+"-"+buttons+"-smoke.png"));dialog.Close();};dialog.ShowDialog();
+                    dialog.Loaded+=async(_,_)=>{dialog.UpdateLayout();L10n.Refresh();await Task.Delay(80);dialog.Close();};dialog.ShowDialog();
                     check(dialog.Result==(buttons==MessageBoxButton.OK?MessageBoxResult.OK:buttons==MessageBoxButton.YesNo?MessageBoxResult.No:MessageBoxResult.Cancel),"caption close retains safe themed dialog result: "+buttons+" "+mode);
                     var affirmative=buttons is MessageBoxButton.YesNo or MessageBoxButton.YesNoCancel?MessageBoxResult.Yes:MessageBoxResult.OK;var accept=new ThemedMessageWindow("Synthetic confirmation","MyTerm",buttons,MessageBoxImage.None){Owner=owner};accept.Loaded+=(_,_)=>Descendants(accept).OfType<Button>().Single(button=>Equals(button.Tag,affirmative)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));accept.ShowDialog();check(accept.Result==affirmative,"themed dialog affirmative button result: "+buttons+" "+mode);
                 }

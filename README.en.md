@@ -1,4 +1,4 @@
-# MyTerm Windows 1.1.1 user guide
+# MyTerm Windows 1.2.0 user guide
 
 [简体中文](README.zh-CN.md) · [Developer guide](docs/DEVELOPMENT.en.md) · [Backlog](docs/BACKLOG.en.md)
 
@@ -20,7 +20,7 @@ Menus are **Configuration, Session, Edit, View, Help**. Configuration holds sett
 
 New settings default to Dark, Nord and a hidden toolbar. **View → Toolbar** toggles and saves visibility. **Theme & Fonts** separately controls application theme, terminal light/dark, presets, font and size. Windows application color mode may differ from system/taskbar mode.
 
-The native control supports ANSI palettes, foreground/background, cursor color and selection background. **Keyword highlighting, custom/shared scrollback budgets, selection foreground, cursor text color, bold-bright and advanced selection/alternate-scroll options are not connected to the native control.** Their controls are disabled and old values preserved; do not assume they take effect. See the [backlog](docs/BACKLOG.en.md).
+The native control supports ANSI palettes, keyword highlighting (including ANSI precedence), configurable scrollback up to 32,700 lines, an estimated shared scrollback budget and bold-bright colors. Selection foreground/cursor text colors and advanced selection/alternate-scroll modes remain disabled; their saved values are preserved. See the [backlog](docs/BACKLOG.en.md).
 
 
 The optional toolbar uses compact vector icons with labels, grouped into new sessions, connection actions and session tools (SFTP/Codex/forwarding). Disabled actions follow the current selection. Show it with View → Toolbar.
@@ -80,3 +80,11 @@ Automatic logging defaults off. Configure global/per-connection policy, compress
 User data lives under `%LOCALAPPDATA%/MyTermWindows`: `settings.json`, `servers.json`, `jumps.json`, `Credentials/`, `Keys/` and `History/`. Connection exports exclude passwords and private-key contents. DPAPI records cannot be directly migrated between Windows accounts.
 
 Author: Junli Zhang. Track issues and future work in this Windows repository. [UI regression requirements](docs/UI-REGRESSION.en.md) require actual visible-window interaction; screenshots cannot establish acceptance.
+
+## Workspace navigation
+
+Drag tabs to reorder, use Ctrl+Shift+PageUp/PageDown, or select any session from the overflow arrow. View offers horizontal/vertical splits (up to four panes per tab) and explicit broadcast targets. The broadcast warning remains visible until stopped; Codex terminals are excluded. Each pane retains its own shell, SSH route and linked SFTP window.
+
+Favorites and Recently used filter the existing connection sidebar without changing connection IDs. Codex access preselects the active SSH pane; live execution limits remain available from Configuration. Native search supports previous/next, case sensitivity and Chinese/emoji matches across physical wraps. Escape closes the find bar.
+
+SFTP is linked per running SSH session, including separate windows for duplicate connections. “Go to terminal directory” follows a valid OSC 7 file URI reported by the interactive shell; plain prompts are not parsed and no hidden pwd command is injected. Enable OSC 7 in the remote shell prompt or use the SFTP path bar. Reconnect retains the session’s profile snapshot, hops and proxy.

@@ -15,7 +15,7 @@ internal sealed class CodexConnectionWindow : Window
     private readonly List<ScrollViewer> pages=[];
     private bool clearPassword;
     private readonly TextBox grantMinutes=new(),grantCommands=new(),commandBytes=new(),commandTimeout=new(),commandOutput=new();
-    public CodexConnectionWindow(Func<string,bool> launch,Func<IReadOnlyList<CodexSshTarget>>? targets=null,Func<Guid,bool,bool,Task<bool>>? launchSsh=null,Action? revoke=null,Action<Guid>? renew=null)
+    public CodexConnectionWindow(Func<string,bool> launch,Func<IReadOnlyList<CodexSshTarget>>? targets=null,Func<Guid,bool,bool,Task<bool>>? launchSsh=null,Action? revoke=null,Action<Guid>? renew=null,Guid? initialTarget=null)
     {
         Title=L10n.T("Codex 接入");Width=960;Height=730;MinHeight=620;MinWidth=860;WindowStartupLocation=WindowStartupLocation.CenterOwner;
         NameScope.SetNameScope(this,new NameScope());navigation.Name="codexCategories";RegisterName("codexCategories",navigation);
@@ -35,7 +35,9 @@ internal sealed class CodexConnectionWindow : Window
         proxy.Children.Add(Note("专用代理仅作用于 MyTerm 启动的 Codex，与 SSH 代理独立。自定义代理不主动回退直连。SOCKS5 经本机认证转接，域名由上游解析。"));mode.SelectionChanged+=(_,_)=>proxyFields.Visibility=mode.SelectedIndex==0?Visibility.Collapsed:Visibility.Visible;
         var account=Card(configuration,"Codex 账号");var accountActions=new WrapPanel();account.Children.Add(accountActions);accountActions.Children.Add(Button("登录 / 重新登录",()=>{if(Save()&&launch("login"))Close();}));var check=Button("检查登录状态",()=>{});check.Margin=new Thickness(8,0,0,0);accountActions.Children.Add(check);check.Click+=async(_,_)=>{check.IsEnabled=false;try{await CheckLogin();}catch(Exception ex){status.Text=ex.Message;}finally{check.IsEnabled=true;}};account.Children.Add(Note("登录信息由 Codex 保存在本机；登录不会向 Codex 开放任何 SSH 会话。"));
         var ssh=Page("SSH 会话接入","选择已打开的 SSH 标签交给 Codex，权限仅对本次关联有效。");
-        var binding=Card(ssh,"SSH 会话分析");var target=new ComboBox{MinHeight=34};Field(binding,"关联的 SSH 会话",target);var refresh=Button("刷新会话列表",()=>{target.ItemsSource=targets?.Invoke()??[];if(target.Items.Count>0)target.SelectedIndex=0;});binding.Children.Add(refresh);
+        var binding=Card(ssh,"SSH 会话分析");var target=new ComboBox{MinHeight=34,Name="codexSshTarget"};Field(binding,"关联的 SSH 会话",target);
+        void RefreshTargets(){Guid? selected=(target.SelectedItem as CodexSshTarget)?.Id??initialTarget;target.ItemsSource=targets?.Invoke()??[];target.SelectedItem=target.Items.OfType<CodexSshTarget>().FirstOrDefault(t=>t.Id==selected);if(target.SelectedIndex<0&&target.Items.Count>0)target.SelectedIndex=0;}
+        var refresh=Button("刷新会话列表",RefreshTargets);binding.Children.Add(refresh);
         var history=new CheckBox{Content="允许回溯当前终端已保留的历史输出",Margin=new Thickness(0,16,0,6)};binding.Children.Add(history);
         var execute=new CheckBox{Content="允许 SSH 命令执行，每条命令由我确认",IsChecked=true};binding.Children.Add(execute);
         binding.Children.Add(Note("执行额度与时限在下方配置，每条命令仍需确认。独立通道不共享终端目录、环境变量或 tmux 状态；关闭标签或停止接入会撤销权限。"));
@@ -48,7 +50,7 @@ internal sealed class CodexConnectionWindow : Window
         var sharing=Card(ssh,"访问控制");sharing.Children.Add(Note("只开放上面选择的 SSH 标签，不提供密码或私钥访问。已有输出仅在勾选历史回溯后开放。启动 Codex 后先核对当前 SSH 目标，再开始任务。"));sharing.Children.Add(Button("停止全部 Codex SSH 接入",()=>{revoke?.Invoke();status.Text="已撤销全部 Codex SSH 接入，终端保持运行。";}));
         var local=Page("本地工作","复用 Codex 配置中的登录和代理，直接启动独立的本地 Codex。");var workspace=Card(local,"工作目录");Field(workspace,"项目目录（留空使用本地终端起始目录）",directory);workspace.Children.Add(Button("选择目录…",()=>{var picker=new OpenFolderDialog();if(picker.ShowDialog(this)==true)directory.Text=picker.FolderName;}));workspace.Children.Add(Note("本地文件修改使用 Codex 自身的 workspace-write 沙盒和 on-request 审批。不需要关联 SSH 标签。"));var localActions=new WrapPanel{Margin=new Thickness(0,10,0,0)};workspace.Children.Add(localActions);localActions.Children.Add(Button("启动本地 Codex",()=>{if(Save()&&launch("new"))Close();},true));var resume=Button("恢复已有对话",()=>{if(Save()&&launch("resume"))Close();});resume.Margin=new Thickness(8,0,0,0);localActions.Children.Add(resume);
         navigation.SelectionChanged+=(_,_)=>{for(int i=0;i<pages.Count;i++)pages[i].Visibility=i==navigation.SelectedIndex?Visibility.Visible:Visibility.Collapsed;};navigation.SelectedIndex=0;
-        target.ItemsSource=targets?.Invoke()??[];if(target.Items.Count>0)target.SelectedIndex=0;
+        RefreshTargets();if(initialTarget!=null&&target.Items.OfType<CodexSshTarget>().Any(t=>t.Id==initialTarget))navigation.SelectedIndex=1;
         var settings=SettingsStore.Current;executable.Text=settings.CodexExecutable;directory.Text=settings.CodexDirectory;host.Text=settings.CodexProxyHost;port.Text=settings.CodexProxyPort==0?"":settings.CodexProxyPort.ToString();username.Text=settings.CodexProxyUsername;mode.SelectedIndex=(int)settings.CodexProxyMode;
         LoadExecution(settings.CodexExecution);
         SourceInitialized+=(_,_)=>UiTheme.ApplyTitleBar(this);Closed+=(_,_)=>{lifetime.Cancel();password.Clear();};

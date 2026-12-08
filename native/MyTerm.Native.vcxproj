@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{07D76C3B-6D46-496B-A944-0B8345CF3090}</ProjectGuid>
+    <ProjectName>MyTermNative</ProjectName><TargetName>Microsoft.Terminal.Control</TargetName>
+    <ConfigurationType>DynamicLibrary</ConfigurationType><RootNamespace>MyTermNative</RootNamespace>
+    <VcpkgManifestRoot>$(SolutionDir)</VcpkgManifestRoot>
+    <TerminalCppWinrt>true</TerminalCppWinrt><CppWinRTEnabled>false</CppWinRTEnabled>
+  </PropertyGroup>
+  <Import Project="$(SolutionDir)common.openconsole.props"/>
+  <Import Project="$(SolutionDir)src\common.build.pre.props"/>
+  <Import Project="$(SolutionDir)src\common.nugetversions.props"/>
+  <ItemGroup>
+    <ClCompile Include="$(SolutionDir)src\cascadia\TerminalControl\MyTermHwndTerminal.cpp"/>
+    <ClCompile Include="$(SolutionDir)src\cascadia\TerminalControl\MyTermHwndTerminalAutomationPeer.cpp"/>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(SolutionDir)src\cascadia\TerminalCore\lib\TerminalCore-lib.vcxproj"/>
+    <ProjectReference Include="$(SolutionDir)src\buffer\out\lib\bufferout.vcxproj"/>
+    <ProjectReference Include="$(SolutionDir)src\renderer\atlas\atlas.vcxproj"/>
+    <ProjectReference Include="$(SolutionDir)src\renderer\base\lib\base.vcxproj"/>
+    <ProjectReference Include="$(SolutionDir)src\renderer\uia\lib\uia.vcxproj"/>
+    <ProjectReference Include="$(SolutionDir)src\terminal\input\lib\terminalinput.vcxproj"/>
+    <ProjectReference Include="$(SolutionDir)src\terminal\parser\lib\parser.vcxproj"/>
+    <ProjectReference Include="$(SolutionDir)src\tsf\tsf.vcxproj"/>
+    <ProjectReference Include="$(SolutionDir)src\types\lib\types.vcxproj"/>
+  </ItemGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);$(SolutionDir)src\cascadia\inc;$(SolutionDir)src\types\inc;$(SolutionDir)src\cascadia\TerminalCore\Generated Files;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>delayimp.lib;uiautomationcore.lib;onecoreuap.lib;WindowsApp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <DelayLoadDLLs>uiautomationcore.dll;icu.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
+    </Link>
+  </ItemDefinitionGroup>
+  <Import Project="$(SolutionDir)src\common.build.post.props"/>
+  <Import Project="$(SolutionDir)src\common.nugetversions.targets"/>
+</Project>

@@ -1,8 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework>
-    <UseWPF>true</UseWPF><ApplicationIcon>Assets\\MyTerm.ico</ApplicationIcon><Version>1.1.1</Version><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF><ApplicationIcon>Assets\\MyTerm.ico</ApplicationIcon><Version>1.2.0</Version><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <MyTermNativeDirectory>$(MSBuildProjectDirectory)\..\tools\native-build\output</MyTermNativeDirectory>
     <ApplicationManifest>app.manifest</ApplicationManifest><AssemblyName>MyTerm.Windows</AssemblyName>
     <ConptyRequiresx64Host>true</ConptyRequiresx64Host><ConptyRequiresARM64Host>true</ConptyRequiresARM64Host><Platforms>x64</Platforms><PlatformTarget>x64</PlatformTarget>
   </PropertyGroup>
@@ -30,4 +31,16 @@
   <Target Name="CopyAskpassForPublish" AfterTargets="Publish">
     <Copy SourceFiles="$(PublishDir)MyTerm.Windows.exe" DestinationFiles="$(PublishDir)MyTerm.Askpass.exe"/>
   </Target>
+  <Target Name="CopyNativeExtensionsForBuild" AfterTargets="Build" Condition="Exists('$(MyTermNativeDirectory)\native-engine-info.json')">
+    <Copy SourceFiles="$(MyTermNativeDirectory)\Microsoft.Terminal.Control.dll;$(MyTermNativeDirectory)\native-engine-info.json" DestinationFolder="$(TargetDir)"/>
+  </Target>
+  <Target Name="CopyNativeExtensionsForPublish" AfterTargets="Publish" Condition="Exists('$(MyTermNativeDirectory)\native-engine-info.json')">
+    <Copy SourceFiles="$(MyTermNativeDirectory)\Microsoft.Terminal.Control.dll;$(MyTermNativeDirectory)\native-engine-info.json" DestinationFolder="$(PublishDir)"/>
+  </Target>
+  <Target Name="WriteSourceFingerprint" AfterTargets="Build">
+    <ItemGroup><MyTermSource Include="**\*.cs;**\*.xaml;MyTerm.Windows.csproj;Locales\*.json" Exclude="bin\**;obj\**"/></ItemGroup>
+    <GetFileHash Files="@(MyTermSource)" Algorithm="SHA256"><Output TaskParameter="Items" ItemName="MyTermHashedSource"/></GetFileHash>
+    <WriteLinesToFile File="$(TargetDir)source-files.sha256" Lines="@(MyTermHashedSource->'%(FileHash)  %(Identity)')" Overwrite="true" Encoding="UTF-8"/>
+  </Target>
+  <Target Name="CopySourceFingerprint" AfterTargets="Publish"><Copy SourceFiles="$(TargetDir)source-files.sha256" DestinationFolder="$(PublishDir)"/></Target>
 </Project>

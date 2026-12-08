@@ -12,6 +12,13 @@ public static class CoreChecks
         var report=new StringBuilder();
         void Check(bool value,string description){if(!value)throw new Exception(description);report.AppendLine("PASS "+description);}
         try{
+            var nativeInfo=Path.Combine(AppContext.BaseDirectory,"native-engine-info.json");
+            if(File.Exists(nativeInfo)){
+                using var info=System.Text.Json.JsonDocument.Parse(File.ReadAllText(nativeInfo));
+                Check(NativeTerminalExtensions.Available,"versioned MyTerm native extension API");
+                string digest=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory,"Microsoft.Terminal.Control.dll")))).ToLowerInvariant();
+                Check(info.RootElement.GetProperty("sha256").GetString()==digest,"native component provenance SHA256 matches actual DLL");
+            }
             string[] arguments=["program.exe","","hello world",@"C:\key folder\","a\"b","中文","-flag",new string('\\',5)+"\"tail"];
             var argv=CommandLineToArgvW(WindowsCommandLine.Build(arguments[0],arguments.Skip(1)),out int count);
             try {Check(count==arguments.Length,"Windows argument count");for(int i=0;i<count;i++)Check(Marshal.PtrToStringUni(Marshal.ReadIntPtr(argv,i*IntPtr.Size))==arguments[i],"argument round-trip "+i);}

@@ -17,20 +17,20 @@ internal static class SshTerminalDesktopCheck
         window.Closed+=(_,_)=>frame.Continue=false;
         window.Loaded+=async(_,_)=>{
             try{
+                DesktopInput.RequireDesktop();await DesktopInput.Activate(window);await DesktopInput.Click(pane);
                 async Task Until(Func<Task<bool>> predicate,string reason){using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(20));while(!await predicate()){if(deadline.IsCancellationRequested)throw new Exception(reason+"; "+pane.DiagnosticState+"; "+pane.InitializationError);await Task.Delay(100);}}
                 await Until(()=>Task.FromResult(authentication.IsAuthenticated&&pane.Running),"Target terminal authentication did not complete");
                 // Actual input goes to the default remote shell, with a line-only
                 // assertion to distinguish executed output from terminal input echo.
                 var marker="MYTERM_INTERACTIVE_"+Guid.NewGuid().ToString("N");
-                pane.SendInput("echo "+marker+"\r");
+                await DesktopInput.Text("echo "+marker);await DesktopInput.Keys(0x0D);
                 await Until(async()=>Regex.IsMatch(await pane.ReadScreen(),@"(?m)^\s*"+marker+@"\s*$"),"Terminal did not execute interactive input");
                 check(true,label+" renders output from actual terminal input");
-                await Task.Delay(150);await pane.CaptureForCheck(Path.Combine(AppContext.BaseDirectory,"ssh-terminal-"+label.Replace(' ','-')+"-smoke.png"));
-                pane.SendInput("exit\r");await Until(()=>Task.FromResult(pane.Stopped),"Terminal did not close after remote shell exit");
+                await DesktopInput.Text("exit");await DesktopInput.Keys(0x0D);await Until(()=>Task.FromResult(pane.Stopped),"Terminal did not close after remote shell exit");
                 check(!pane.Running,label+" exits and drains the terminal");
             }catch(Exception ex){failure=ex;}
             finally{pane.Dispose();window.Close();}
         };
-        window.Show();Dispatcher.PushFrame(frame);if(failure!=null)throw failure;
+        window.Show();Dispatcher.PushFrame(frame);if(failure!=null)System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
     }
 }

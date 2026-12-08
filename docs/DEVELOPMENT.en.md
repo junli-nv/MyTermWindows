@@ -7,13 +7,19 @@
 Use Windows x64, .NET SDK 10, Windows OpenSSH Client. Dependencies are pinned in `src/packages.lock.json`.
 
 ```powershell
+./native/build.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.1.1
-./build/install-local.ps1
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.0
+./build/package-v1.2.0.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v1.2.0-win-x64.zip "dist/Verified MyTerm 1.2.0"
+./build/validate-v1.2.0.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.0/MyTermWindows"
+./build/validate-v1.2.0.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.0/MyTermWindows" -Ssh
+./build/package-v1.2.0.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.0/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.0/MyTermWindows"
 ./run.ps1
 ```
 
-`build.ps1 -Publish` also builds and replaces the local installation, preferring `tools/dotnet/dotnet.exe` if present. Installation stages files, retains the previous version and points the desktop shortcut to `dist/MyTermWindows/MyTerm.Windows.exe`. Close the installed app first: replacement refuses to terminate active SSH sessions. AppData is independent of program updates.
+`build.ps1 -Publish` builds a candidate, preferring `tools/dotnet/dotnet.exe` if present. Validate the final extracted package before explicitly running `build/install-local.ps1 -SourceDirectory <extracted-directory>`. Installation stages files, retains the previous version and points the desktop shortcut to `dist/MyTermWindows/MyTerm.Windows.exe`. Close the installed app first: replacement refuses to terminate active SSH sessions. AppData is independent of program updates.
 
 ## Architecture
 
@@ -85,8 +91,10 @@ Follow [UI regression and acceptance requirements](UI-REGRESSION.en.md): record 
 ## Release sequence
 
 1. Run `build/check-native-boundary.ps1`, `build/check-docs.ps1` and `build/check-locales.ps1`; restore locked dependencies and publish to a clean disposable directory.
-2. Run `build/validate-v1.1.1.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` for isolated live SSH integration. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
-3. Package with `build/package-v1.1.1.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
+2. Run `build/validate-v1.2.0.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` for isolated live SSH integration. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
+3. Package with `build/package-v1.2.0.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
 4. Install the validated extracted folder with `build/install-local.ps1 -SourceDirectory <folder>`. Verify the fixed installation and shortcut, then publish matching source, portable archive, evidence and SHA256 checksums to the Windows repository.
 
 `build.ps1 -Publish` is a development convenience that publishes and installs immediately; it does **not** run acceptance or authorize skipping the release sequence. The GitHub workflow builds and uploads artifacts; it does **not** perform real desktop acceptance or automatically establish a verified GitHub Release. Update versioned script paths when advancing the version.
+
+Native build instructions and boundaries are maintained in [the native architecture guide](NATIVE-TERMINAL.en.md). The performance runner `--smoke-test --interactive-ui --uia-input --performance-test` measures the full application process tree, confirmed shell response (including 280 ms of input-driver waits), background-output responsiveness and child cleanup. It is not a first-paint or keystroke-to-photon benchmark.

@@ -5,10 +5,10 @@
   <Border Grid.Row="0" Grid.ColumnSpan="3" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
    <StackPanel>
     <Menu x:Name="mainMenu" Background="Transparent" Padding="8,2">
-     <MenuItem Header="配置(_C)"><MenuItem x:Name="settingsButton" Header="设置…" InputGestureText="Ctrl+,"/><Separator/><MenuItem x:Name="keysMenu" Header="SSH 密钥管理…"/><MenuItem x:Name="credentialsMenu" Header="密码管理…"/><MenuItem x:Name="jumpsMenu" Header="跳板机管理…"/><Separator/><MenuItem x:Name="codexSettingsMenu" Header="Codex 配置…"/><MenuItem x:Name="codexExecutionMenu" Header="Codex 执行授权…"/><MenuItem x:Name="keyPermissionsMenu" Header="SSH 私钥权限…"/></MenuItem>
+     <MenuItem Header="配置(_C)"><MenuItem x:Name="settingsButton" Header="设置…" InputGestureText="Ctrl+Shift+P"/><Separator/><MenuItem x:Name="keysMenu" Header="SSH 密钥管理…"/><MenuItem x:Name="credentialsMenu" Header="密码管理…"/><MenuItem x:Name="jumpsMenu" Header="跳板机管理…"/><Separator/><MenuItem x:Name="codexSettingsMenu" Header="Codex 配置…"/><MenuItem x:Name="codexExecutionMenu" Header="Codex 执行授权…"/><MenuItem x:Name="keyPermissionsMenu" Header="SSH 私钥权限…"/></MenuItem>
      <MenuItem Header="会话(_S)"><MenuItem x:Name="newSshMenu" Header="新建 SSH 连接…" InputGestureText="Ctrl+N"/><MenuItem x:Name="newLocalMenu" Header="新建本地终端" InputGestureText="Ctrl+T"/><MenuItem x:Name="newCygwinMenu" Header="新建 Cygwin 终端"/><MenuItem x:Name="newWslMenu" Header="新建 WSL 终端"/><Separator/><MenuItem x:Name="connectMenu" Header="连接所选服务器"/><MenuItem x:Name="editConnectionMenu" Header="编辑所选连接…"/><MenuItem x:Name="connectionTestMenu" Header="测试连接…"/><MenuItem x:Name="reconnectMenu" Header="重新连接"/><Separator/><MenuItem x:Name="sftpMenu" Header="SFTP 文件传输…"/><MenuItem x:Name="codexMenu" Header="Codex 接入…"/><MenuItem x:Name="forwardMenu" Header="端口转发管理…"/><Separator/><MenuItem x:Name="importSshButton" Header="从 SSH 配置导入…"/><MenuItem x:Name="importButton" Header="导入配置…"/><MenuItem x:Name="exportButton" Header="导出配置…"/><Separator/><MenuItem x:Name="closeMenu" Header="关闭当前标签" InputGestureText="Ctrl+Shift+W"/><MenuItem x:Name="exitMenu" Header="退出" InputGestureText="Alt+F4"/></MenuItem>
      <MenuItem Header="编辑(_E)"><MenuItem x:Name="copyMenu" Header="复制" InputGestureText="Ctrl+Insert"/><MenuItem x:Name="pasteMenu" Header="粘贴" InputGestureText="Shift+Insert"/><Separator/><MenuItem x:Name="findMenu" Header="查找终端内容…" InputGestureText="Ctrl+Shift+F"/></MenuItem>
-     <MenuItem Header="视图(_V)"><MenuItem x:Name="toggleSidebarMenu" Header="服务器侧栏" InputGestureText="Ctrl+Shift+S"/><MenuItem x:Name="toggleToolbarMenu" Header="工具栏" IsCheckable="True" IsChecked="False"/><MenuItem x:Name="toggleStatusbarMenu" Header="状态栏" IsCheckable="True" IsChecked="True"/><Separator/><MenuItem x:Name="fullscreenMenu" Header="全屏" InputGestureText="Alt+Enter"/></MenuItem>
+     <MenuItem Header="视图(_V)"><MenuItem x:Name="toggleSidebarMenu" Header="服务器侧栏" InputGestureText="Ctrl+Shift+S"/><MenuItem x:Name="toggleToolbarMenu" Header="工具栏" IsCheckable="True" IsChecked="False"/><MenuItem x:Name="toggleStatusbarMenu" Header="状态栏" IsCheckable="True" IsChecked="True"/><Separator/><MenuItem x:Name="splitColumnsMenu" Header="左右分屏"/><MenuItem x:Name="splitRowsMenu" Header="上下分屏"/><MenuItem x:Name="closePaneMenu" Header="关闭当前窗格"/><MenuItem x:Name="broadcastMenu" Header="广播输入…"/><Separator/><MenuItem x:Name="fullscreenMenu" Header="全屏" InputGestureText="Alt+Enter"/></MenuItem>
      <MenuItem Header="帮助(_H)"><MenuItem x:Name="guideMenu" Header="使用说明"/><MenuItem x:Name="diagnosticsMenu" Header="诊断…"/><Separator/><MenuItem x:Name="aboutMenu" Header="关于 MyTerm"/></MenuItem>
     </Menu>
     <Border x:Name="commandToolbar" Visibility="Collapsed" Padding="8,2,8,6" Background="{DynamicResource PanelBrush}">
@@ -38,12 +38,14 @@
       <Button x:Name="quickForwardButton" Style="{StaticResource CommandButton}" ToolTip="端口转发管理…" AutomationProperties.Name="{Binding Text,ElementName=toolbarForwardLabel}"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource CommandIcon}" Data="M1,6 H5 V12 H1 Z M13,6 H17 V12 H13 Z M5,9 H13 M9,5 L13,9 L9,13"/><TextBlock x:Name="toolbarForwardLabel" Text="端口转发" VerticalAlignment="Center"/></StackPanel></Button>
      </StackPanel>
     </Border>
+    <Border x:Name="broadcastBanner" Visibility="Collapsed" Padding="12,5" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource WarningBrush}" Background="{DynamicResource PanelBrush}"><DockPanel><Button x:Name="stopBroadcastButton" DockPanel.Dock="Right" Content="停止广播" Padding="8,2" MinHeight="25"/><TextBlock x:Name="broadcastLabel" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center"/></DockPanel></Border>
    </StackPanel>
   </Border>
   <Border x:Name="sidebar" Grid.Row="1" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
    <DockPanel Margin="12,0,12,10">
     <StackPanel DockPanel.Dock="Top">
      <StackPanel Orientation="Horizontal" Margin="3,18,0,15"><Image Source="/MyTerm.Windows;component/Assets/MyTerm.png" Width="38" Height="38" Margin="0,0,9,0"/><StackPanel VerticalAlignment="Center"><TextBlock Text="MyTerm" FontSize="17" FontWeight="SemiBold"/><TextBlock Text="SSH 会话管理" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,2,0,0"/></StackPanel></StackPanel>
+     <ComboBox x:Name="connectionFilter" Margin="0,0,0,8"/>
      <TextBox x:Name="search" Tag="搜索服务器…" Margin="0,0,0,12"/>
      <Button x:Name="localButton" HorizontalContentAlignment="Left" Margin="0,0,0,5"><StackPanel Orientation="Horizontal"><TextBlock Text="›_" FontFamily="Consolas" Margin="0,0,9,0"/><TextBlock Text="本地终端"/></StackPanel></Button>
 
@@ -54,19 +56,25 @@
      <TextBlock Text="双击连接 · 右键编辑" FontSize="10" Foreground="{DynamicResource MutedBrush}" Margin="6,9,0,0"/>
     </StackPanel>
     <ListBox x:Name="servers" ToolTipService.ShowDuration="10000">
-     <ListBox.ItemTemplate><DataTemplate><StackPanel ToolTip="{Binding Endpoint}"><TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Endpoint}" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/></StackPanel></DataTemplate></ListBox.ItemTemplate>
+     <ListBox.ItemTemplate><DataTemplate><StackPanel ToolTip="{Binding Endpoint}"><DockPanel><TextBlock Text="★" Margin="0,0,5,0" Foreground="{DynamicResource AccentBrush}"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Favorite}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock><TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/></DockPanel><TextBlock Text="{Binding Endpoint}" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/></StackPanel></DataTemplate></ListBox.ItemTemplate>
      <ListBox.GroupStyle><GroupStyle><GroupStyle.ContainerStyle><Style TargetType="GroupItem"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="GroupItem"><Expander IsExpanded="True" Margin="0,5,0,5"><Expander.Header><TextBlock Text="{Binding Name}" FontSize="11" Foreground="{DynamicResource MutedBrush}"/></Expander.Header><ItemsPresenter/></Expander></ControlTemplate></Setter.Value></Setter></Style></GroupStyle.ContainerStyle></GroupStyle></ListBox.GroupStyle>
     </ListBox>
    </DockPanel>
   </Border>
   <GridSplitter Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" Background="{DynamicResource BorderBrush}" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"/>
   <Grid Grid.Row="1" Grid.Column="2">
-   <TabControl x:Name="tabs" VerticalAlignment="Top" Height="35"/>
+   <Grid VerticalAlignment="Top" Height="35"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <TabControl x:Name="tabs" Height="35" VerticalAlignment="Top">
+     <TabControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" IsItemsHost="True"/></ItemsPanelTemplate></TabControl.ItemsPanel>
+     <TabControl.Template><ControlTemplate TargetType="TabControl"><ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" CanContentScroll="False" Focusable="False"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer></ControlTemplate></TabControl.Template>
+    </TabControl>
+    <StackPanel Grid.Column="1" Orientation="Horizontal" Background="{DynamicResource PanelBrush}">
+     <Button x:Name="tabListButton" Content="⌄" Style="{StaticResource GhostButton}" ToolTip="所有标签" Padding="8,3"/>
+     <Button x:Name="sidebarButton" Content="☰" Style="{StaticResource GhostButton}" ToolTip="显示 / 隐藏侧栏 · Ctrl+Shift+S" Padding="7,3"/>
+     <Button x:Name="newButton" Content="＋" Style="{StaticResource GhostButton}" ToolTip="新建会话" Padding="9,3"/>
+    </StackPanel>
+   </Grid>
    <Grid x:Name="terminalHost" Margin="0,35,0,0"/>
-   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Height="34" Background="{DynamicResource PanelBrush}">
-    <Button x:Name="sidebarButton" Content="☰" Style="{StaticResource GhostButton}" ToolTip="显示 / 隐藏侧栏 · Ctrl+Shift+S" Padding="7,3"/>
-    <Button x:Name="newButton" Content="＋" Style="{StaticResource GhostButton}" ToolTip="新建会话" Padding="9,3"/>
-   </StackPanel>
    <Grid x:Name="startPage" Margin="0,35,0,0" Background="{DynamicResource WindowBrush}">
     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="470">
      <Image Source="/MyTerm.Windows;component/Assets/MyTerm.png" Width="76" Height="76" Margin="0,0,0,14"/>

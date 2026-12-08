@@ -49,6 +49,9 @@ public static class SshIntegrationChecks
             File.AppendAllText(clientConfig,"\nHost gate-c\n HostName 127.0.0.1\n Port "+ports[3]+"\n");
             var alias=new ServerProfile{Host="test-target",ConfigFile=clientConfig,Authentication=AuthenticationMode.Key};
             var direct=alias with{Host="127.0.0.1",User=user,Port=ports[2],KeyFile=key};
+            if(Environment.GetCommandLineArgs().Contains("--ssh-workspace-test")){
+                var workspaceRoute=alias with{JumpHost="gate-a,gate-b,gate-c"};SshTerminalDesktopCheck.Run(workspaceRoute,Check,"workspace fixture route");MainWindow.CheckSftpWorkspace(workspaceRoute,directory,Check);return 0;
+            }
             var owner=new Window();
             void Echo(ServerProfile p,string name){EchoAuthenticated(p,name);}
             Echo(direct,"real key direct connection");
@@ -139,6 +142,7 @@ public static class SshIntegrationChecks
                 var desktopRoute=alias with{DetailedJumps=new([JumpServer.From(alias with{Id=Guid.NewGuid(),Host="gate-a"}),JumpServer.From(alias with{Id=Guid.NewGuid(),Host="gate-b"}),JumpServer.From(alias with{Id=Guid.NewGuid(),Host="gate-c"})])};
                 SshTerminalDesktopCheck.Run(desktopRoute,Check,"three-level library");
                 SshTerminalDesktopCheck.Run(desktopRoute,Check,"three-level reconnect");
+                MainWindow.CheckSftpWorkspace(desktopRoute,directory,Check);
             }else report.AppendLine("SKIP rendered SSH terminal requires an interactive user session");
             report.AppendLine("ALL LIVE SSH CHECKS PASSED");
             return 0;

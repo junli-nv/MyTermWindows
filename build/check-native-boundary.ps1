@@ -14,3 +14,7 @@ foreach($file in $files | Where-Object {$_.Extension -eq '.cs'}){
     if($code -match 'using\s+Microsoft\.Web\.WebView2|CoreWebView2\s+[A-Za-z_]|new\s+WebView2\s*\('){throw ('Browser implementation found: '+$file.Name)}
 }
 Write-Output 'PASS native architecture boundary: no browser assets, implementation or package dependencies'
+$nativeProject=[IO.File]::ReadAllText((Join-Path $root 'native\MyTerm.Native.vcxproj'))
+if($nativeProject -match 'WebView|TerminalControlLib|UIHelpers|TerminalMUX'){throw 'Native HWND build must not pull in WinUI/browser UI helpers'}
+if(@($files | Where-Object {$_.Extension -eq '.cs' -and [IO.File]::ReadAllText($_.FullName) -match 'PrintWindow\(|RenderTargetBitmap|PngBitmapEncoder'}).Count){throw 'Screenshot/pixel acceptance paths must not be reintroduced'}
+Write-Output 'PASS minimal native HWND build and screenshot-free regression boundary'

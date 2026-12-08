@@ -18,7 +18,6 @@ internal static class ThemeDesktopChecks
         var editable=new ComboBox{IsEditable=true,ItemsSource=new[]{"Editable choice"},Text="Editable choice",Margin=new Thickness(0,14,0,0)};root.Children.Add(editable);
         root.Children.Add(new TextBox{Text="Readable input",Margin=new Thickness(0,14,0,0)});
         Color ColorOf(Brush brush)=>((SolidColorBrush)brush).Color;
-        void Capture(FrameworkElement element,string name){element.UpdateLayout();var bitmap=new RenderTargetBitmap(Math.Max(1,(int)Math.Ceiling(element.ActualWidth)),Math.Max(1,(int)Math.Ceiling(element.ActualHeight)),96,96,PixelFormats.Pbgra32);bitmap.Render(element);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bitmap));using var file=File.Create(Path.Combine(AppContext.BaseDirectory,name+"-smoke.png"));png.Save(file);}
         try{
             window.Show();await Task.Delay(100);
             foreach(var mode in new[]{AppTheme.Dark,AppTheme.Light,AppTheme.System}){
@@ -27,10 +26,10 @@ internal static class ThemeDesktopChecks
                 check(UiTheme.Dark==UiTheme.IsDark(mode),"theme mode follows explicit choice or Windows application color: "+mode);
                 check(ColorOf(choice.Foreground)==ColorOf(text)&&ColorOf(editable.Foreground)==ColorOf(text),"both combo modes use themed foreground: "+mode);
                 choice.IsDropDownOpen=true;await Task.Delay(60);var popup=(Popup)choice.Template.FindName("PART_Popup",choice);var border=(Border)popup.Child;
-                check(ColorOf(border.Background)==ColorOf(surface),"combo dropdown uses themed popup surface: "+mode);Capture(border,"theme-dropdown-"+mode);choice.IsDropDownOpen=false;
+                check(ColorOf(border.Background)==ColorOf(surface),"combo dropdown uses themed popup surface: "+mode);choice.IsDropDownOpen=false;
                 top.IsSubmenuOpen=true;await Task.Delay(60);var menuPopup=(Popup)top.Template.FindName("PART_Popup",top);var menuBorder=(Border)menuPopup.Child;
-                check(ColorOf(menuBorder.Background)==ColorOf(surface),"menu popup uses themed surface: "+mode);Capture(menuBorder,"theme-menu-"+mode);top.IsSubmenuOpen=false;
-                Capture(window,"theme-controls-"+mode);
+                check(ColorOf(menuBorder.Background)==ColorOf(surface),"menu popup uses themed surface: "+mode);top.IsSubmenuOpen=false;
+                
             }
         }finally{window.Close();SettingsStore.Save(original);}
     }

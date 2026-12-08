@@ -7,13 +7,19 @@
 使用 Windows x64、.NET SDK 10、Windows OpenSSH Client。依赖固定在 `src/packages.lock.json`。
 
 ```powershell
+./native/build.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.1.1
-./build/install-local.ps1
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.0
+./build/package-v1.2.0.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v1.2.0-win-x64.zip "dist/Verified MyTerm 1.2.0"
+./build/validate-v1.2.0.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.0/MyTermWindows"
+./build/validate-v1.2.0.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.0/MyTermWindows" -Ssh
+./build/package-v1.2.0.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.0/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.0/MyTermWindows"
 ./run.ps1
 ```
 
-`build.ps1 -Publish` 也会构建并替换本机安装，优先使用存在的 tools/dotnet/dotnet.exe。脚本先暂存、保留上版，再将桌面快捷方式指向固定的 dist/MyTermWindows/MyTerm.Windows.exe。请先关闭已安装程序；脚本拒绝终止活动 SSH 会话。AppData 不随程序替换。
+`build.ps1 -Publish` 构建候选包，优先使用 `tools/dotnet/dotnet.exe`。最终解压包完成验收后，再执行 `build/install-local.ps1 -SourceDirectory <解压目录>` 更新本机；安装暂存文件并保留上一版，固定快捷方式指向 `dist/MyTermWindows/MyTerm.Windows.exe`。正在运行的 SSH 会话不会被自动结束；AppData 配置独立于程序更新。
 
 ## 代码结构
 
@@ -85,8 +91,10 @@ MyTermWindows 是独立 Windows 项目。路线、配置/数据格式、发布�
 ## 发行顺序
 
 1. 执行 `build/check-native-boundary.ps1`、`build/check-docs.ps1` 与 `build/check-locales.ps1`，按锁文件恢复依赖，发布到干净的一次性目录。
-2. 执行 `build/validate-v1.1.1.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh` 运行隔离真实 SSH 集成。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
-3. 使用 `build/package-v1.1.1.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
+2. 执行 `build/validate-v1.2.0.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh` 运行隔离真实 SSH 集成。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
+3. 使用 `build/package-v1.2.0.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
 4. 用 `build/install-local.ps1 -SourceDirectory <解压程序目录>` 安装已验证的包，检查固定目录与快捷方式，再向 Windows 仓库发布匹配的源码、便携包、验证材料和 SHA256。
 
-`build.ps1 -Publish` 是立即构建并安装的开发便捷命令，**不会自动验收**，不能代替上述发行流程。GitHub 工作流只构建并上传产物，**不执行真实桌面验收，也不自动证明 GitHub Release 已验证**。升级版本时同步更新带版本号的脚本路径。
+`build.ps1 -Publish` 构建候选包，优先使用 `tools/dotnet/dotnet.exe`。最终解压包完成验收后，再执行 `build/install-local.ps1 -SourceDirectory <解压目录>` 更新本机；安装暂存文件并保留上一版，固定快捷方式指向 `dist/MyTermWindows/MyTerm.Windows.exe`。正在运行的 SSH 会话不会被自动结束；AppData 配置独立于程序更新。
+
+原生编译步骤与边界见[原生架构文档](NATIVE-TERMINAL.zh-CN.md)。性能入口 `--smoke-test --interactive-ui --uia-input --performance-test` 测量完整进程树、真实 Shell 回应（含输入驱动的 280 毫秒等待）、后台输出时的响应和子进程清理，不等于首帧或按键到光子的延迟。

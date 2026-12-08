@@ -40,7 +40,7 @@ internal static class TerminalRenderingChecks
                         Check(true,"native HWND character input executes and renders independent Unicode output");
                         PostMessage(pane.NativeHandleForCheck,0x205,IntPtr.Zero,IntPtr.Zero);watch.Restart();while(!pane.ContextMenuOpenForCheck){if(watch.Elapsed.TotalSeconds>3)throw new Exception("Native right-click menu did not open");await Task.Delay(30);}pane.CloseContextForCheck();Check(true,"native right-button event opens actual MyTerm terminal context menu");
                     }
-                    await Task.Delay(120);await pane.CaptureForCheck(Path.Combine(AppContext.BaseDirectory,"startup-"+preset+"-smoke.png"));
+                    await Task.Delay(120);
                 }finally{window.Close();}
             }
         }finally{SettingsStore.Save(original);owner.Activate();}

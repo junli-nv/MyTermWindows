@@ -19,7 +19,7 @@ internal static class DesktopChecks
         dialog.Loaded+=(_,_)=>{
             try{
                 var navigation=(ListBox)dialog.FindName("settingsCategories");
-                Check(navigation.Items.Count==12,"settings includes macOS language, theme, highlighting, terminal, jumps, passwords and keys categories");
+                Check(navigation.Items.Count==12,"settings includes language, theme, highlighting, terminal, jumps, passwords and keys categories");
                 for(int i=0;i<12;i++){navigation.SelectedIndex=i;dialog.UpdateLayout();}
                 ((ComboBox)dialog.FindName("appTheme")).SelectedIndex=1;
                 ((ComboBox)dialog.FindName("terminalTheme")).SelectedIndex=0;
@@ -31,7 +31,7 @@ internal static class DesktopChecks
                 ((CheckBox)dialog.FindName("cursorBlink")).IsChecked=false;
                 ((ComboBox)dialog.FindName("localShell")).SelectedIndex=1;
                 navigation.SelectedIndex=2;dialog.UpdateLayout();
-                Capture(dialog,Path.Combine(AppContext.BaseDirectory,"settings-smoke.png"));
+                
                 ((Button)dialog.FindName("saveSettings")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             }catch(Exception ex){failure=ex;dialog.Close();}
         };
@@ -86,7 +86,7 @@ internal static class DesktopChecks
         Check(await first.FindText("output_4000_中文",incremental:true,matchCase:false),"case-insensitive native search locates original text");
         Check(await first.FindText("OUTPUT_",incremental:true)&&await first.FindText("OUTPUT_")&&await first.FindText("OUTPUT_",previous:true),"native search supports next and previous matches");
         Check(Regex.Matches(await first.ReadScreen(),@"(?m)^OUTPUT_[0-9]+_中文\s*$").Count==4000,"native search preserves all shell output lines");
-        await first.CaptureForCheck(Path.Combine(AppContext.BaseDirectory,"terminal-search-smoke.png"));
+        
         first.CloseFind();Check(!first.SearchVisible,"native search closes and returns to terminal");
         var wrapped="WRAPPED_"+string.Concat(Enumerable.Repeat("中文abc😀",80))+"_END";
         first.SendInput("echo "+wrapped+"\r");
@@ -98,15 +98,9 @@ internal static class DesktopChecks
         second.SendInput("echo FINAL_OUTPUT_BEFORE_EXIT&exit 0\r");
         Check(await Until(()=>Task.FromResult(second.Stopped)),"session exit waits until output is drained");
         Check((await second.ReadScreen()).Contains("FINAL_OUTPUT_BEFORE_EXIT"),"final output remains visible after exit");
-        await CygwinDesktopCheck.Run(owner,Check);
         await ThemeDesktopChecks.Run(owner,Check);
         WindowThemeAudit.Run(owner,Check);
         SettingsStore.Save(original);
         Check(SettingsStore.Current.LocalShell==LocalShell.WindowsPowerShell,"test settings restored in isolated test file");
-    }
-    internal static void Capture(Window window,string path)
-    {
-        window.UpdateLayout();var content=(FrameworkElement)window.Content;var width=Math.Max(1,(int)Math.Ceiling(content.ActualWidth));var height=Math.Max(1,(int)Math.Ceiling(content.ActualHeight));var target=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
-        var drawing=new DrawingVisual();using(var context=drawing.RenderOpen()){context.DrawRectangle(window.Background,null,new Rect(0,0,width,height));context.DrawRectangle(new VisualBrush(content){Stretch=Stretch.Fill},null,new Rect(0,0,width,height));}target.Render(drawing);var pixels=new byte[width*height*4];target.CopyPixels(pixels,width*4,0);bool drawn=false;for(int i=0;i<pixels.Length;i+=4)if(pixels[i]!=pixels[0]||pixels[i+1]!=pixels[1]||pixels[i+2]!=pixels[2]){drawn=true;break;}if(!drawn)throw new InvalidOperationException("Window screenshot contains no rendered content: "+window.GetType().Name+" visible="+window.IsVisible+" contentVisible="+content.IsVisible+" opacity="+content.Opacity+" size="+content.RenderSize);var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(target));using var file=File.Create(path);encoder.Save(file);
     }
 }

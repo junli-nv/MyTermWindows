@@ -31,7 +31,7 @@ internal sealed class SshConnectionTestWindow : Window
             stage="target_authentication";Line(L10n.T("检查完整跳板链与目标认证…"));var result=await SshConnectionProbe.Run(profile,this,operation.Token,password:initialPassword);if(!result.Success)throw new IOException(result.Diagnostic);success=true;stages.Add(new{stage="target_authentication",success=true});Line(L10n.T("连接测试通过：已成功认证到目标服务器。"));
         }catch(OperationCanceledException){diagnostic=L10n.T("连接测试已取消。");Line(diagnostic);}catch(Exception ex){diagnostic=ex.Message;Line(L10n.T("连接测试失败：")+diagnostic);}finally{
             initialPassword=null;operation.Dispose();operation=null;start.IsEnabled=true;cancel.IsEnabled=false;
-            if(automated){var directory=Path.Combine(ProfileStore.DirectoryPath,"Diagnostics");Directory.CreateDirectory(directory);File.WriteAllText(Path.Combine(directory,"connection-probe-result.json"),JsonSerializer.Serialize(new{profile_id=profile.Id,success,stage,stages,diagnostic,finished=DateTimeOffset.UtcNow},new JsonSerializerOptions{WriteIndented=true}));Topmost=false;DesktopChecks.Capture(this,Path.Combine(directory,"connection-probe-window.png"));}else if(closePending)Close();
+            if(automated){var directory=Path.Combine(ProfileStore.DirectoryPath,"Diagnostics");Directory.CreateDirectory(directory);File.WriteAllText(Path.Combine(directory,"connection-probe-result.json"),JsonSerializer.Serialize(new{profile_id=profile.Id,success,stage,stages,diagnostic,finished=DateTimeOffset.UtcNow},new JsonSerializerOptions{WriteIndented=true}));Topmost=false;}else if(closePending)Close();
         }
     }
 }

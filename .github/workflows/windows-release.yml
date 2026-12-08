@@ -21,6 +21,8 @@ jobs:
           ./build/check-locales.ps1
       - name: Restore locked dependencies
         run: dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
+      - name: Build pinned native HWND control
+        run: ./native/build.ps1
       - name: Publish Windows x64 portable
         run: dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o publish/MyTermWindows
       - name: Package
