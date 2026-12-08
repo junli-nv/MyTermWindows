@@ -1,4 +1,4 @@
-# MyTerm Windows 1.2.3 user guide
+# MyTerm Windows 1.2.4 user guide
 
 [简体中文](README.zh-CN.md) · [Developer guide](docs/DEVELOPMENT.en.md) · [Backlog](docs/BACKLOG.en.md)
 
@@ -50,6 +50,9 @@ Select an open SSH tab (or its active split pane), open **Session → SFTP file 
 Browse directories; transfer files/trees in batches; create, rename and delete entries; inspect progress, stop and handle conflicts. Transfers use `.myterm-part-*` staging files plus metadata. Cancellation retains both; reconnect and select identical source/destination to resume. Do not change the source or remove staging/metadata. Existing bytes are validated. Upload commit prefers atomic replacement, with backup/rollback otherwise. Recursive transfers do not automatically follow links.
 
 SSH terminals bundle trzsz-go 1.2.2; install compatible `trz`/`tsz` remotely. Run remote `trz` to upload or `tsz file` to download. The SSH context menu also offers uploads. Keep an idle prompt first: the protocol clears unsubmitted input and starts remote trz. Ctrl+C cancels. Some jump/tmux arrangements require relay configuration. **ZMODEM is not supported.**
+
+
+Drag local files or folders from Explorer into the **SSH terminal content area**. Confirm that this session is at an idle shell prompt; trzsz then starts the remote upload into that shell’s current directory. Multiple files and recursive folders are supported, including spaces and Unicode names. Cancel leaves the remote shell unchanged and local sources are always retained. The same route works through SSH jump hosts. Remote `trz` must be installed and on PATH. Local/Codex terminals do not accept this upload drop. Only actual files/folders on local drive-letter paths are supported; virtual mail attachments/network paths are rejected. Select up to 1,000 items with at most 24,000 UTF-8 bytes of combined quoted paths per batch.
 
 ## Codex
 

@@ -14,6 +14,7 @@ public static class Program
         // A GUI app launched by dotnet/SSH must not pass the caller's redirected handles into ConPTY children.
         FreeConsole();
         SetStdHandle(-10,IntPtr.Zero);SetStdHandle(-11,IntPtr.Zero);SetStdHandle(-12,IntPtr.Zero);
+        if(args.Length==3&&args[0]=="--file-drag-fixture")return FileDragFixture.Run(args[1]);
         bool interactive=args.Contains("--interactive-ui");
         if(args.Contains("--performance-test")&&(!interactive||!args.Contains("--smoke-test")))return 2;
         if(interactive&&!args.Contains("--smoke-test"))return 2; // Never drive a customer's settings/session instance.

@@ -9,13 +9,13 @@ Use Windows x64, .NET SDK 10, Windows OpenSSH Client. Dependencies are pinned in
 ```powershell
 ./native/build.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.3
-./build/package-v1.2.3.ps1 -Phase App
-Expand-Archive dist/MyTermWindows-v1.2.3-win-x64.zip "dist/Verified MyTerm 1.2.3"
-./build/validate-v1.2.3.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.3/MyTermWindows"
-./build/validate-v1.2.3.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.3/MyTermWindows" -Ssh
-./build/package-v1.2.3.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.3/MyTermWindows"
-./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.3/MyTermWindows"
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.4
+./build/package-v1.2.4.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v1.2.4-win-x64.zip "dist/Verified MyTerm 1.2.4"
+./build/validate-v1.2.4.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.4/MyTermWindows"
+./build/validate-v1.2.4.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.4/MyTermWindows" -Ssh
+./build/package-v1.2.4.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.4/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.4/MyTermWindows"
 ./run.ps1
 ```
 
@@ -91,8 +91,8 @@ Follow [UI regression and acceptance requirements](UI-REGRESSION.en.md): record 
 ## Release sequence
 
 1. Run `build/check-native-boundary.ps1`, `build/check-docs.ps1` and `build/check-locales.ps1`; restore locked dependencies and publish to a clean disposable directory.
-2. Run `build/validate-v1.2.3.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` for isolated live SSH integration. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
-3. Package with `build/package-v1.2.3.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
+2. Run `build/validate-v1.2.4.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` for isolated live SSH integration. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
+3. Package with `build/package-v1.2.4.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
 4. Install the validated extracted folder with `build/install-local.ps1 -SourceDirectory <folder>`. Verify the fixed installation and shortcut, then publish matching source, portable archive, evidence and SHA256 checksums to the Windows repository.
 
 `build.ps1 -Publish` is a development convenience that publishes and installs immediately; it does **not** run acceptance or authorize skipping the release sequence. The GitHub workflow builds and uploads artifacts; it does **not** perform real desktop acceptance or automatically establish a verified GitHub Release. Update versioned script paths when advancing the version.
@@ -126,3 +126,11 @@ Group moves use real OLE drag/drop from the connection row to a group header/mem
 Help contains Diagnostics and About; documentation stays in the package without a menu launcher. Exit MyTerm belongs under Configuration and must not appear as an ambiguous Session exit. The toolbar exposes Codex execution grants independently of access configuration.
 
 Diagnostics defaults off. Start a 15-minute in-memory 5,000-event ring, mark the issue time, stop and export through the actual Save dialog. A closed diagnostic window keeps recording; exiting clears it. Use only typed metadata: app/OS/runtime/native capability, anonymous session ID/kind, dimensions/focus/scroll state, byte counts and MCP request/reply/error events. Never collect commands, terminal text, tokens, hostnames, paths, exceptions, user files or configuration. Export only diagnostic.json and both language summaries. No automatic upload or automatic failure attribution. Test stop/expiry/overflow/clear and real GUI export; execute a synthetic private sentinel, then verify it and the user path are absent from the archive. An empty trace or a healthy sample is not proof an intermittent issue is fixed.
+
+## Native file drop acceptance
+
+Register an OLE IDropTarget on each actual SSH terminal HWND with OleInitialize/RegisterDragDrop; revoke it before destroying the pane and balance the OLE initialization. WPF routed Drop does not cross native HWND airspace. Accept CF_HDROP/HGLOBAL only, bound file counts/path sizes, free STGMEDIUM, and return Copy so sources cannot be deleted. Post upload initiation after the OLE callback and share validation/confirmation with context uploads. Keep local/Codex panes out of this path. Suppress keyboard writes during the helper’s drag-detection interval; do not broadcast upload paths.
+
+Use a separate controlled WPF process as the file source, locate its explicitly published HWND and verify process ownership. Perform real pointer press/movement/release into the visible native terminal; do not call Drop/upload handlers directly. Keep the synthetic source over the owned workspace to avoid unrelated foreground windows. An OLE return may follow a confirmation dialog: answer the visible dialog before waiting for the source’s Copy result. Exercise cancelled drops in both languages/themes and verify fresh shell I/O. Transfer a file plus nested Unicode folder over direct and three-hop routes, compare complete binary SHA256, and verify the source remains. The final portable evidence/install gate requires the three-hop drop/hash completion marker. Non-file virtual attachments and network paths are unsupported.
+
+API contracts: [RegisterDragDrop](https://learn.microsoft.com/en-us/windows/win32/api/ole2/nf-ole2-registerdragdrop) and [IDropTarget](https://learn.microsoft.com/en-us/windows/win32/api/oleidl/nn-oleidl-idroptarget).

@@ -36,11 +36,11 @@ internal static class DesktopInput
         if(desktop==IntPtr.Zero)throw new Exception("BLOCKED: no interactive input desktop");
         try{if(!SwitchDesktop(desktop))throw new Exception("BLOCKED: desktop is locked or unavailable");}finally{CloseDesktop(desktop);}
     }
-    private static System.Diagnostics.Process? transferProcess;
+    private static System.Diagnostics.Process? transferProcess,fileDragProcess;
     internal static void AllowTransferHelper(int pid){var p=System.Diagnostics.Process.GetProcessById(pid);if(!string.Equals(p.MainModule?.FileName,TrzszSupport.Executable,StringComparison.OrdinalIgnoreCase))throw new Exception("Unexpected transfer helper");transferProcess?.Dispose();transferProcess=p;}
     internal static void ClearTransferHelper(){transferProcess?.Dispose();transferProcess=null;}
     internal static bool OwnsForeground{get{GetWindowThreadProcessId(GetForegroundWindow(),out uint pid);return pid==(uint)Environment.ProcessId;}}
-    private static void Own(IntPtr hwnd){GetWindowThreadProcessId(hwnd,out uint pid);if(pid!=(uint)Environment.ProcessId&&!(transferProcess!=null&&!transferProcess.HasExited&&pid==(uint)transferProcess.Id))throw new Exception("Input aborted: window is not owned by isolated test process; actual PID="+pid+", expected PID="+Environment.ProcessId);}
+    private static void Own(IntPtr hwnd){GetWindowThreadProcessId(hwnd,out uint pid);if(pid!=(uint)Environment.ProcessId&&!(transferProcess!=null&&!transferProcess.HasExited&&pid==(uint)transferProcess.Id)&&!(fileDragProcess!=null&&!fileDragProcess.HasExited&&pid==(uint)fileDragProcess.Id))throw new Exception("Input aborted: window is not owned by isolated test process; actual PID="+pid+", expected PID="+Environment.ProcessId);}
     private delegate bool WindowVisitor(IntPtr hwnd,IntPtr parameter);
     [DllImport("user32.dll")] private static extern bool EnumWindows(WindowVisitor visitor,IntPtr parameter);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
@@ -116,6 +116,10 @@ internal static class DesktopInput
         if(!source.IsVisible||!destination.IsVisible)throw new Exception("Drag requires visible source and target");
         var from=source.PointToScreen(new System.Windows.Point(Math.Min(65,source.ActualWidth/2),source.ActualHeight/2));
         var to=destination.PointToScreen(new System.Windows.Point(Math.Min(65,destination.ActualWidth/2),destination.ActualHeight/2));
+        await DragPoints(from,to);
+    }
+    private static async Task DragPoints(System.Windows.Point from,System.Windows.Point to)
+    {
         int left=GetSystemMetrics(76),top=GetSystemMetrics(77),width=GetSystemMetrics(78),height=GetSystemMetrics(79);
         Input Move(double x,double y)=>new(){payload=new Payload{mouse=new Mouse{x=(int)Math.Round((x-left)*65535/Math.Max(1,width-1)),y=(int)Math.Round((y-top)*65535/Math.Max(1,height-1)),flags=0xC001}}};
         Own(GetForegroundWindow());Own(WindowFromPoint(new Point{x=(int)from.X,y=(int)from.Y}));Own(WindowFromPoint(new Point{x=(int)to.X,y=(int)to.Y}));
@@ -128,6 +132,15 @@ internal static class DesktopInput
             }finally{if(down){var release=new[]{new Input{payload=new Payload{mouse=new Mouse{flags=4}}}};SendInput(1,release,Marshal.SizeOf<Input>());}}
         });
         await Task.Delay(200);
+    }
+    internal static async Task DragFiles(System.Diagnostics.Process source,FrameworkElement target,IntPtr window)
+    {
+        if(!string.Equals(source.MainModule?.FileName,Environment.ProcessPath,StringComparison.OrdinalIgnoreCase))throw new Exception("Unexpected file drag fixture executable");
+        fileDragProcess=source;
+        try{Own(window);
+            var from=await Task.Run(()=>{for(int attempt=0;attempt<60;attempt++){var root=AutomationElement.FromHandle(window);var list=root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"fileDragSource"));if(list!=null&&list.Current.ProcessId==source.Id&&!list.Current.IsOffscreen){SetForegroundWindow(window);list.SetFocus();var bounds=list.Current.BoundingRectangle;return new System.Windows.Point(bounds.Left+50,bounds.Top+15);}Thread.Sleep(100);}throw new Exception("File drag fixture is not visible");});
+            await Task.Delay(150);var to=target.PointToScreen(new System.Windows.Point(Math.Min(65,target.ActualWidth/2),target.ActualHeight/2));await DragPoints(from,to);
+        }finally{fileDragProcess=null;}
     }
     internal static async Task DoubleClick(FrameworkElement target)
     {
