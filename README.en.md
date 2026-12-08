@@ -1,4 +1,4 @@
-# MyTerm Windows 1.2.1 user guide
+# MyTerm Windows 1.2.2 user guide
 
 [简体中文](README.zh-CN.md) · [Developer guide](docs/DEVELOPMENT.en.md) · [Backlog](docs/BACKLOG.en.md)
 
@@ -35,11 +35,11 @@ Cygwin must be installed; detect it or choose a root containing `bin/bash.exe` a
 
 Create a connection with host, user, port and authentication options. Blank user/port values may inherit OpenSSH configuration. Supported options include Host aliases, Include, key/agent and password/interactive authentication, multiple jumps, first-hop HTTP/SOCKS5 proxies, compression, timeouts and diagnostics.
 
-Save passwords in the connection editor or authentication prompt. MyTerm encrypts its own records with Windows DPAPI CurrentUser. Blank fields retain records; the clear option deletes on save. **Configuration → Password manager** reveals, updates or deletes records. Selection changes, deactivation and closing clear revealed text. OTPs, key passphrases and host-key confirmations are not automatically saved; native host-key verification remains enabled.
+Save passwords in the connection editor or authentication prompt. MyTerm encrypts its own records with Windows DPAPI CurrentUser. Blank fields retain records; the clear option deletes on save. **Configuration → SSH → Password manager** reveals, updates or deletes records. Selection changes, deactivation and closing clear revealed text. OTPs, key passphrases and host-key confirmations are not automatically saved; native host-key verification remains enabled.
 
-**Configuration → Jump manager** stores independent jump hosts. Add and order them in the destination connection, including multiple hops. Library changes apply on the next connection. **Check connection / Test connection** authenticates the current route, including next-hop reachability for detailed chains, without executing a remote command. A probe does not replace interactive terminal acceptance.
+**Configuration → SSH → Jump manager** stores independent jump hosts. Add and order them in the destination connection, including multiple hops. Library changes apply on the next connection. **Check connection / Test connection** authenticates the current route, including next-hop reachability for detailed chains, without executing a remote command. A probe does not replace interactive terminal acceptance.
 
-For “private key permissions too open,” use **Configuration → SSH private-key permissions** to inspect/repair ownership and access for the current account. ACL metadata is backed up; key contents are unchanged and no automatic elevation occurs. App-owned imported key copies receive private permissions.
+For “private key permissions too open,” use **Configuration → SSH → SSH key manager → Check / Repair Permissions** to inspect/repair ownership and access for the current account. ACL metadata is backed up; key contents are unchanged and no automatic elevation occurs. App-owned imported key copies receive private permissions.
 
 **Session → Port forwarding manager** supports local `-L`, remote `-R` and dynamic SOCKS `-D`, with independent stop/retry. Channels use the connection's authentication/jumps/proxy and stop when SSH closes. A ready listener does not guarantee destination reachability. X11 options go to OpenSSH and require a separately configured compatible X server and xauth; complete X11 workflows are not claimed.
 
@@ -49,17 +49,17 @@ Select a server or SSH tab, open **Session → SFTP file transfer** (also availa
 
 Browse directories; transfer files/trees in batches; create, rename and delete entries; inspect progress, stop and handle conflicts. Transfers use `.myterm-part-*` staging files plus metadata. Cancellation retains both; reconnect and select identical source/destination to resume. Do not change the source or remove staging/metadata. Existing bytes are validated. Upload commit prefers atomic replacement, with backup/rollback otherwise. Recursive transfers do not automatically follow links.
 
-SSH terminals bundle trzsz-go 1.2.1; install compatible `trz`/`tsz` remotely. Run remote `trz` to upload or `tsz file` to download. The SSH context menu also offers uploads. Keep an idle prompt first: the protocol clears unsubmitted input and starts remote trz. Ctrl+C cancels. Some jump/tmux arrangements require relay configuration. **ZMODEM is not supported.**
+SSH terminals bundle trzsz-go 1.2.2; install compatible `trz`/`tsz` remotely. Run remote `trz` to upload or `tsz file` to download. The SSH context menu also offers uploads. Keep an idle prompt first: the protocol clears unsubmitted input and starts remote trz. Ctrl+C cancels. Some jump/tmux arrangements require relay configuration. **ZMODEM is not supported.**
 
 ## Codex
 
-Open **Configuration → Codex configuration**, **Session → Codex access**, or the toolbar entry. Codex runs as the native CLI without a separate chat sidebar.
+Open **Configuration → Codex → Access and Configuration**, or the toolbar entry. Codex runs as the native CLI without a separate chat sidebar.
 
 Choose the CLI, sign-in/status checks and inherited or dedicated HTTP/SOCKS5 proxies. Dedicated proxies affect only Codex launched by MyTerm, independently of SSH. SOCKS5 uses an authenticated loopback HTTP CONNECT bridge without changing system-wide proxy settings.
 
 SSH access explicitly selects one running SSH tab and grants history reading and command execution separately. MCP exposes only that session, with no password/private-key API. Every command requires confirmation. Independent command channels do not share the interactive shell's directory, environment or tmux state. Closing either associated tab or revoking access ends authorization. Local cancellation cannot guarantee stopping detached remote processes.
 
-**Configuration → Codex execution authorization** edits live duration, command allowance, command size, timeout and output limits. Apply preserves consumed commands; renew/reset is separate. New jobs are rechecked after pending approval. Defaults are 15 minutes, 20 commands, 4096 bytes, 60 seconds and 1 MiB.
+**Configuration → Codex → Execution Grants** edits live duration, command allowance, command size, timeout and output limits. Apply preserves consumed commands; renew/reset is separate. New jobs are rechecked after pending approval. Defaults are 15 minutes, 20 commands, 4096 bytes, 60 seconds and 1 MiB.
 
 Local work selects a project and starts/resumes native Codex using `workspace-write` and `on-request`. Terminal children receive `TERM=xterm-256color` and `COLORTERM=truecolor`; xterm here names terminal capabilities, not a web-rendering dependency.
 
@@ -100,3 +100,13 @@ MyTerm bundles the trzsz client. Install [trzsz](https://trzsz.github.io/) on th
 - After cancelling, wait until the transfer ends and the shell prompt returns before typing. Multi-hop connections need no extra setup. The separate `rz/sz` protocol is unsupported by this Windows integration.
 
 The Codex SSH access page has a fixed **Save Configuration / Start Codex Tab / Close** footer. Save stores defaults; Start creates access to the selected SSH tab.
+
+## Menus and terminal keys
+
+- Configuration → Settings: language, theme/font, highlighting, terminal behavior, cursor/history, keys, mouse and window preferences.
+- Configuration → SSH: credentials, keys, jump hosts and connection groups. Private-key permission repair is inside the key manager.
+- Configuration → Codex: Access and Configuration, and Execution Grants. The Codex toolbar button is a shortcut to the same hub.
+- Session: create/connect/test, SFTP, forwarding, import/export and close. The plus menu only creates sessions.
+- Help: guide, diagnostics and About.
+
+With terminal focus, Tab/Shift+Tab, navigation/editing keys, function keys and ordinary Ctrl/Alt combinations go to Microsoft's native terminal. Explicit application shortcuts remain available. F10 and bare Alt do not switch the terminal into application menu mode. Menus and settings retain normal Windows Tab navigation and Escape behavior. Ctrl+Shift+P is the recommended Settings shortcut; the Ctrl+comma compatibility binding remains unverified on this desktop.

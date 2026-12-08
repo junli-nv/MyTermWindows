@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+ <PropertyGroup Label="Globals"><ProjectGuid>{087B2FAC-A98B-48B0-8075-A9D1E27A38EC}</ProjectGuid><ProjectName>MyTermUiaProbe</ProjectName><TargetName>MyTerm.UiaProbe</TargetName><ConfigurationType>Application</ConfigurationType><CppWinRTEnabled>false</CppWinRTEnabled><VcpkgEnabled>false</VcpkgEnabled><VcpkgEnableManifest>false</VcpkgEnableManifest></PropertyGroup>
+ <Import Project="$(SolutionDir)common.openconsole.props"/><Import Project="$(SolutionDir)src\common.build.pre.props"/>
+ <ItemGroup><ClCompile Include="$(MSBuildThisFileDirectory)UiAutomationProbe.cpp"/></ItemGroup>
+ <ItemDefinitionGroup><ClCompile><PrecompiledHeader>NotUsing</PrecompiledHeader><RuntimeLibrary>MultiThreaded</RuntimeLibrary><LanguageStandard>stdcpp20</LanguageStandard></ClCompile><Link><SubSystem>Console</SubSystem><AdditionalDependencies>uiautomationcore.lib;ole32.lib;oleaut32.lib;%(AdditionalDependencies)</AdditionalDependencies></Link></ItemDefinitionGroup>
+ <Import Project="$(SolutionDir)src\common.build.post.props"/>
+</Project>

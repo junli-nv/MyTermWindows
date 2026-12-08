@@ -11,6 +11,8 @@ import sys
 root = Path(__file__).resolve().parent
 source = Path(sys.argv[1]).resolve()
 checks = {
+    'src/cascadia/TerminalControl/HwndTerminalAutomationPeer.hpp': '2fdfd43e917cd0db5688b128b72bf054deed63d2d0d790f2368bc3658d057ba1',
+    'src/types/ScreenInfoUiaProviderBase.cpp': 'b80e1d0d87b5737144bd2ef3e7a70ae28af83452f8fb20cae8f150f254a64b76',
     'src/cascadia/TerminalControl/HwndTerminal.hpp': '9b081708b2bc8bae8b63b6048a51be8d969cc1313d8378676aab25dbf45a33f7',
     'src/cascadia/TerminalControl/HwndTerminal.cpp': 'bc057edbe746318ba51185e73df08bc791f4d3339f13b39c744942a28fc8f40c',
     'src/cascadia/TerminalCore/Terminal.hpp': 'dee0a164738cc2c2af043804ef9700c8069032530b879701be0796aec1877562',
@@ -33,6 +35,11 @@ def replace(text, old, new, count=1):
         raise SystemExit('Upstream patch context changed: ' + old[:90])
     return text.replace(old, new)
 
+# SAFEARRAY owns an AddRef; retain the local ComPtr and pass the COM interface,
+# rather than a detached implementation pointer. Matches upstream ownership fix.
+uia = replace(originals['src/types/ScreenInfoUiaProviderBase.cpp'], 'range.Detach()', 'static_cast<ITextRangeProvider*>(range.Get())', 2)
+(source / 'src/types/ScreenInfoUiaProviderBase.cpp').write_text(uia, encoding='utf-8')
+
 header = originals['src/cascadia/TerminalControl/HwndTerminal.hpp']
 header = replace(header, '#include "../../buffer/out/textBuffer.hpp"', '#include "../../buffer/out/textBuffer.hpp"\n#include "../../buffer/out/search.h"')
 header = replace(header, 'private:\n    struct TsfDataProvider', '#include "MyTermKeywordDeclarations.inc"\nprivate:\n    struct TsfDataProvider')
@@ -41,6 +48,15 @@ cpp = replace(cpp, '    _terminal->ClearSelection();\n\n    RETURN_IF_FAILED(_re
 cpp = replace(cpp, '    dimensions->height = size.height;\n\n    return S_OK;', '    dimensions->height = size.height;\n    _myTermDecorate();\n    return S_OK;')
 cpp = replace(cpp, '    _terminal->Write(data);', '    _myTermRestore();\n    _terminal->Write(data);\n    _myTermDecorate();\n    if (!_myTermRules.empty()) _renderer->TriggerRedrawAll();')
 cpp = replace(cpp, '        auto& renderSettings = publicTerminal->_terminal->GetRenderSettings();', '        publicTerminal->_myTermRestore();\n        auto& renderSettings = publicTerminal->_terminal->GetRenderSettings();')
+cpp = replace(cpp, '    if (publicTerminal)\n    {\n', '    if (publicTerminal)\n    {\n        if (uMsg == WM_APP + 0x54D)\n        {\n            const auto owner = GetAncestor(hwnd, GA_ROOT);\n            if (reinterpret_cast<WPARAM>(publicTerminal->_uiaProvider.Get()) != wParam || !IsWindowVisible(hwnd) || !IsWindowEnabled(owner) || GetAncestor(GetForegroundWindow(), GA_ROOT) != owner) return 0;\n            ::SetFocus(hwnd);\n            return GetFocus() == hwnd;\n        }\n')
+cpp = replace(cpp, '            _uiaEngine = std::make_unique', '            _uiaProvider->MyTermSetWindow(_hwnd.get());\n            _uiaEngine = std::make_unique')
+peer_header = originals['src/cascadia/TerminalControl/HwndTerminalAutomationPeer.hpp']
+peer_header = replace(peer_header, '    void RecordKeyEvent(const WORD vkey);', '    void RecordKeyEvent(const WORD vkey);\n    void MyTermSetWindow(HWND window) noexcept { _myTermWindow = window; }\n    IFACEMETHODIMP SetFocus() noexcept override;')
+peer_header = replace(peer_header, '    bool _notificationsUnavailable{};', '    bool _notificationsUnavailable{};\n    HWND _myTermWindow{};')
+(source / 'src/cascadia/TerminalControl/HwndTerminalAutomationPeer.hpp').write_text(peer_header, encoding='utf-8')
+peer_cpp = originals['src/cascadia/TerminalControl/HwndTerminalAutomationPeer.cpp']
+peer_cpp = replace(peer_cpp, '    if (propertyId == UIA_ClassNamePropertyId)', '    if (propertyId == UIA_HasKeyboardFocusPropertyId)\n    {\n        GUITHREADINFO info{ sizeof(info) };\n        pVariant->vt = VT_BOOL;\n        pVariant->boolVal = GetGUIThreadInfo(GetWindowThreadProcessId(_myTermWindow, nullptr), &info) && info.hwndFocus == _myTermWindow ? VARIANT_TRUE : VARIANT_FALSE;\n    }\n    else if (propertyId == UIA_ClassNamePropertyId)')
+peer_cpp += '\n#include "MyTermUiaFocus.inc"\n'
 cpp += '\n#include "MyTermKeywords.inc"\n'
 core = originals['src/cascadia/TerminalCore/Terminal.hpp']
 core = replace(core, 'public:\n    struct TestDummyMarker', 'public:\n    bool MyTermIsAlternate() const noexcept { return _inAltBuffer(); }\n    struct TestDummyMarker')
@@ -49,9 +65,9 @@ core_cpp = originals['src/cascadia/TerminalCore/Terminal.cpp']
 core_cpp = replace(core_cpp, '    if (viewportSize == oldDimensions)', '    if (viewportSize == oldDimensions && (_inAltBuffer() || _mainBuffer->GetSize().Height() == std::clamp(viewportSize.height + _scrollbackLines, 1, SHRT_MAX)))')
 for relative, data in [('src/cascadia/TerminalControl/HwndTerminal.hpp', header), ('src/cascadia/TerminalControl/HwndTerminal.cpp', cpp), ('src/cascadia/TerminalCore/Terminal.hpp', core), ('src/cascadia/TerminalCore/Terminal.cpp', core_cpp)]:
     (source / relative).write_text(data, encoding='utf-8')
-for name in ['MyTermKeywordDeclarations.inc', 'MyTermKeywords.inc']:
+for name in ['MyTermKeywordDeclarations.inc', 'MyTermKeywords.inc', 'MyTermUiaFocus.inc']:
     shutil.copy2(root / name, source / 'src/cascadia/TerminalControl' / name)
-for name, data in [('HwndTerminal', cpp), ('HwndTerminalAutomationPeer', originals['src/cascadia/TerminalControl/HwndTerminalAutomationPeer.cpp'])]:
+for name, data in [('HwndTerminal', cpp), ('HwndTerminalAutomationPeer', peer_cpp)]:
     data = replace(data, '#include "pch.h"', '#include "MyTermNativePch.h"')
     (source / ('src/cascadia/TerminalControl/MyTerm' + name + '.cpp')).write_text(data, encoding='utf-8')
 print('Applied MyTerm keyword/search extensions to verified upstream source.')

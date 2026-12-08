@@ -23,7 +23,7 @@ public sealed partial class MainWindow
             if(root is T value)yield return value;
             for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++)foreach(var child in Visuals<T>(VisualTreeHelper.GetChild(root,i)))yield return child;
         }
-        async Task Menu(int index,MenuItem item){await DesktopInput.Keys(0x1B);await DesktopInput.Click((MenuItem)mainMenu.Items[index]);await Wait(()=>item.IsVisible,"submenu visible: "+item.Name);await DesktopInput.Click(item);}
+        async Task Menu(int index,MenuItem item){await DesktopInput.Menu(mainMenu,index,item);Pass("menu command invoked through visible ancestors: "+item.Name);}
         async Task<Window> Dialog(int index,MenuItem item,Type expected)
         {
             await Menu(index,item);
@@ -57,11 +57,14 @@ public sealed partial class MainWindow
             await Menu(1,newLocalMenu);await Wait(()=>tabs.Items.Count==1&&Current!.Pane.Running,"first real local shell running");
             await DesktopInput.Keys(0x11,0x54);await Wait(()=>tabs.Items.Count==2&&Current!.Pane.Running,"Ctrl+T opens independent shell");
             if(Environment.GetCommandLineArgs().Contains("--management-ui-test")){foreach(var theme in new[]{AppTheme.Dark,AppTheme.Light})foreach(var language in new[]{InterfaceLanguage.Chinese,InterfaceLanguage.English}){SettingsStore.Save(SettingsStore.Current with{Theme=theme,Language=language});await CheckManagementInteractions(Assert,$"{theme}/{language}");}SettingsStore.Save(SettingsStore.Current with{ConfirmClose=false});Pass("management walkthrough complete");Application.Current.Shutdown();return;}
+            if(Environment.GetCommandLineArgs().Contains("--interop-ui-test")||Environment.GetCommandLineArgs().Contains("--popup-ui-test")){await CheckInteropInteractions(Assert);SettingsStore.Save(SettingsStore.Current with{ConfirmClose=false});Pass("interop walkthrough complete");Application.Current.Shutdown();return;}
+            if(Environment.GetCommandLineArgs().Contains("--workspace-interop-ui-test")){await CheckWorkspaceInteractions();await CheckInteropInteractions(Assert);SettingsStore.Save(SettingsStore.Current with{ConfirmClose=false});Pass("workspace interop walkthrough complete");Application.Current.Shutdown();return;}
             await CheckWorkspaceInteractions();
+            await CheckInteropInteractions(Assert);
             await CygwinDesktopCheck.Run(this,Assert);
             for(int theme=2;theme>=1;theme--)for(int language=1;language<=2;language++){
                 var settings=(SettingsWindow)await Dialog(0,settingsButton,typeof(SettingsWindow));
-                for(int category=0;category<12;category++)await Category(settings,category);
+                for(int category=0;category<((ListBox)settings.FindName("settingsCategories")).Items.Count;category++)await Category(settings,category);
                 await Category(settings,0);await Choose((ComboBox)settings.FindName("interfaceLanguage"),language);
                 Assert((int)SettingsStore.Current.Language==language,"language applies immediately before save");
                 await Category(settings,1);await Choose((ComboBox)settings.FindName("appTheme"),theme);
@@ -90,7 +93,7 @@ public sealed partial class MainWindow
                 var rename=Application.Current.Windows.OfType<RenameTabWindow>().Single(w=>w.IsVisible);
                 await DesktopInput.Text("walkthrough-"+theme+"-"+language);await DesktopInput.Keys(0x0D);
                 await Wait(()=>!rename.IsVisible,"Enter confirms rename");Assert(sessions[last].Title=="walkthrough-"+theme+"-"+language,"rename changes intended tab");
-                foreach(var entry in new (int,MenuItem,Type)[]{(0,keysMenu,typeof(SshKeyWindow)),(0,credentialsMenu,typeof(CredentialWindow)),(0,jumpsMenu,typeof(JumpManagerWindow)),(0,codexSettingsMenu,typeof(CodexConnectionWindow)),(0,codexExecutionMenu,typeof(CodexExecutionWindow)),(0,keyPermissionsMenu,typeof(SshKeyPermissionWindow)),(1,newSshMenu,typeof(ProfileDialog))}){
+                foreach(var entry in new (int,MenuItem,Type)[]{(0,keysMenu,typeof(SshKeyWindow)),(0,credentialsMenu,typeof(CredentialWindow)),(0,jumpsMenu,typeof(JumpManagerWindow)),(0,codexSettingsMenu,typeof(CodexConnectionWindow)),(0,codexExecutionMenu,typeof(CodexExecutionWindow)),(1,newSshMenu,typeof(ProfileDialog))}){
                     var window=await Dialog(entry.Item1,entry.Item2,entry.Item3);await Dismiss(window);
                 }
                 await Menu(4,aboutMenu);await Wait(()=>Application.Current.Windows.OfType<Window>().Any(w=>w!=this&&w.IsVisible),"About opened");await Dismiss(Application.Current.Windows.OfType<Window>().Single(w=>w!=this&&w.IsVisible));

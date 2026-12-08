@@ -9,13 +9,13 @@ Use Windows x64, .NET SDK 10, Windows OpenSSH Client. Dependencies are pinned in
 ```powershell
 ./native/build.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.1
-./build/package-v1.2.1.ps1 -Phase App
-Expand-Archive dist/MyTermWindows-v1.2.1-win-x64.zip "dist/Verified MyTerm 1.2.1"
-./build/validate-v1.2.1.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.1/MyTermWindows"
-./build/validate-v1.2.1.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.1/MyTermWindows" -Ssh
-./build/package-v1.2.1.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.1/MyTermWindows"
-./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.1/MyTermWindows"
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.2
+./build/package-v1.2.2.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v1.2.2-win-x64.zip "dist/Verified MyTerm 1.2.2"
+./build/validate-v1.2.2.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.2/MyTermWindows"
+./build/validate-v1.2.2.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.2/MyTermWindows" -Ssh
+./build/package-v1.2.2.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.2/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.2/MyTermWindows"
 ./run.ps1
 ```
 
@@ -91,8 +91,8 @@ Follow [UI regression and acceptance requirements](UI-REGRESSION.en.md): record 
 ## Release sequence
 
 1. Run `build/check-native-boundary.ps1`, `build/check-docs.ps1` and `build/check-locales.ps1`; restore locked dependencies and publish to a clean disposable directory.
-2. Run `build/validate-v1.2.1.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` for isolated live SSH integration. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
-3. Package with `build/package-v1.2.1.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
+2. Run `build/validate-v1.2.2.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` for isolated live SSH integration. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
+3. Package with `build/package-v1.2.2.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
 4. Install the validated extracted folder with `build/install-local.ps1 -SourceDirectory <folder>`. Verify the fixed installation and shortcut, then publish matching source, portable archive, evidence and SHA256 checksums to the Windows repository.
 
 `build.ps1 -Publish` is a development convenience that publishes and installs immediately; it does **not** run acceptance or authorize skipping the release sequence. The GitHub workflow builds and uploads artifacts; it does **not** perform real desktop acceptance or automatically establish a verified GitHub Release. Update versioned script paths when advancing the version.
@@ -104,3 +104,15 @@ Native build instructions and boundaries are maintained in [the native architect
 Every release affecting terminal input or SSH must run actual `trz` upload and `tsz` download via visible native terminals over direct and three-hop loopback routes. Operate real Windows file/destination pickers, verify full binary SHA256, cancel a picker, then execute a new shell command. A ConPTY-only transfer or configured default destination does not replace picker acceptance. Use a synthetic HOME and wait for the transfer to return to the prompt before typing again.
 
 The four theme/language combinations must also select populated credentials/key rows, reveal/hide a synthetic credential, open the selected public key, move focus and refresh. Create/move/rename/dissolve groups through the sidebar and check persisted connection identity and credentials. Exercise all Codex footer actions at minimum size; synthetic launch callbacks cover button routing, while SSH/MCP integration separately covers actual execution. Real account login/model calls remain outside these fixtures.
+
+## Native HWND and WPF input boundary
+
+The WPF host can consume navigation before the child HWND receives it. NativeTerminalInput filters keyboard messages only for the focused terminal HWND. It retains Windows TranslateMessage and Microsoft's native key translation; do not construct replacement VT sequences. WPF mouse capture takes precedence for menus, dropdowns and drags. Root SC_KEYMENU handling prevents F10/bare Alt from entering an invisible Win32 menu loop while preserving Alt+Space and Alt+F4. Preserve WM_SYSCHAR: converting it into WM_CHAR duplicates Alt text.
+
+Retain the failing real SSH Tab-completion regression. The raw receiver checks Tab/Shift+Tab, arrows, Home/End, Insert/Delete, PageUp/PageDown, Backspace/Escape/Enter, F1–F12, control/editing chords and Alt input for exact bytes and native focus, including absence of Win32 menu mode. Run local, direct SSH and three-hop routes. Also exercise WPF Tab navigation, popup Escape, explicit app shortcuts, tab changes, resize, minimize/restore, background output with WPF Unicode typing, and cancelling Alt+F4. Final existing split/broadcast, Cygwin, native search/color, transfer and child-cleanup suites remain mandatory. Actual IME candidate windows and a complete cross-monitor DPI/GPU matrix require their own environment; Unicode injection is not IME acceptance.
+
+Microsoft's [message-loop interoperability documentation](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/advanced/sharing-message-loops-between-win32-and-wpf) describes the filter/preprocess boundary. Keep the public filter registration and root hooks scoped to the pane lifetime and remove both on disposal. Test foreground/background panes and WPF dialogs, rather than forcing terminal focus globally.
+
+The GUI driver must release only its own injected Ctrl/Shift/Alt key-downs in a finally block after an abort. New key-downs/text always require foreground ownership. The out-of-process MyTerm.UiaProbe uses the public CUIAutomation COM API for actual visible text; the legacy managed GetVisibleRanges/GetText path crashed the client on this OS. This is a test-client boundary, not a screenshot substitute. Native SAFEARRAY text-range ownership also follows the upstream balanced COM-pointer pattern.
+
+Native UIA SetFocus must perform the operation: the pinned provider originally returned S_OK without focusing. The bounded override dispatches to the HWND owner thread, validates the current provider identity and visible/enabled foreground owner, and reports the actual result. Native UIA actions in the driver assert GetFocus against the requested HWND after every focus operation. Message forwarding must use SendMessageW; ANSI thunking corrupts Chinese/emoji. The keyboard receiver retains its process handle and verifies exact sentinel bytes, real exit status and a subsequent executed shell response; a transient end-of-process console line alone is insufficient.

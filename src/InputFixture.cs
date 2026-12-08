@@ -21,4 +21,24 @@ internal static class InputFixture
         Console.WriteLine("INPUT_CHARS "+text.Length+" EXPECTED "+length);
         Console.WriteLine("INPUT_SHA256 "+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString()))));return 0;
     }
+    internal static string ConsoleHost()
+    {
+        string path=System.IO.Path.Combine(AppContext.BaseDirectory,"MyTerm.InputFixture.exe");
+        var image=System.IO.File.ReadAllBytes(Environment.ProcessPath!);int pe=BitConverter.ToInt32(image,0x3c);
+        if(pe<0||pe+94>image.Length||image[pe]!=80||image[pe+1]!=69)throw new System.IO.InvalidDataException("Invalid test apphost PE header");
+        image[pe+92]=3;image[pe+93]=0;System.IO.File.WriteAllBytes(path,image);return path;
+    }
+    internal static int RunKeyboard(string record)
+    {
+        var input=GetStdHandle(-10);if(!GetConsoleMode(input,out uint original)||!SetConsoleMode(input,(original&~7u)|0x200))return 3;
+        using var output=new System.IO.FileStream(record,System.IO.FileMode.Create,System.IO.FileAccess.Write,System.IO.FileShare.ReadWrite);
+        System.IO.File.WriteAllText(record+".pid",Environment.ProcessId.ToString());
+        try{
+            Console.OutputEncoding=new UTF8Encoding(false);Console.Write("\x1b[?1l\x1b[?2004l\r\nKEY_PROBE_READY\r\n");
+            var text=new StringBuilder();var buffer=new char[256];var encoder=new UTF8Encoding(false,true).GetEncoder();var encoded=new byte[2048];
+            while(true){if(!ReadConsoleW(input,buffer,(uint)buffer.Length,out uint read,IntPtr.Zero)||read==0)return 4;var value=new string(buffer,0,(int)read);text.Append(value);int count=encoder.GetBytes(value.AsSpan(),encoded,false);output.Write(encoded,0,count);output.Flush();if(text.ToString().EndsWith("MYTERM_KEY_DONE",StringComparison.Ordinal))break;}
+            Console.WriteLine("\r\nKEY_PROBE_DONE");return 0;
+        }finally{SetConsoleMode(input,original);}
+    }
+
 }

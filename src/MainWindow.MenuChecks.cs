@@ -17,7 +17,7 @@ public sealed partial class MainWindow
         foreach(var top in mainMenu.Items.OfType<MenuItem>()){
             top.IsSubmenuOpen=true;await Task.Delay(25);L10n.Refresh();foreach(var item in top.Items.OfType<MenuItem>())lines.Add("STATE "+item.Name+" | "+item.Header+" | enabled="+item.IsEnabled);top.IsSubmenuOpen=false;
         }
-        foreach(var pair in new[]{(settingsButton,typeof(SettingsWindow)),(keysMenu,typeof(SshKeyWindow)),(credentialsMenu,typeof(CredentialWindow)),(jumpsMenu,typeof(JumpManagerWindow)),(codexSettingsMenu,typeof(CodexConnectionWindow)),(codexExecutionMenu,typeof(CodexExecutionWindow)),(keyPermissionsMenu,typeof(SshKeyPermissionWindow)),(newSshMenu,typeof(ProfileDialog)),(diagnosticsMenu,typeof(Window)),(aboutMenu,typeof(AboutWindow))})await Open(pair.Item1,pair.Item2);
+        foreach(var pair in new[]{(settingsButton,typeof(SettingsWindow)),(keysMenu,typeof(SshKeyWindow)),(credentialsMenu,typeof(CredentialWindow)),(jumpsMenu,typeof(JumpManagerWindow)),(codexSettingsMenu,typeof(CodexConnectionWindow)),(codexExecutionMenu,typeof(CodexExecutionWindow)),(newSshMenu,typeof(ProfileDialog)),(diagnosticsMenu,typeof(Window)),(aboutMenu,typeof(AboutWindow))})await Open(pair.Item1,pair.Item2);
         var selectedBefore=tabs.SelectedItem;var original=SettingsStore.Current;var fixture=new ServerProfile{Name="Synthetic menu fixture",Host="example.invalid"};
         try{
             profiles.Add(fixture);servers.SelectedItem=fixture;

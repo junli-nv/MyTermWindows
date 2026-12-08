@@ -19,8 +19,8 @@ internal static class DesktopChecks
         dialog.Loaded+=(_,_)=>{
             try{
                 var navigation=(ListBox)dialog.FindName("settingsCategories");
-                Check(navigation.Items.Count==12,"settings includes language, theme, highlighting, terminal, jumps, passwords and keys categories");
-                for(int i=0;i<12;i++){navigation.SelectedIndex=i;dialog.UpdateLayout();}
+                Check(navigation.Items.Count==8,"settings contains eight preference categories without duplicate manager/about pages");
+                for(int i=0;i<navigation.Items.Count;i++){navigation.SelectedIndex=i;dialog.UpdateLayout();}
                 ((ComboBox)dialog.FindName("appTheme")).SelectedIndex=1;
                 ((ComboBox)dialog.FindName("terminalTheme")).SelectedIndex=0;
                 ((ComboBox)dialog.FindName("terminalPalette")).SelectedIndex=0;

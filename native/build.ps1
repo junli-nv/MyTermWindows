@@ -39,10 +39,13 @@ $git=Join-Path $env:VCPKG_DOWNLOADS 'tools\git-2.7.4-windows\cmd';if(Test-Path $
 $buildArguments=@('/m:4','/nr:false','/t:Build','/p:Platform=x64','/p:Configuration=Release',('/p:SolutionDir='+$source+'\'),('/p:WindowsTargetPlatformVersion='+$SdkVersion),('/p:TargetPlatformVersion='+$SdkVersion),'/v:minimal','/nologo')
 & $msbuild (Join-Path $PSScriptRoot 'MyTerm.Native.vcxproj') @buildArguments
 if($LASTEXITCODE -ne 0){throw 'Native compiler/linker failed'}
+& $msbuild (Join-Path $PSScriptRoot 'UiAutomationProbe.vcxproj') @buildArguments
+if($LASTEXITCODE -ne 0){throw 'UIA probe compiler/linker failed'}
 $dll=@(Get-ChildItem (Join-Path $source 'bin\x64\Release') -Filter 'Microsoft.Terminal.Control.dll' -Recurse -File)
 if($dll.Count -ne 1){throw 'Expected exactly one compiled native control'}
 $output=Join-Path $cache 'output';New-Item -ItemType Directory -Path $output -Force | Out-Null
 Copy-Item -LiteralPath $dll[0].FullName -Destination $output
-$metadata=[ordered]@{upstream='https://github.com/microsoft/terminal';revision=$revision;sourceArchiveSha256=$archiveHash;nativeApi=1;sha256=(Get-FileHash -LiteralPath $dll[0].FullName -Algorithm SHA256).Hash.ToLower();builder='MyTermWindows';authenticode='Not Microsoft-signed; project-built MIT-licensed extension'}
+Copy-Item -LiteralPath (Join-Path $source 'bin\x64\Release\MyTerm.UiaProbe.exe') -Destination $output
+$metadata=[ordered]@{upstream='https://github.com/microsoft/terminal';revision=$revision;sourceArchiveSha256=$archiveHash;nativeApi=1;sha256=(Get-FileHash -LiteralPath $dll[0].FullName -Algorithm SHA256).Hash.ToLower();uiaProbeSha256=(Get-FileHash -LiteralPath (Join-Path $output 'MyTerm.UiaProbe.exe') -Algorithm SHA256).Hash.ToLower();builder='MyTermWindows';authenticode='Not Microsoft-signed; project-built MIT-licensed extension'}
 [IO.File]::WriteAllText((Join-Path $output 'native-engine-info.json'),($metadata|ConvertTo-Json),(New-Object Text.UTF8Encoding($false)))
 Write-Output ('Native component ready: '+$output)

@@ -19,6 +19,18 @@ internal static class NativeTerminalAutomation
     }
     // UIA calls run off the UI thread; never strip ANSI from a raw output log to fake a screen.
     internal static Task<string> Read(IntPtr hwnd,int maximum=1024*1024)=>Run(()=>((TextPattern)AutomationElement.FromHandle(hwnd).GetCurrentPattern(TextPattern.Pattern)).DocumentRange.GetText(maximum));
+    // Use the public COM client API in a separate process. Legacy managed UIA
+    // visible-range handles can fault in RawTextRange_GetText on this OS.
+    internal static async Task<string> ReadVisible(IntPtr hwnd)
+    {
+        if(!Environment.GetCommandLineArgs().Contains("--smoke-test")||!Environment.GetCommandLineArgs().Contains("--interactive-ui"))throw new InvalidOperationException("Visible-range probe requires an isolated desktop test");
+        var result=Path.Combine(AppContext.BaseDirectory,"visible-query-"+Guid.NewGuid().ToString("N")+".txt");
+        using var process=new System.Diagnostics.Process{StartInfo=new System.Diagnostics.ProcessStartInfo(Path.Combine(AppContext.BaseDirectory,"MyTerm.UiaProbe.exe")){UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true}};
+        foreach(var arg in new[]{hwnd.ToInt64().ToString(),Environment.ProcessId.ToString(),result})process.StartInfo.ArgumentList.Add(arg);
+        try{process.Start();var error=process.StandardError.ReadToEndAsync();try{await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(12));}catch(TimeoutException){process.Kill(true);throw;}if(process.ExitCode!=0)throw new IOException("External COM visible-range client failed: "+process.ExitCode+" "+await error);return File.ReadAllText(result);}
+        finally{if(File.Exists(result))File.Delete(result);}
+    }
+
     internal static Task Select(IntPtr hwnd,string value)=>Run(()=>{var pattern=(TextPattern)AutomationElement.FromHandle(hwnd).GetCurrentPattern(TextPattern.Pattern);var match=pattern.DocumentRange.FindText(value,false,false)??throw new InvalidOperationException("Selection target is missing");match.Select();return true;});
     internal static Task SelectAll(IntPtr hwnd)=>Run(()=>{((TextPattern)AutomationElement.FromHandle(hwnd).GetCurrentPattern(TextPattern.Pattern)).DocumentRange.Select();return true;});
 }

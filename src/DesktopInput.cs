@@ -39,6 +39,7 @@ internal static class DesktopInput
     private static System.Diagnostics.Process? transferProcess;
     internal static void AllowTransferHelper(int pid){var p=System.Diagnostics.Process.GetProcessById(pid);if(!string.Equals(p.MainModule?.FileName,TrzszSupport.Executable,StringComparison.OrdinalIgnoreCase))throw new Exception("Unexpected transfer helper");transferProcess?.Dispose();transferProcess=p;}
     internal static void ClearTransferHelper(){transferProcess?.Dispose();transferProcess=null;}
+    internal static bool OwnsForeground{get{GetWindowThreadProcessId(GetForegroundWindow(),out uint pid);return pid==(uint)Environment.ProcessId;}}
     private static void Own(IntPtr hwnd){GetWindowThreadProcessId(hwnd,out uint pid);if(pid!=(uint)Environment.ProcessId&&!(transferProcess!=null&&!transferProcess.HasExited&&pid==(uint)transferProcess.Id))throw new Exception("Input aborted: window is not owned by isolated test process");}
     private delegate bool WindowVisitor(IntPtr hwnd,IntPtr parameter);
     [DllImport("user32.dll")] private static extern bool EnumWindows(WindowVisitor visitor,IntPtr parameter);
@@ -88,7 +89,7 @@ internal static class DesktopInput
                 throw new Exception("No accessible user action for "+targetName);
             });
             if(right){if(terminalHandle!=IntPtr.Zero)await Keys(0x10,0x79);else await Keys(0x5D);}
-            await Task.Delay(140);Trace?.Invoke($"UIA {target.GetType().Name}/{target.Name} context={right}");return;
+            await Task.Delay(140);if(terminalHandle!=IntPtr.Zero&&!right&&!NativeTerminalInput.HasFocus(terminalHandle))throw new Exception("UIA did not focus the requested native terminal");Trace?.Invoke($"UIA {target.GetType().Name}/{target.Name} context={right}");return;
         }
         Trace?.Invoke($"CLICK {target.GetType().Name}/{target.Name} right={right} at {p.X},{p.Y}");
         Own(GetForegroundWindow());Own(WindowFromPoint(new Point{x=(int)p.X,y=(int)p.Y}));
@@ -104,15 +105,43 @@ internal static class DesktopInput
         await Task.Delay(140);
         GetCursorPos(out var after);Trace?.Invoke($"RELEASE cursor={after.x},{after.y} captured={System.Windows.Input.Mouse.Captured?.GetType().Name} target-over={target.IsMouseOver}");
     }
+    internal static async Task Menu(System.Windows.Controls.Menu menu,int top,System.Windows.Controls.MenuItem command)
+    {
+        var path=new List<System.Windows.Controls.MenuItem>();for(System.Windows.DependencyObject? current=command;current is System.Windows.Controls.MenuItem item;current=System.Windows.LogicalTreeHelper.GetParent(current))path.Add(item);
+        path.Reverse();if(path.Count==0||!ReferenceEquals(path[0],menu.Items[top]))throw new Exception("Menu command is outside expected category");
+        await Keys(0x1B);foreach(var item in path)await Click(item);
+    }
+    [StructLayout(LayoutKind.Sequential)] private struct GuiThread{public int size;public uint flags;public IntPtr active,focus,capture,menu,move,caret;public int left,top,right,bottom;}
+    [DllImport("user32.dll")]private static extern bool GetGUIThreadInfo(uint thread,ref GuiThread info);
+    internal static uint MenuFlags{get{var info=new GuiThread{size=Marshal.SizeOf<GuiThread>()};if(!GetGUIThreadInfo(0,ref info))throw new Win32Exception(Marshal.GetLastWin32Error());return info.flags;}}
+    internal static bool InMenuMode=>(MenuFlags&0x1c)!=0;
+    internal static async Task Restore(Window window){var hwnd=new WindowInteropHelper(window).Handle;Own(hwnd);await Task.Run(()=>((WindowPattern)AutomationElement.FromHandle(hwnd).GetCurrentPattern(WindowPattern.Pattern)).SetWindowVisualState(WindowVisualState.Normal));await Activate(window);}
+    internal static async Task Wheel(FrameworkElement target,int delta)
+    {
+        var p=target.PointToScreen(new System.Windows.Point(target.ActualWidth/2,target.ActualHeight/2));Own(GetForegroundWindow());
+        if(!SetCursorPos((int)p.X,(int)p.Y))throw new Exception("Wheel cursor positioning failed");Own(WindowFromPoint(new Point{x=(int)p.X,y=(int)p.Y}));
+        int x=(int)Math.Round((p.X-GetSystemMetrics(76))*65535/Math.Max(1,GetSystemMetrics(78)-1)),y=(int)Math.Round((p.Y-GetSystemMetrics(77))*65535/Math.Max(1,GetSystemMetrics(79)-1));
+        Send(new Input{payload=new Payload{mouse=new Mouse{x=x,y=y,flags=0xC001}}},new Input{payload=new Payload{mouse=new Mouse{data=unchecked((uint)delta),flags=0x800}}});await Task.Delay(200);
+    }
     internal static async Task Keys(params ushort[] keys)
     {
+        if(keys.Length==0||keys[..^1].Any(k=>k is not (0x10 or 0x11 or 0x12)))throw new ArgumentException("Only Ctrl/Shift/Alt may prefix a synthetic key chord");
         uint Flags(ushort key)=>key is >=0x21 and <=0x28 or 0x2D or 0x2E or 0x5D?1u:0u;
         Input Event(ushort key,bool up)=>new(){type=1,payload=new Payload{key=new Key{vk=key,scan=(ushort)MapVirtualKey(key,0),flags=8u|Flags(key)|(up?2u:0u)}}};
-        if(keys.Length>1){Send(keys[..^1].Select(k=>Event(k,false)).ToArray());await Task.Delay(40);}
-        Send(Event(keys[^1],false),Event(keys[^1],true));
-        if(keys.Length>1){await Task.Delay(40);Send(keys[..^1].Reverse().Select(k=>Event(k,true)).ToArray());}
+        bool modifiersPressed=false;
+        try{
+            if(keys.Length>1){Send(keys[..^1].Select(k=>Event(k,false)).ToArray());modifiersPressed=true;await Task.Delay(40);}
+            Send(Event(keys[^1],false),Event(keys[^1],true));
+            if(keys.Length>1)await Task.Delay(40);
+        }finally{
+            // Undo only modifier key-down events issued by this call. Releasing
+            // them must also work after the foreground ownership guard aborts.
+            // No new key-down/text is allowed across that boundary.
+            if(modifiersPressed){var releases=keys[..^1].Reverse().Select(k=>Event(k,true)).ToArray();if(SendInput((uint)releases.Length,releases,Marshal.SizeOf<Input>())!=releases.Length)throw new Win32Exception(Marshal.GetLastWin32Error(),"Could not release synthetic modifiers");}
+        }
         await Task.Delay(140);
     }
+
     internal static async Task Resize(Window window,double width,double height)
     {
         Own(GetForegroundWindow());var hwnd=new WindowInteropHelper(window).Handle;

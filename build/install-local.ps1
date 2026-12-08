@@ -1,7 +1,7 @@
 param([string]$SourceDirectory)
 $ErrorActionPreference='Stop'
 $projectRoot=Split-Path $PSScriptRoot -Parent
-if(-not $SourceDirectory){$SourceDirectory=Join-Path $projectRoot 'dist\MyTermWindows-v1.2.1'}
+if(-not $SourceDirectory){$SourceDirectory=Join-Path $projectRoot 'dist\MyTermWindows-v1.2.2'}
 $SourceDirectory=[IO.Path]::GetFullPath($SourceDirectory)
 $distRoot=[IO.Path]::GetFullPath((Join-Path $projectRoot 'dist'))
 $target=Join-Path $distRoot 'MyTermWindows'
@@ -10,8 +10,8 @@ $backup=Join-Path $distRoot ('MyTermWindows-previous-'+(Get-Date -Format 'yyyyMM
 foreach($path in @($target,$staging,$backup)){if(-not ([IO.Path]::GetFullPath($path).StartsWith($distRoot+'\',[StringComparison]::OrdinalIgnoreCase))){throw 'Install path escapes intended dist directory'}}
 if(-not (Test-Path -LiteralPath (Join-Path $SourceDirectory 'MyTerm.Windows.exe'))){throw 'Validated source executable is missing'}
 $engine=Get-Content -LiteralPath (Join-Path $SourceDirectory 'native-engine-info.json') -Raw | ConvertFrom-Json
-if($engine.nativeApi -ne 1 -or $engine.sha256 -ne (Get-FileHash -LiteralPath (Join-Path $SourceDirectory 'Microsoft.Terminal.Control.dll')).Hash.ToLower()){throw 'Native extension provenance/hash mismatch'}
-foreach($test in @(@('interactive-ui-result.txt','PASS interactive walkthrough complete'),@('ssh-integration-result.txt','ALL LIVE SSH CHECKS PASSED'),@('native-extension-result.txt','PASS native extension interactions complete'))){if(-not(Select-String -LiteralPath (Join-Path $SourceDirectory $test[0]) -SimpleMatch $test[1] -Quiet)){throw ('Validate final extracted package before installation: '+$test[0])}}
+if($engine.nativeApi -ne 1 -or $engine.sha256 -ne (Get-FileHash -LiteralPath (Join-Path $SourceDirectory 'Microsoft.Terminal.Control.dll')).Hash.ToLower() -or $engine.uiaProbeSha256 -ne (Get-FileHash -LiteralPath (Join-Path $SourceDirectory 'MyTerm.UiaProbe.exe')).Hash.ToLower()){throw 'Native extension provenance/hash mismatch'}
+foreach($test in @(@('interactive-ui-result.txt','PASS interactive walkthrough complete'),@('ssh-integration-result.txt','ALL LIVE SSH CHECKS PASSED'),@('native-extension-result.txt','PASS native extension interactions complete'),@('interop-result.txt','PASS native/WPF interoperation walkthrough complete'),@('keyboard-result.txt','PASS three-hop keyboard matrix complete'))){if(-not(Select-String -LiteralPath (Join-Path $SourceDirectory $test[0]) -SimpleMatch $test[1] -Quiet)){throw ('Validate final extracted package before installation: '+$test[0])}}
 if(-not (Get-Content -LiteralPath (Join-Path $SourceDirectory 'performance-result.json') -Raw|ConvertFrom-Json).passed){throw 'Performance/child-cleanup acceptance missing'}
 $running=@(Get-CimInstance Win32_Process -Filter "Name='MyTerm.Windows.exe'" | Where-Object {$_.ExecutablePath -and $_.ExecutablePath.StartsWith($target+'\',[StringComparison]::OrdinalIgnoreCase)})
 if($running.Count -gt 0){throw 'MyTerm is running from the installation directory. Close it before replacing the program; active SSH sessions will not be terminated automatically.'}

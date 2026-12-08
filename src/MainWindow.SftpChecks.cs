@@ -22,7 +22,7 @@ public sealed partial class MainWindow
     private async Task CheckSftpInteractions(ServerProfile profile,string fixture,Action<bool,string> check){
         IEnumerable<T> Find<T>(DependencyObject root)where T:DependencyObject{if(root is T value)yield return value;for(int n=0;n<VisualTreeHelper.GetChildrenCount(root);n++)foreach(var child in Find<T>(VisualTreeHelper.GetChild(root,n)))yield return child;}
         async Task Until(Func<bool> predicate,string name){for(int n=0;n<200&&!predicate();n++)await Task.Delay(100);check(predicate(),name);}
-        async Task Menu(int index,MenuItem command){await DesktopInput.Keys(0x1B);await DesktopInput.Click((MenuItem)mainMenu.Items[index]);await DesktopInput.Click(command);}
+        async Task Menu(int index,MenuItem command){await DesktopInput.Menu(mainMenu,index,command);}
         async Task Choose(ComboBox combo,int index){await DesktopInput.Click(combo);await DesktopInput.Keys(0x24);for(int n=0;n<index;n++)await DesktopInput.Keys(0x28);await DesktopInput.Keys(0x0D);}
         DesktopInput.RequireDesktop();await DesktopInput.Activate(this);SettingsStore.Save(SettingsStore.Current with{ConfirmClose=false});
         await Until(()=>servers.ItemContainerGenerator.ContainerFromIndex(0)!=null,"fixture connection appears in real sidebar");

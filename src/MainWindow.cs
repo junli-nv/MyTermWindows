@@ -41,12 +41,12 @@ public sealed partial class MainWindow : Window
         findMenu.Click+=(_,_)=>Current?.Pane.Find();
         editConnectionMenu.Click+=(_,_)=>{if(servers.SelectedItem is ServerProfile selected)EditProfile(selected);};closeMenu.Click+=(_,_)=>{if(tabs.SelectedItem is TabItem selected)CloseTab(selected);};exitMenu.Click+=(_,_)=>Close();
         toggleSidebarMenu.Click+=(_,_)=>ToggleSidebar();fullscreenMenu.Click+=(_,_)=>ToggleFullscreen();forwardMenu.Click+=(_,_)=>OpenForwarding();quickForwardButton.Click+=(_,_)=>OpenForwarding();
-        keyPermissionsMenu.Click+=(_,_)=>new SshKeyPermissionWindow{Owner=this}.ShowDialog();connectionTestMenu.Click+=(_,_)=>{var profile=Current?.Profile??servers.SelectedItem as ServerProfile;if(profile!=null)new SshConnectionTestWindow(profile){Owner=this}.ShowDialog();};
+        connectionTestMenu.Click+=(_,_)=>{var profile=Current?.Profile??servers.SelectedItem as ServerProfile;if(profile!=null)new SshConnectionTestWindow(profile){Owner=this}.ShowDialog();};
         keysMenu.Click+=(_,_)=>new SshKeyWindow{Owner=this}.ShowDialog();jumpsMenu.Click+=(_,_)=>new JumpManagerWindow{Owner=this}.ShowDialog();diagnosticsMenu.Click+=(_,_)=>ShowDiagnostics();
         aboutMenu.Click+=(_,_)=>new AboutWindow{Owner=this}.ShowDialog();
         guideMenu.Click+=(_,_)=>{var name=L10n.English?"README.en.md":"README.zh-CN.md";System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(AppContext.BaseDirectory,name)){UseShellExecute=true});};
 
-        codexButton.Click+=(_,_)=>OpenCodexSettings();codexMenu.Click+=(_,_)=>OpenCodexSettings();
+        codexButton.Click+=(_,_)=>OpenCodexSettings();
         sftpButton.Click+=(_,_)=>OpenSftp();sftpMenu.Click+=(_,_)=>OpenSftp();credentialsMenu.Click+=(_,_)=>new CredentialWindow{Owner=this}.ShowDialog();newLocalMenu.Click+=(_,_)=>OpenLocal();newSshMenu.Click+=(_,_)=>EditProfile(null);
         addButton.Click+=(_,_)=>EditProfile(null);startSshButton.Click+=(_,_)=>EditProfile(null);
         localButton.Click+=(_,_)=>OpenLocal();startLocalButton.Click+=(_,_)=>OpenLocal();
@@ -55,8 +55,7 @@ public sealed partial class MainWindow : Window
         sidebarButton.Click+=(_,_)=>ToggleSidebar();reconnectButton.Click+=(_,_)=>Reconnect();
         var menu=new ContextMenu();
         AddMenu(menu,"新建 SSH 连接…",()=>EditProfile(null));AddMenu(menu,"打开本地终端",OpenLocal);
-        menu.Items.Add(new Separator());AddMenu(menu,"设置…",OpenSettings);
-        menu.Items.Add(new Separator());AddMenu(menu,"SFTP 文件传输…",OpenSftp);AddMenu(menu,"Codex 接入…",OpenCodexSettings);AddMenu(menu,"启动本地 Codex",()=>OpenCodex());
+        AddMenu(menu,"新建 Cygwin 终端",OpenCygwin);AddMenu(menu,"新建 WSL 终端",()=>OpenLocal(SettingsStore.Current with{LocalShell=LocalShell.Wsl}));
         newButton.Click+=(_,_)=>{menu.PlacementTarget=newButton;menu.IsOpen=true;};
         var context=new ContextMenu();AddMenu(context,"连接",Connect);AddMenu(context,"编辑连接…",()=>EditProfile(servers.SelectedItem as ServerProfile));AddMenu(context,"复制连接",Duplicate).Name="duplicateConnectionContext";context.Items.Add(new Separator());AddMenu(context,"删除连接",Delete).Name="deleteConnectionContext";
         servers.ContextMenu=context;InitializeConnectionNavigation();
@@ -131,7 +130,7 @@ public sealed partial class MainWindow : Window
         var info=specific??sessions[tab];
         var pane=new TerminalPane(exe,args,s=>{info.Status=s;tab.ToolTip=info.Title+"\n"+(info.Profile?.Endpoint is string endpoint?endpoint+"\n":"")+s;if(tabs.SelectedItem==tab&&ReferenceEquals(Current,info))UpdateWorkspace();},info.WorkingDirectory,info.Authentication?.Environment??info.CodexEnvironment?.Variables??info.LocalEnvironment,info.Profile!=null,info.CodexEnvironment!=null,info.Profile?.HistoryLogging??SessionLogging.FollowGlobal,info.Profile);
         pane.SettingsRequested+=OpenSettings;pane.Activated+=()=>ActivatePane(tab,info);pane.UserInputSubmitted+=(text,paste)=>BroadcastInput(info,text,paste);
-        pane.WindowActionRequested+=action=>{if(action=="fullscreen")ToggleFullscreen();else if(action=="newLocal")OpenLocal();else if(action=="newSsh")EditProfile(null);else if(action=="nextTab")SwitchTab(1);else if(action=="previousTab")SwitchTab(-1);else if(action=="closeTab")CloseTab(tab);else if(action=="moveTabLeft")MoveCurrentTab(-1);else if(action=="moveTabRight")MoveCurrentTab(1);else if(action=="splitColumns")SplitCurrent(true);else if(action=="splitRows")SplitCurrent(false);else if(action=="closePane")CloseCurrentPane();else if(action=="broadcast")ConfigureBroadcast();};
+        pane.WindowActionRequested+=action=>{if(action=="sidebar")ToggleSidebar();else if(action=="fullscreen")ToggleFullscreen();else if(action=="newLocal")OpenLocal();else if(action=="newSsh")EditProfile(null);else if(action=="nextTab")SwitchTab(1);else if(action=="previousTab")SwitchTab(-1);else if(action=="closeTab")CloseTab(tab);else if(action=="moveTabLeft")MoveCurrentTab(-1);else if(action=="moveTabRight")MoveCurrentTab(1);else if(action=="splitColumns")SplitCurrent(true);else if(action=="splitRows")SplitCurrent(false);else if(action=="closePane")CloseCurrentPane();else if(action=="broadcast")ConfigureBroadcast();};
         pane.Started+=()=>{info.Dot.Fill=new SolidColorBrush(Color.FromRgb(72,180,132));};
         pane.ReconnectRequested+=()=>{tabs.SelectedItem=tab;Reconnect();};
         pane.ProcessExited+=code=>{

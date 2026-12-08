@@ -52,6 +52,7 @@ public static class SshIntegrationChecks
             if(Environment.GetCommandLineArgs().Contains("--ssh-workspace-test")){
                 var workspaceRoute=alias with{JumpHost="gate-a,gate-b,gate-c"};SshTerminalDesktopCheck.Run(workspaceRoute,Check,"workspace fixture route");MainWindow.CheckSftpWorkspace(workspaceRoute,directory,Check);return 0;
             }
+            if(Environment.GetCommandLineArgs().Contains("--ssh-keyboard-test")){MainWindow.CheckSshKeyboard(alias,directory,Check,"direct");MainWindow.CheckSshKeyboard(alias with{JumpHost="gate-a,gate-b,gate-c"},directory,Check,"three-hop");Check(true,"focused SSH keyboard regression complete");return 0;}
             if(Environment.GetCommandLineArgs().Contains("--trzsz-ui-test")){TrzszDesktopCheck.Run(alias,directory,Check,"direct");TrzszDesktopCheck.Run(alias with{JumpHost="gate-a,gate-b,gate-c"},directory,Check,"three-hop");Check(true,"focused trzsz desktop regression complete");return 0;}
             var owner=new Window();
             void Echo(ServerProfile p,string name){EchoAuthenticated(p,name);}
@@ -145,6 +146,8 @@ public static class SshIntegrationChecks
                 SshTerminalDesktopCheck.Run(desktopRoute,Check,"three-level reconnect");
                 TrzszDesktopCheck.Run(alias,directory,Check,"direct");
                 TrzszDesktopCheck.Run(desktopRoute,directory,Check,"three-hop");
+                MainWindow.CheckSshKeyboard(alias,directory,Check,"direct");
+                MainWindow.CheckSshKeyboard(desktopRoute,directory,Check,"three-hop");
                 MainWindow.CheckSftpWorkspace(desktopRoute,directory,Check);
             }else report.AppendLine("SKIP rendered SSH terminal requires an interactive user session");
             report.AppendLine("ALL LIVE SSH CHECKS PASSED");

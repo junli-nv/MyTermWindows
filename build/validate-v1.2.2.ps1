@@ -1,10 +1,10 @@
 param([string]$OutputDirectory,[switch]$Ssh)
 $ErrorActionPreference='Stop'
 $projectRoot=Split-Path $PSScriptRoot -Parent
-if(-not $OutputDirectory){$OutputDirectory=Join-Path $projectRoot 'dist\MyTermWindows-v1.2.1'}
+if(-not $OutputDirectory){$OutputDirectory=Join-Path $projectRoot 'dist\MyTermWindows-v1.2.2'}
 $binary=Join-Path ([IO.Path]::GetFullPath($OutputDirectory)) 'MyTerm.Windows.exe'
 $assembly=Get-Item -LiteralPath (Join-Path $OutputDirectory 'MyTerm.Windows.dll')
-if((Get-Item -LiteralPath $binary).VersionInfo.FileVersion -ne '1.2.1.0'){throw 'Unexpected executable version'}
+if((Get-Item -LiteralPath $binary).VersionInfo.FileVersion -ne '1.2.2.0'){throw 'Unexpected executable version'}
 $sourceRoot=[IO.Path]::GetFullPath((Join-Path $projectRoot 'src'))
 foreach($line in Get-Content -LiteralPath (Join-Path $OutputDirectory 'source-files.sha256')){
     if(-not $line){continue};$parts=$line -split '  ',2;$source=[IO.Path]::GetFullPath((Join-Path $sourceRoot $parts[1]))
@@ -12,7 +12,7 @@ foreach($line in Get-Content -LiteralPath (Join-Path $OutputDirectory 'source-fi
 }
 $report=Join-Path $OutputDirectory 'validation-launch.txt'
 $engine=Get-Content -LiteralPath (Join-Path $OutputDirectory 'native-engine-info.json') -Raw | ConvertFrom-Json
-if($engine.nativeApi -ne 1 -or $engine.revision -ne '9ae724aa5b080aafbeea2bbf88db630b182cc802' -or $engine.sha256 -ne (Get-FileHash -LiteralPath (Join-Path $OutputDirectory 'Microsoft.Terminal.Control.dll')).Hash.ToLower()){throw 'Native engine provenance/hash mismatch'}
+if($engine.nativeApi -ne 1 -or $engine.revision -ne '9ae724aa5b080aafbeea2bbf88db630b182cc802' -or $engine.sha256 -ne (Get-FileHash -LiteralPath (Join-Path $OutputDirectory 'Microsoft.Terminal.Control.dll')).Hash.ToLower() -or $engine.uiaProbeSha256 -ne (Get-FileHash -LiteralPath (Join-Path $OutputDirectory 'MyTerm.UiaProbe.exe')).Hash.ToLower()){throw 'Native engine provenance/hash mismatch'}
 $suites=if($Ssh){[pscustomobject]@{Arguments=@('--ssh-integration',[Environment]::UserName)}}else{[pscustomobject]@{Arguments=@('--self-test')};[pscustomobject]@{Arguments=@('--smoke-test')};[pscustomobject]@{Arguments=@('--smoke-test','--interactive-ui','--uia-input')};[pscustomobject]@{Arguments=@('--smoke-test','--interactive-ui','--uia-input','--performance-test')}}
 foreach($suite in $suites){
     $arguments=@($suite.Arguments)

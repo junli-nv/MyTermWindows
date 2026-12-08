@@ -9,13 +9,13 @@
 ```powershell
 ./native/build.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.1
-./build/package-v1.2.1.ps1 -Phase App
-Expand-Archive dist/MyTermWindows-v1.2.1-win-x64.zip "dist/Verified MyTerm 1.2.1"
-./build/validate-v1.2.1.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.1/MyTermWindows"
-./build/validate-v1.2.1.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.1/MyTermWindows" -Ssh
-./build/package-v1.2.1.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.1/MyTermWindows"
-./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.1/MyTermWindows"
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.2
+./build/package-v1.2.2.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v1.2.2-win-x64.zip "dist/Verified MyTerm 1.2.2"
+./build/validate-v1.2.2.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.2/MyTermWindows"
+./build/validate-v1.2.2.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.2/MyTermWindows" -Ssh
+./build/package-v1.2.2.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.2/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.2/MyTermWindows"
 ./run.ps1
 ```
 
@@ -91,8 +91,8 @@ MyTermWindows 是独立 Windows 项目。路线、配置/数据格式、发布�
 ## 发行顺序
 
 1. 执行 `build/check-native-boundary.ps1`、`build/check-docs.ps1` 与 `build/check-locales.ps1`，按锁文件恢复依赖，发布到干净的一次性目录。
-2. 执行 `build/validate-v1.2.1.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh` 运行隔离真实 SSH 集成。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
-3. 使用 `build/package-v1.2.1.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
+2. 执行 `build/validate-v1.2.2.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh` 运行隔离真实 SSH 集成。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
+3. 使用 `build/package-v1.2.2.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
 4. 用 `build/install-local.ps1 -SourceDirectory <解压程序目录>` 安装已验证的包，检查固定目录与快捷方式，再向 Windows 仓库发布匹配的源码、便携包、验证材料和 SHA256。
 
 `build.ps1 -Publish` 构建候选包，优先使用 `tools/dotnet/dotnet.exe`。最终解压包完成验收后，再执行 `build/install-local.ps1 -SourceDirectory <解压目录>` 更新本机；安装暂存文件并保留上一版，固定快捷方式指向 `dist/MyTermWindows/MyTerm.Windows.exe`。正在运行的 SSH 会话不会被自动结束；AppData 配置独立于程序更新。
@@ -104,3 +104,15 @@ MyTermWindows 是独立 Windows 项目。路线、配置/数据格式、发布�
 修改终端输入或 SSH 的每次发布，必须用可见原生终端，在直连与三级跳转回环链路实际执行 `trz` 上传、`tsz` 下载。操作真实 Windows 文件/保存目录选择器，核对完整二进制 SHA256，取消选择后再执行 Shell 命令。仅 ConPTY 传输或预设下载目录不能代替选择器验收。使用合成 HOME；等待传输结束返回提示符后再输入。
 
 四种主题/语言组合须选择有数据的密码/密钥行，查看和隐藏合成密码、打开所选公钥、切换焦点并刷新。通过侧栏创建/移动/重命名/解散分组，核对持久化的连接身份和密码。最小窗口下操作 Codex 底栏各按钮；合成启动回调用于按钮路由，实际执行由 SSH/MCP 集成另验。真实账号登录/模型调用不在这些夹具范围内。
+
+## 原生 HWND 与 WPF 输入边界
+
+WPF 宿主可能在子 HWND 收到消息前处理导航键。NativeTerminalInput 只过滤实际获得焦点的终端 HWND，沿用 Windows TranslateMessage 与微软原生按键翻译，不手写替代 VT 序列。菜单、下拉框和拖动中的 WPF 鼠标捕获优先。父窗口 SC_KEYMENU 处理防止 F10/单独 Alt 进入隐藏 Win32 菜单循环，同时保留 Alt+Space 和 Alt+F4。保持 WM_SYSCHAR 原类型，改为 WM_CHAR 会重复发送 Alt 文本。
+
+保留真实 SSH Tab 补全失败回归。原始接收器核对 Tab/Shift+Tab、方向、Home/End、Insert/Delete、PageUp/PageDown、Backspace/Esc/Enter、F1–F12、控制/编辑组合及 Alt 的准确字节、原生焦点和未进入 Win32 菜单模式，覆盖本地、SSH 直连与三级跳转。还须操作 WPF Tab 导航、弹层 Esc、应用快捷键、切标签、缩放、最小化恢复、后台输出同时向 WPF 输入 Unicode、取消 Alt+F4；已有分屏/广播、Cygwin、原生搜索着色、传输与子进程清理仍为必验。实际输入法候选窗口及完整跨屏 DPI/GPU 组合须另有环境，Unicode 注入不能代替输入法验收。
+
+微软[消息循环互操作文档](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/advanced/sharing-message-loops-between-win32-and-wpf)说明了 filter/preprocess 边界。过滤器注册和父窗口钩子随窗格销毁解除；测试前后台窗格与 WPF 弹窗，不能通过全局强抢终端焦点掩盖问题。
+
+GUI 驱动中止后须在 finally 中释放本次已注入的 Ctrl/Shift/Alt；新的按下/文字输入始终检查前台所有权。独立 MyTerm.UiaProbe 通过公开 CUIAutomation COM 接口读取真实可见文本；本机旧托管 GetVisibleRanges/GetText 路径会使客户端崩溃，这是测试客户端边界，不用截图替代验收。原生 SAFEARRAY 文本范围所有权同步采用上游平衡 COM 指针的方式。
+
+原生 UIA SetFocus 必须实际执行；固定版本原提供程序仅返回 S_OK。限定扩展把请求交给 HWND 所属线程，验证提供程序身份、可见/启用/前台窗口并返回真实结果；驱动每次原生 UIA 聚焦后核对 GetFocus 是否为目标 HWND。转发必须用 SendMessageW，ANSI 转换会损坏中文/emoji。按键接收器保留进程句柄，核对准确结束标记字节、实际退出码和随后执行的 Shell 回应，不能仅凭可能被刷新覆盖的进程结束提示行判断。
