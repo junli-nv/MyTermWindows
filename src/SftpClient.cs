@@ -48,6 +48,8 @@ internal sealed class SftpWire
 }
 internal sealed partial class SftpClient : IDisposable
 {
+    private static int requestDelayForCheck;
+    internal static int RequestDelayForCheck {get=>requestDelayForCheck;set{if(!Environment.GetCommandLineArgs().Contains("--ssh-integration"))throw new InvalidOperationException("SFTP latency fixture requires isolated SSH integration");requestDelayForCheck=Math.Clamp(value,0,1000);}}
     private readonly Process process;
     private readonly SshAuthentication authentication;
     private readonly SemaphoreSlim requests=new(1,1);
@@ -83,6 +85,7 @@ internal sealed partial class SftpClient : IDisposable
     }
     private async Task<(byte Type,SftpWire Body)> Request(byte type,Action<SftpWire> write,CancellationToken token)
     {
+        if(requestDelayForCheck>0)await Task.Delay(requestDelayForCheck,token);
         await requests.WaitAsync(token);
         try{
             ObjectDisposedException.ThrowIf(disposed,this);

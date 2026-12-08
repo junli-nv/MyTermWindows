@@ -24,6 +24,7 @@ internal sealed class SftpPanel : UserControl, IDisposable
     public SftpPanel(ServerProfile profile,string sessionTitle,Func<Task<string?>>? terminalDirectory=null)
     {
         this.profile=profile with{};this.terminalDirectory=terminalDirectory;
+        SetResourceReference(BackgroundProperty,"PanelBrush");files.SetResourceReference(StyleProperty,"SftpFileList");
         SessionTitle=sessionTitle;L10n.Exclude(sessionHeading);L10n.Exclude(endpointHeading);endpointHeading.Text=profile.Endpoint;endpointHeading.ToolTip=profile.Endpoint;
         var root=new DockPanel{Margin=new Thickness(10)};Content=root;
         var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);root.Children.Add(top);
@@ -39,7 +40,7 @@ internal sealed class SftpPanel : UserControl, IDisposable
         foreach(var button in new[]{Action("上传文件…",Upload),Action("上传文件夹…",UploadDirectory),Action("下载 / 续传…",Download),Action("新建文件夹…",Mkdir),Action("重命名…",Rename),Action("删除…",Delete),Action("刷新",()=>Navigate(current))}){button.Margin=new Thickness(0,0,8,5);toolbar.Children.Add(button);}
         var footer=new StackPanel{Margin=new Thickness(0,12,0,0)};DockPanel.SetDock(footer,Dock.Bottom);root.Children.Add(footer);footer.Children.Add(progress);footer.Children.Add(status);
         var columns=new GridView();columns.Columns.Add(new GridViewColumn{Header="名称",Width=180,DisplayMemberBinding=new System.Windows.Data.Binding(nameof(RemoteFile.Name))});columns.Columns.Add(new GridViewColumn{Header="类型",Width=65,DisplayMemberBinding=new System.Windows.Data.Binding(nameof(RemoteFile.Kind))});columns.Columns.Add(new GridViewColumn{Header="大小（字节）",Width=100,DisplayMemberBinding=new System.Windows.Data.Binding(nameof(RemoteFile.SizeText))});columns.Columns.Add(new GridViewColumn{Header="修改时间",Width=145,DisplayMemberBinding=new System.Windows.Data.Binding(nameof(RemoteFile.ModifiedText))});files.View=columns;
-        var border=new Border{Child=files,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(6)};border.SetResourceReference(Border.BorderBrushProperty,"BorderBrush");root.Children.Add(border);
+        var border=new Border{Child=files,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(6)};border.SetResourceReference(Border.BorderBrushProperty,"BorderBrush");border.SetResourceReference(Border.BackgroundProperty,"SurfaceBrush");root.Children.Add(border);
         files.MouseDoubleClick+=(_,_)=>{if(files.SelectedItem is RemoteFile entry&&(entry.IsDirectory||entry.IsLink))Navigate(SftpClient.Join(current,entry.Name));};
         files.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.F5){Navigate(current);e.Handled=true;}else if(e.Key==Key.Back){Navigate(ParentPath(current));e.Handled=true;}};
         connect.Name="sftpConnect";address.Name="sftpAddress";files.Name="sftpFiles";
@@ -60,16 +61,18 @@ internal sealed class SftpPanel : UserControl, IDisposable
         catch(Exception ex){status.Text=ex.Message;}
     }
     private Button Action(string title,Action action){var button=new Button{Content=title};button.Click+=(_,_)=>action();actions.Add(button);return button;}
-    private void UpdateActions(){bool busy=operation!=null;connect.Content=client==null?"连接 SFTP":"断开 SFTP";connect.IsEnabled=!busy;cancel.IsEnabled=busy;foreach(var action in actions)action.IsEnabled=!busy&&(client!=null||action.Name=="terminalDirectoryButton");address.IsEnabled=!busy;files.IsEnabled=!busy;}
+    private void UpdateActions(){bool busy=operation!=null;connect.Content=client==null?"连接 SFTP":"断开 SFTP";connect.IsEnabled=!busy;cancel.IsEnabled=busy;foreach(var action in actions)action.IsEnabled=!busy&&(client!=null||action.Name=="terminalDirectoryButton");address.IsEnabled=!busy;files.IsEnabled=client!=null;}
     private async void Run(Func<CancellationToken,Task> action)
     {
         if(operation!=null||closed)return;operation=new();transferItems=0;overwriteAll=null;UpdateActions();progress.IsIndeterminate=true;status.Text="正在处理…";
         try{await action(operation.Token);if(!closed)status.Text="完成 · "+current;}
-        catch(OperationCanceledException){status.Text="已停止；可重新连接 SFTP。临时文件已保留；重新选择相同源和目标可续传。SSH 终端保持运行。";}
-        catch(Exception ex){status.Text=ex.Message;if(ex is IOException and not SftpException and not SftpTransferException||ex is SftpException protocol&&protocol.Code is 5 or 6 or 7){client?.Dispose();client=null;}}
+        catch(OperationCanceledException){address.Text=current;status.Text="已停止；可重新连接 SFTP。临时文件已保留；重新选择相同源和目标可续传。SSH 终端保持运行。";}
+        catch(Exception ex){address.Text=current;status.Text=ex.Message;if(ex is IOException and not SftpException and not SftpTransferException||ex is SftpException protocol&&protocol.Code is 5 or 6 or 7){client?.Dispose();client=null;}}
         finally{operation.Dispose();operation=null;progress.IsIndeterminate=false;progress.Value=0;UpdateActions();}
     }
-    private async Task Load(string path,CancellationToken token){if(client==null)throw new IOException("请先连接 SFTP。");var canonical=await client.RealPath(path,token);var entries=await client.List(canonical,token);current=canonical;address.Text=current;files.ItemsSource=entries;}
+    // Keep the last complete listing while awaiting the server. Commit the path
+    // and replacement rows together on the UI thread, including empty folders.
+    private async Task Load(string path,CancellationToken token){if(client==null)throw new IOException("请先连接 SFTP。");var canonical=await client.RealPath(path,token);var entries=await client.List(canonical,token);token.ThrowIfCancellationRequested();if(closed)return;current=canonical;address.Text=current;files.ItemsSource=entries;}
     private void Navigate(string path){if(client!=null)Run(ct=>Load(path,ct));}
     private static string ParentPath(string path){int slash=path.TrimEnd('/').LastIndexOf('/');return slash<=0?"/":path[..slash];}
     private bool Overwrite(string path){if(overwriteAll is bool answer)return answer;var dialog=new TransferConflictWindow(path){Owner=OwnerWindow};dialog.ShowDialog();switch(dialog.Choice){case TransferConflict.Overwrite:return true;case TransferConflict.Skip:return false;case TransferConflict.OverwriteAll:overwriteAll=true;return true;case TransferConflict.SkipAll:overwriteAll=false;return false;default:throw new OperationCanceledException();}}

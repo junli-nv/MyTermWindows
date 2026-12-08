@@ -1,4 +1,4 @@
-# MyTerm Windows 1.2.4 user guide
+# MyTerm Windows 1.2.5 user guide
 
 [简体中文](README.zh-CN.md) · [Developer guide](docs/DEVELOPMENT.en.md) · [Backlog](docs/BACKLOG.en.md)
 
@@ -53,6 +53,8 @@ SSH terminals bundle trzsz-go 1.2.2; install compatible `trz`/`tsz` remotely. Ru
 
 
 Drag local files or folders from Explorer into the **SSH terminal content area**. Confirm that this session is at an idle shell prompt; trzsz then starts the remote upload into that shell’s current directory. Multiple files and recursive folders are supported, including spaces and Unicode names. Cancel leaves the remote shell unchanged and local sources are always retained. The same route works through SSH jump hosts. Remote `trz` must be installed and on PATH. Local/Codex terminals do not accept this upload drop. Only actual files/folders on local drive-letter paths are supported; virtual mail attachments/network paths are rejected. Select up to 1,000 items with at most 24,000 UTF-8 bytes of combined quoted paths per batch.
+
+SFTP directory navigation retains the previous complete listing while awaiting a response. The file list remains selectable/scrollable; conflicting actions are unavailable until completion. Its own theme template also keeps disconnected/disabled and empty states out of system light chrome. Failed navigation restores the actual current path and retains its listing.
 
 ## Codex
 

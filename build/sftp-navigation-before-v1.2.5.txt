@@ -1,0 +1,6 @@
+SFTP real navigation regression
+BEGIN Dark/Chinese 1.2.4.0
+PASS fresh SFTP fixture directory appears Dark/Chinese
+PASS real directory navigation has an in-flight request Dark/Chinese
+DIAGNOSTIC disabled=True chrome=ListBoxChrome overlay=#FFF4F4F4
+FAIL directory navigation keeps file list enabled without disabled-theme transition Dark/Chinese

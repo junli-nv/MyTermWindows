@@ -74,3 +74,9 @@ SFTP 使用独立右侧 Grid 列中的 UserControl，不嵌套或重设 Window �
 使用独立受控 WPF 进程作为文件来源，读取其明确公开的 HWND 并核对进程归属。真实鼠标按下/移动/释放到可见原生终端，不得直接调用 Drop/上传处理函数。合成来源窗口放在测试工作区范围内，避开无关前台应用。OLE 返回可能晚于确认框，应先操作可见确认框再等待来源 Copy 结果。两种语言/主题均验证取消及之后真实 Shell 输入输出；直连和三级跳转传送文件及嵌套 Unicode 目录，核对完整二进制 SHA256 并确认源文件保留。最终包证据/安装门禁要求三级拖放哈希完成标记。不支持非文件虚拟附件和网络路径。
 
 接口约定：[RegisterDragDrop](https://learn.microsoft.com/en-us/windows/win32/api/ole2/nf-ole2-registerdragdrop)、[IDropTarget](https://learn.microsoft.com/en-us/windows/win32/api/oleidl/nn-oleidl-idroptarget)。
+
+## SFTP 目录切换状态回归
+
+在隔离三级 SSH 上，四种主题/语言组合实际操作进入子目录、上级/Backspace、路径栏前往/Enter、空目录、错误路径和 F5。SftpClient.RequestDelayForCheck 只在明确的隔离 SSH 集成进程中给真实请求加入有界延迟，不替换服务器响应、不影响正常会话。新列表完整到达前保留旧行，等待时仍通过实际操作选择行。断言须规范末尾斜线，Windows SFTP 可返回等价路径写法。目录提交后应等目标行容器可见且完成布局再点击，ItemsSource 到达早于 WPF 行容器生成。UIA 点前往前须等完整按键文本进入 WPF 编辑框，Invoke 可能赶在队列字符处理前执行。
+
+保留 sftp-navigation-before-v1.2.5.txt 的失败复现：导航禁用列表，实际 ListBoxChrome 的 BackgroundOverlay 为 #FFF4F4F4；系统 Chrome 会在主题 Background 之外绘制禁用层。SFTP 因此使用独立 Border/ScrollViewer 模板，也不因一次请求禁用整张列表。保留 GridView 表头、横向滚动、主题资源和断开语义。模板/属性检查仅辅助定位，验收仍须可见窗口中的实际 UIA/鼠标/键盘导航及真实服务器/列表结果，不能仅凭截图、像素计数或背景属性通过。最终报告须包含四种组合完成标记，发布证据保留失败复现。

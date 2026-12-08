@@ -9,13 +9,13 @@ Use Windows x64, .NET SDK 10, Windows OpenSSH Client. Dependencies are pinned in
 ```powershell
 ./native/build.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.4
-./build/package-v1.2.4.ps1 -Phase App
-Expand-Archive dist/MyTermWindows-v1.2.4-win-x64.zip "dist/Verified MyTerm 1.2.4"
-./build/validate-v1.2.4.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.4/MyTermWindows"
-./build/validate-v1.2.4.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.4/MyTermWindows" -Ssh
-./build/package-v1.2.4.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.4/MyTermWindows"
-./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.4/MyTermWindows"
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.5
+./build/package-v1.2.5.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v1.2.5-win-x64.zip "dist/Verified MyTerm 1.2.5"
+./build/validate-v1.2.5.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.5/MyTermWindows"
+./build/validate-v1.2.5.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.5/MyTermWindows" -Ssh
+./build/package-v1.2.5.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.5/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.5/MyTermWindows"
 ./run.ps1
 ```
 
@@ -91,8 +91,8 @@ Follow [UI regression and acceptance requirements](UI-REGRESSION.en.md): record 
 ## Release sequence
 
 1. Run `build/check-native-boundary.ps1`, `build/check-docs.ps1` and `build/check-locales.ps1`; restore locked dependencies and publish to a clean disposable directory.
-2. Run `build/validate-v1.2.4.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` for isolated live SSH integration. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
-3. Package with `build/package-v1.2.4.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
+2. Run `build/validate-v1.2.5.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` for isolated live SSH integration. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
+3. Package with `build/package-v1.2.5.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
 4. Install the validated extracted folder with `build/install-local.ps1 -SourceDirectory <folder>`. Verify the fixed installation and shortcut, then publish matching source, portable archive, evidence and SHA256 checksums to the Windows repository.
 
 `build.ps1 -Publish` is a development convenience that publishes and installs immediately; it does **not** run acceptance or authorize skipping the release sequence. The GitHub workflow builds and uploads artifacts; it does **not** perform real desktop acceptance or automatically establish a verified GitHub Release. Update versioned script paths when advancing the version.
@@ -134,3 +134,9 @@ Register an OLE IDropTarget on each actual SSH terminal HWND with OleInitialize/
 Use a separate controlled WPF process as the file source, locate its explicitly published HWND and verify process ownership. Perform real pointer press/movement/release into the visible native terminal; do not call Drop/upload handlers directly. Keep the synthetic source over the owned workspace to avoid unrelated foreground windows. An OLE return may follow a confirmation dialog: answer the visible dialog before waiting for the source’s Copy result. Exercise cancelled drops in both languages/themes and verify fresh shell I/O. Transfer a file plus nested Unicode folder over direct and three-hop routes, compare complete binary SHA256, and verify the source remains. The final portable evidence/install gate requires the three-hop drop/hash completion marker. Non-file virtual attachments and network paths are unsupported.
 
 API contracts: [RegisterDragDrop](https://learn.microsoft.com/en-us/windows/win32/api/ole2/nf-ole2-registerdragdrop) and [IDropTarget](https://learn.microsoft.com/en-us/windows/win32/api/oleidl/nn-oleidl-idroptarget).
+
+## SFTP directory-navigation state regression
+
+Reproduce with actual nested/Up/Backspace, path Go/Enter, empty directory, invalid path and F5 navigation over isolated three-hop SSH in all four theme/language combinations. SftpClient.RequestDelayForCheck inserts a bounded delay around real requests only in the explicit isolated SSH integration process; it does not replace server responses or apply to normal sessions. Keep old rows until the replacement is complete and let actual row selection operate while waiting. Normalize trailing path separators in assertions; Windows SFTP can return equivalent directory spellings. After a directory commit, wait for the requested row container to be visible and laid out before clicking it; receiving ItemsSource is earlier than WPF container generation. Before UIA Go, wait for the full injected keyboard text to reach the WPF edit control; an Invoke action can overtake queued character input.
+
+The baseline is retained in sftp-navigation-before-v1.2.5.txt: navigation disabled the list and the actual ListBoxChrome reported a #FFF4F4F4 BackgroundOverlay. The system Chrome draws this disabled overlay independently of the themed Background. SFTP therefore uses a dedicated Border/ScrollViewer template and does not disable the whole listing just for a request. Keep GridView headers, horizontal scrolling, theme resources and disconnected semantics. Supplementary template/property inspection diagnoses the cause; acceptance still requires visible real UIA/mouse/keyboard navigation and actual server/listing results. Screenshots, pixel counts and Background checks alone are insufficient. Require all four completion markers in the final navigation report and retain the baseline with published evidence.

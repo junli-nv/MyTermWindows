@@ -9,6 +9,7 @@ namespace MyTerm.Windows;
 public sealed partial class MainWindow
 {
     internal static void CheckSftpWorkspace(ServerProfile route,string fixture,Action<bool,string> check){
+        File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"sftp-navigation-result.txt"),"SFTP real navigation regression\n");
         var window=new MainWindow(smoke:true,autoCheck:false);var frame=new DispatcherFrame();Exception? failure=null;
         window.Closed+=(_,_)=>frame.Continue=false;
         // Fixture preparation only. All connection/navigation actions below use UIA/keyboard.
@@ -46,6 +47,7 @@ public sealed partial class MainWindow
             SettingsStore.Save(SettingsStore.Current with{Theme=theme,Language=language});L10n.Refresh();await Task.Delay(180);await DesktopInput.Activate(this);
             var list=Find<ListView>(filesA).Single();await DesktopInput.Click((FrameworkElement)list.ItemContainerGenerator.ContainerFromIndex(0));
             check(list.SelectedIndex==0&&Find<TextBlock>(filesA).Any(t=>t.IsVisible&&t.Text==first.Title)&&Find<TextBlock>(filesA).Any(t=>t.IsVisible&&t.Text==first.Profile!.Endpoint),"docked SFTP selected row and visible session identity "+theme+"/"+language);
+            await CheckSftpNavigation(filesA,folderA,check,theme+"/"+language);
             var refresh=Find<Button>(filesA).Single(b=>Equals(b.Content,L10n.T("刷新")));await DesktopInput.Click(refresh);await Until(()=>refresh.IsEnabled,"docked SFTP real refresh remains usable "+theme+"/"+language);
         }
         SettingsStore.Save(originalSettings);
