@@ -15,7 +15,7 @@ Release archive SHA-256: 790d03026b0ece6b35cf77d222dc20640769aeb4afa68706fb6a783
 
 ## trzsz-go
 
-Official trzsz-go 1.2.1 Windows x86_64 release binaries (trzsz.exe, trz.exe, tsz.exe). Copyright (c) 2022–2026 The Trzsz Authors. MIT license: see Transfer/LICENSE.trzsz. Upstream source and dependency manifest: https://github.com/trzsz/trzsz-go/tree/v1.2.1 . The release archive SHA256 is 3c88645d69b5a75b7258beceed361df33923ac0deab50e7e51837f2b0f0022f9, checked against the official release checksum file.
+MyTerm.Trzsz.exe is a project-built MIT-licensed stream bridge using upstream trzsz-go 1.2.1 public filter APIs, built with pinned Go 1.27.4. Its source is transfer-bridge/; Transfer/transfer-engine-info.json records source/module-lock/binary hashes. It starts no PTY. Official trzsz-go 1.2.1 Windows x86_64 release binaries (trz.exe, tsz.exe) remain bundled for protocol fixtures and remote use. The nested-ConPTY trzsz CLI is retired. Copyright (c) 2022–2026 The Trzsz Authors. MIT license: see Transfer/LICENSE.trzsz. Upstream source and dependency manifest: https://github.com/trzsz/trzsz-go/tree/v1.2.1 . The release archive SHA256 is 3c88645d69b5a75b7258beceed361df33923ac0deab50e7e51837f2b0f0022f9, checked against the official release checksum file.
 
-License texts for the 27 Go modules identified in the distributed binaries, and the Go runtime license, are retained under Transfer/Licenses. The dependency version/license index is Transfer/Licenses/dependencies.json.
+License texts for the Go modules identified in the distributed binaries, and the Go runtime license, are retained under Transfer/Licenses. The dependency version/license index is Transfer/Licenses/dependencies.json.
 

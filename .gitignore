@@ -30,3 +30,9 @@ build/removed-*
 build/native-research/
 build/native-*.log
 build/native-*.exit
+
+# Isolated test credentials and local update state must never be committed.
+build/private-*/
+build/local-update-status.txt
+build/*.stdout.txt
+build/*.stderr.txt

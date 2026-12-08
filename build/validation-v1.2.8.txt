@@ -1,0 +1,32 @@
+MyTerm Windows 1.2.8 release acceptance / 发行验收
+2026-12-08
+
+All seven mandatory suites passed on candidate 7, rebuilt and freshly extracted from the final portable ZIP. Earlier rejected candidates remain local and are not release evidence.
+最终第七个候选包由正式便携 ZIP 重新解压，七套强制验收全部通过；此前失败候选保留本地，不作为发行通过依据。
+
+Scope / 验收范围
+- Core checks, native smoke, interactive UI, performance/cleanup, four-state mouse, local/production-filter tmux, and full SSH integration: all exit 0.
+- Visible unlocked Windows desktop; serial real mouse/keyboard SendInput and Windows UI Automation. No screenshots, pixel checks, offscreen rendering or direct handler calls establish acceptance.
+- Chinese/English and dark/light UI combinations, terminal/WPF keyboard focus, menus, tab/session access, inline hop editor and SFTP navigation/recursive deletion.
+- Windows built-in isolated loopback sshd with synthetic credentials: direct and one/two/three-hop terminal input/output, disconnect/reconnect, local/remote/dynamic forwarding, proxies, SFTP resume and transfer hashes.
+- Authorized one-time Linux tmux 3.2a: real direct and three-Windows-hop routes through the final production stream filter and single private Microsoft ConPTY. Independent bounded SSH control connection keeps oracle replies out of the rendered terminal.
+- Test-only isolated Cygwin tmux 3.7b for local and production-filter coverage; Cygwin sshd is not used. Fixture-only UTF-16 surrogate-width adjustment; no customer tmux configuration changes.
+- Full visible rows against independent tmux pane/copy offsets and known ASCII/CJK/emoji records; real clock before navigation, copy-mode scrolling, page/arrow navigation, local Shift selection with application mouse enabled, exact clipboard, focus round trips, detach directly from copy mode, ordinary shell history isolation and reattach.
+- Ctrl-held wheel and high-resolution wheel events preserve font/grid; Ctrl+plus/minus/0 change/reset font. No injected timestamps or probe output in terminal history.
+- Production trzsz binary/Unicode upload/download, real pickers and cross-process file/folder drop, hashes, active transfer Ctrl+C cancellation and shell recovery over direct and three-hop SSH. Cancellation uses upstream stop API through a separate metadata channel.
+- 1/5/10/20 tab measurements and cleanup: 19 closed tabs leave one native view; no owned child processes remain after exit. See performance-result.json for measured memory and CPU, including early short idle samples with elevated CPU; this is not a claim of optimal performance.
+
+七套包括核心、原生启动、完整交互界面、多标签性能及清理、四种主题语言鼠标组合、本地及正式过滤路径 tmux、完整 SSH 集成。真实桌面串行操作，不以截图或属性断言代替验收。
+Linux tmux 3.2a 已经实测直连及三级 Windows 跳转；本地隔离 tmux 3.7b 仅用于测试，不运行 Cygwin sshd。逐行核对历史、中文与表情、滚动、选择、退出后的普通历史以及重新接入；控制查询通过独立连接，不向终端注入文字。
+同时验证正式 trzsz 传输、拖入文件与目录、二进制哈希及传输中 Ctrl+C 恢复 shell。四种语言主题组合覆盖菜单、焦点、跳板编辑、SFTP 切换和递归删除。20 标签关闭清理通过；性能原始数据保留，早期短暂空闲采样存在较高 CPU，不宣称性能已达最优。
+
+Limits / 未验证及保留差异
+Actual physical touchpad hardware, audio-device bell, IME candidate UI, complete DPI/GPU/multi-monitor/RDP combinations, unavailable WSL, ARM64 emulation and real-account Codex calls remain unverified. Real SendInput precision-wheel cases do not certify every touchpad driver. Pane-internal multi-row logical reconstruction, borderless same-style panes, full-width hard-line ambiguity and broader Unicode whitespace remain documented gaps. Native scrollback budgets estimate retained cells, not total application memory. This acceptance covers the tested tmux versions/routes, not every server configuration.
+实际触控板硬件、设备响铃、输入法候选窗、完整 DPI/GPU/多屏/RDP、未安装的 WSL、ARM64 模拟及真实 Codex 账号请求未验收。高精度滚轮输入通过不代表所有触控板驱动。窗格内跨行逻辑恢复、同样式无边框窗格、满行硬换行歧义及更多 Unicode 空白仍有已记录差异；回看预算并非应用总内存上限。本次通过范围是已测版本与链路。
+
+Provenance / 制品来源
+Native API 2. Microsoft upstream 9ae724aa5b080aafbeea2bbf88db630b182cc802.
+Native DLL SHA256 a3fc5ecb7c8fb34db8939100a7142f4e7cd394f22538ac682eb003cbe7e026b0.
+UIA probe SHA256 8967c2dcca4fe62dd5e4a4d4f5f84658452d58fd282aa2d7fc24962fe7576c90.
+Pinned trzsz-go 1.2.1, Go 1.27.4; helper provenance is in Transfer/transfer-engine-info.json.
+Exact accepted portable files are recorded in portable-file-manifest.sha256; ZIP hashes are in SHA256SUMS-windows-v1.2.8.txt. Source fingerprint is source-files.sha256. No private host inventories, credentials or raw private diagnostics are included.

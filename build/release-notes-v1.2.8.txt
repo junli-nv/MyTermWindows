@@ -1,0 +1,15 @@
+Windows 1.2.8: tmux screen/history and Windows scrolling
+
+- Keep one Microsoft ConPTY for SSH; retain trzsz transfers through an upstream stream filter instead of nesting the legacy system console.
+- Wheel/touchpad input scrolls, including Ctrl-held precision events. Use Ctrl+plus, Ctrl+minus and Ctrl+0 for font size.
+- Preserve active trzsz upload cancellation via a separate control channel; validate real Ctrl+C and shell recovery over direct/three-hop Windows SSH.
+- Focus/capability replies no longer trigger input-driven scrolling to the bottom.
+- Preserve native alternate-buffer accessibility at the bottom-right cell; strengthen full-row tmux, selection, detach/history and reattach acceptance.
+
+Windows 1.2.8：修复 tmux 画面/历史与 Windows 滚动
+
+- SSH 只保留单个微软 ConPTY；通过上游流过滤器保留 trzsz 传输，移除嵌套旧系统控制台的启动路径。
+- 滚轮/触控板只滚动，包括按住 Ctrl 的高精度事件；字号用 Ctrl+加号、Ctrl+减号和 Ctrl+0。
+- 通过独立控制通道保留 trzsz 上传取消，实测 Windows SSH 直连/三级跳转中的 Ctrl+C 和 shell 恢复。
+- 焦点与能力反馈不再触发输入时滚到底部。
+- 修复原生备用屏最右下角字符的可访问性读取，强化完整逐行 tmux、选择、分离后普通历史和重新接入验收。

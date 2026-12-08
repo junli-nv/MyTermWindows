@@ -1,2 +1,4 @@
-trzsz-go 1.2.1 (MIT), https://github.com/trzsz/trzsz-go/releases/tag/v1.2.1
-Official Windows x86_64 archive checked against upstream SHA256SUMS.
+MyTerm.Trzsz.exe: project-built MIT-licensed stream bridge using trzsz-go 1.2.1; no nested PTY.
+Source: transfer-bridge/. Build and hashes: transfer-engine-info.json.
+trz.exe and tsz.exe: official trzsz-go 1.2.1 Windows x86_64 binaries checked against upstream SHA256SUMS.
+https://github.com/trzsz/trzsz-go/releases/tag/v1.2.1

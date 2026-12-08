@@ -73,9 +73,11 @@ public sealed class SettingsWindow : Window
         var keys=Page("按键","沿用 mintty 的剪贴板快捷键；也可切换为 Windows 风格。");
         foreach(var item in new[]{("clipboardKeys",clipboardKeys),("ctrlShiftKeys",ctrlShiftKeys),("windowsKeys",windowsKeys),("zoomKeys",zoomKeys)}){Named(item.Item1,item.Item2);keys.Children.Add(item.Item2);}
         keys.Children.Add(Note("默认 Ctrl+C 发送中断。启用 Windows 风格后，使用 Ctrl+Shift+C 发送中断。\nAlt+Enter 全屏 · Alt+F2 本地终端 · Ctrl+Tab 切换标签。"));
-        var mouse=Page("鼠标","右键、自动复制、中键和缩放设置立即应用并保存。");
+        var mouse=Page("鼠标","右键、自动复制和中键设置立即应用并保存。");
         foreach(var item in new[]{("copyOnSelect",copyOnSelect),("middlePaste",middlePaste),("zoomMouse",zoomMouse)}){Named(item.Item1,item.Item2);mouse.Children.Add(item.Item2);}
 
+        zoomMouse.IsEnabled=false;zoomMouse.ToolTip=L10n.T("Windows 使用 Ctrl+加号、Ctrl+减号和 Ctrl+0 缩放字号。滚轮和触控板只滚动；旧鼠标缩放值保留但不生效。");
+        mouse.Children.Add(Note("Windows 使用 Ctrl+加号、Ctrl+减号和 Ctrl+0 缩放字号。滚轮和触控板只滚动；旧鼠标缩放值保留但不生效。"));
         rightClick.ItemsSource=new[]{"菜单","粘贴","回车"};Named("rightClick",rightClick);Field(mouse,"右键操作",rightClick);
         mouse.Children.Add(Note("右键始终按所选动作执行一次；Shift+右键打开菜单。远端接管左键时，按住 Shift 可本地选择。"));
         var window=Page("窗口","设置滚动条、关闭确认与会话结束行为。");

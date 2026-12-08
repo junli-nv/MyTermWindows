@@ -11,6 +11,7 @@ import sys
 root = Path(__file__).resolve().parent
 source = Path(sys.argv[1]).resolve()
 checks = {
+    'src/types/UiaTextRangeBase.cpp': '8e1ce2ac05357a45a7637cbd2fc0e1c57de0003205f8e9963b82422f990b00bf',
     'src/terminal/adapter/adaptDispatch.cpp': '08ec2ebffaadc0f4c7470aacb013bf5b46b4c50cd156d8eb49936ef805d0f1ff',
     'src/buffer/out/textBuffer.cpp': 'dc25f6e18843c2edad5c74ca32a16e376d3c03b227fc2a35cda3735c4b3061ad',
     'src/cascadia/TerminalControl/HwndTerminalAutomationPeer.hpp': '2fdfd43e917cd0db5688b128b72bf054deed63d2d0d790f2368bc3658d057ba1',
@@ -95,3 +96,9 @@ text_buffer = text_buffer[:start] + part + text_buffer[end:]
 adapter = originals['src/terminal/adapter/adaptDispatch.cpp']
 adapter = replace(adapter, '    // Finally, attempt to set the adjusted cursor position back into the console.', '    if (cursor.GetDelayEOLWrap() && row != cursorPosition.y)\n    {\n        page.Buffer().GetMutableRowByOffset(cursorPosition.y).SetWrapForced(false);\n    }\n\n    // Finally, attempt to set the adjusted cursor position back into the console.')
 (source / 'src/terminal/adapter/adaptDispatch.cpp').write_text(adapter, encoding='utf-8')
+
+# Preserve UIA's exclusive final column at the end of an alternate buffer.
+# CopyRequest otherwise clamps it to the last inclusive cell and omits it.
+uia_text = originals['src/types/UiaTextRangeBase.cpp']
+uia_text = replace(uia_text, '        const auto req = TextBuffer::CopyRequest{ buffer, _start, _end, _blockRange, true, false, false, true };', '        auto req = TextBuffer::CopyRequest{ buffer, _start, _end, _blockRange, true, false, false, true };\n        if (!_blockRange && _end == bufferSize.EndExclusive()) req.end = { bufferSize.Width(), bufferSize.Height() - 1 };')
+(source / 'src/types/UiaTextRangeBase.cpp').write_text(uia_text, encoding='utf-8')

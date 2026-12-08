@@ -9,6 +9,9 @@ public sealed class ConPtySession : IDisposable
     public event Action<byte[]>? Output;
     public event Action<int>? Exited;
     private IntPtr pseudo, process, job;
+    private TrzszFilterProcess? filter;
+    public event Action<Exception>? Failed;
+    internal int TransferHelperProcessId=>filter?.ProcessId??0;
     private FileStream? input, output;
     private Task? reader, waiter, writer;
     private readonly System.Threading.Channels.Channel<string> writes=System.Threading.Channels.Channel.CreateBounded<string>(new System.Threading.Channels.BoundedChannelOptions(32){SingleReader=true,FullMode=System.Threading.Channels.BoundedChannelFullMode.Wait});
@@ -19,7 +22,7 @@ public sealed class ConPtySession : IDisposable
     private readonly SemaphoreSlim inputOrder=new(1,1);
     internal int ProcessId {get;private set;}
     public bool IsRunning => Volatile.Read(ref disposed) == 0 && process != IntPtr.Zero && Native.WaitForSingleObject(process, 0) == 258;
-    public void Start(string executable, string[] args, string? cwd = null, IReadOnlyDictionary<string,string>? environment = null,int columns=120,int rows=32)
+    public void Start(string executable, string[] args, string? cwd = null, IReadOnlyDictionary<string,string>? environment = null,int columns=120,int rows=32,bool transferFilter=false)
     {
         if (pseudo != IntPtr.Zero || disposed != 0) throw new InvalidOperationException("Session cannot be started twice.");
         if (!File.Exists(executable)) throw new FileNotFoundException("找不到可执行文件。", executable);
@@ -56,11 +59,12 @@ public sealed class ConPtySession : IDisposable
             finally { Native.CloseHandle(pi.Thread); }
             input = new FileStream(new SafeFileHandle(inWrite, true), FileAccess.Write, 4096, false); inWrite = 0;
             output = new FileStream(new SafeFileHandle(outRead, true), FileAccess.Read, 8192, false); outRead = 0;
+            if(transferFilter)filter=new TrzszFilterProcess(lastColumns,bytes=>Output?.Invoke(bytes),WriteRaw,error=>{lock(pseudoGate){if(disposed==0&&process!=IntPtr.Zero)Native.TerminateProcess(process,1);}if(disposed==0)Failed?.Invoke(error);},environment,cwd);
             writer = Task.Run(async () => {
                 try {
                     await foreach(var value in writes.Reader.ReadAllAsync()) {
-                        var bytes=Encoding.UTF8.GetBytes(value);
-                        lock(writeGate){if(disposed!=0)break;input.Write(bytes);input.Flush();}
+                        if(filter!=null)await filter.WriteInput(value,CancellationToken.None);
+                        else WriteRaw(Encoding.UTF8.GetBytes(value));
                     }
                 }catch(Exception ex) when(ex is IOException or ObjectDisposedException) { }
             });
@@ -68,8 +72,8 @@ public sealed class ConPtySession : IDisposable
             // Keep them off the shared pool used by UI continuations and input.
             reader = Task.Factory.StartNew(() => {
                 var buffer = new byte[8192];
-                try { int count; while ((count = output.Read(buffer, 0, buffer.Length)) > 0) Output?.Invoke(buffer[..count]); }
-                catch (Exception ex) when (ex is IOException or ObjectDisposedException) { }
+                try { int count; while ((count = output.Read(buffer, 0, buffer.Length)) > 0) {if(filter!=null)filter.FeedOutput(buffer[..count]);else Output?.Invoke(buffer[..count]);} }
+                catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException or System.Threading.Channels.ChannelClosedException) { }
             },CancellationToken.None,TaskCreationOptions.LongRunning,TaskScheduler.Default);
             var runningProcess = process;
             waiter = Task.Factory.StartNew(() => {
@@ -78,6 +82,7 @@ public sealed class ConPtySession : IDisposable
                 writes.Writer.TryComplete();
                 CloseConsole();
                 reader?.GetAwaiter().GetResult();
+                try{if(filter!=null&&disposed==0)filter.CompleteOutput().GetAwaiter().GetResult();}catch(Exception error){code=1;if(disposed==0)Failed?.Invoke(error);}
                 Exited?.Invoke(unchecked((int)code));
             },CancellationToken.None,TaskCreationOptions.LongRunning,TaskScheduler.Default);
         } catch { Dispose(); throw; }
@@ -87,6 +92,7 @@ public sealed class ConPtySession : IDisposable
             if (environmentBlock != IntPtr.Zero) Marshal.FreeHGlobal(environmentBlock);
         }
     }
+    private void WriteRaw(byte[] bytes){lock(writeGate){if(disposed==0&&input!=null){input.Write(bytes);input.Flush();}}}
     public void Write(string value)
     {
         if(disposed!=0||input==null)return;
@@ -106,11 +112,12 @@ public sealed class ConPtySession : IDisposable
             }
         }finally{inputOrder.Release();}
     }
+    internal void CancelTransfer()=>filter?.CancelTransfer();
     public void Resize(int cols, int rows)
     {
         cols=Math.Clamp(cols,2,500);rows=Math.Clamp(rows,1,300);
         lock(pseudoGate){if (disposed == 0 && pseudo != IntPtr.Zero&&(cols!=lastColumns||rows!=lastRows)){
-            Marshal.ThrowExceptionForHR(Native.ResizePseudoConsole(pseudo, new Coord((short)cols,(short)rows)));lastColumns=cols;lastRows=rows;}}
+            Marshal.ThrowExceptionForHR(Native.ResizePseudoConsole(pseudo, new Coord((short)cols,(short)rows)));lastColumns=cols;lastRows=rows;filter?.Resize(cols);}}
     }
     private void CloseConsole()
     {
@@ -121,6 +128,7 @@ public sealed class ConPtySession : IDisposable
     {
         if (Interlocked.Exchange(ref disposed, 1) != 0) return;
         writes.Writer.TryComplete();
+        filter?.Dispose();
         if (job != IntPtr.Zero) Native.TerminateJobObject(job, 1);
         if (process != IntPtr.Zero) {
             Native.TerminateProcess(process, 1);
@@ -130,9 +138,7 @@ public sealed class ConPtySession : IDisposable
         lock (writeGate) { try{input?.Dispose();}catch(IOException){ } }
         CloseConsole();
         output?.Dispose();
-        if (process != IntPtr.Zero) Native.CloseHandle(process);
-        if (job != IntPtr.Zero) Native.CloseHandle(job);
-        process = job = 0;
+        lock(pseudoGate){if (process != IntPtr.Zero) Native.CloseHandle(process);if (job != IntPtr.Zero) Native.CloseHandle(job);process = job = 0;}
     }
     private static void Check(bool ok) { if (!ok) throw new Win32Exception(Marshal.GetLastWin32Error()); }
     [StructLayout(LayoutKind.Sequential)] internal readonly struct Coord(short x, short y) { public readonly short X = x, Y = y; }

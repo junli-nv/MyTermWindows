@@ -47,7 +47,7 @@ public sealed record AppSettings
     public bool CtrlShiftShortcuts {get;init;}=false;
     public bool WindowsClipboardShortcuts {get;init;}=false;
     public bool ZoomShortcuts {get;init;}=true;
-    public bool ZoomMouse {get;init;}=true;
+    public bool ZoomMouse {get;init;}=false;
     public bool ShowScrollbar {get;init;}=true;
     public bool ShowToolbar {get;init;}=false;
     public bool ScrollOnInput {get;init;}=true;

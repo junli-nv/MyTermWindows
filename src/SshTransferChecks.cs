@@ -62,18 +62,18 @@ internal static class SshTransferChecks
         var executable=TrzszSupport.Executable;check(File.Exists(executable),"bundled trzsz native component exists");
         var result=await SshTools.Run(executable,["--version"]);check(result.Code==0&&result.Output.Contains("1.2.1"),"bundled trzsz component version verified");
         using var exited=new ManualResetEventSlim();var output=new StringBuilder();using var terminal=new ConPtySession();terminal.Output+=bytes=>{lock(output)output.Append(Encoding.UTF8.GetString(bytes));};terminal.Exited+=_=>exited.Set();
-        var launch=TrzszSupport.Wrap(SshTools.Executable,profile.SshArguments().Concat(["echo TRZSZ_SSH_OK"]).ToArray());terminal.Start(launch.Executable,launch.Arguments,directory);
+        terminal.Start(SshTools.Executable,profile.SshArguments().Concat(["echo TRZSZ_SSH_OK"]).ToArray(),directory,transferFilter:true);
         check(exited.Wait(15000),"trzsz wrapper native SSH exits");lock(output)check(output.ToString().Contains("TRZSZ_SSH_OK"),"trzsz wrapping retains native SSH connection and output");
         var destination=Path.Combine(directory,"trzsz received");Directory.CreateDirectory(destination);var home=Path.Combine(directory,"trzsz isolated home");Directory.CreateDirectory(home);File.WriteAllText(Path.Combine(home,".trzsz.conf"),"DefaultDownloadPath = "+destination.Replace('\\','/')+"\n");
         var source=Path.Combine(directory,"trzsz 中文 payload.bin");var payload=RandomNumberGenerator.GetBytes(150123);File.WriteAllBytes(source,payload);
         var sender=Path.Combine(AppContext.BaseDirectory,"Transfer","tsz.exe");
         var command=WindowsCommandLine.Build("powershell.exe",["-NoProfile","-NonInteractive","-Command","& '"+sender.Replace("'","''")+"' -q -y '"+source.Replace("'","''")+"'"]);
         using var transfer=new ConPtySession();using var done=new ManualResetEventSlim();var trace=new StringBuilder();transfer.Output+=bytes=>{lock(trace)trace.Append(Encoding.UTF8.GetString(bytes));};transfer.Exited+=_=>done.Set();
-        launch=TrzszSupport.Wrap(SshTools.Executable,profile.SshArguments().Concat([command]).ToArray());transfer.Start(launch.Executable,launch.Arguments,directory,new Dictionary<string,string>{{"USERPROFILE",home}});
+        transfer.Start(SshTools.Executable,profile.SshArguments().Concat([command]).ToArray(),directory,new Dictionary<string,string>{{"USERPROFILE",home}},transferFilter:true);
         if(!done.Wait(25000)){transfer.Dispose();throw new Exception("trzsz real SSH transfer timed out: "+trace.ToString()[..Math.Min(trace.Length,1500)]);}
         var received=Path.Combine(destination,Path.GetFileName(source));check(File.Exists(received)&&File.ReadAllBytes(received).SequenceEqual(payload),"real trzsz transfer through SSH/ConPTY preserves Unicode filename and binary hash");
         var uploads=Path.Combine(directory,"trzsz uploaded");Directory.CreateDirectory(uploads);using var upload=new ConPtySession();using var uploadedExit=new ManualResetEventSlim();var uploadOutput=new StringBuilder();upload.Output+=bytes=>{lock(uploadOutput)uploadOutput.Append(Encoding.UTF8.GetString(bytes));};upload.Exited+=_=>uploadedExit.Set();
-        launch=TrzszSupport.Wrap(SshTools.Executable,profile.SshArguments().Concat(["cmd.exe /d /q /k"]).ToArray());upload.Start(launch.Executable,launch.Arguments,directory);await Task.Delay(700);
+        upload.Start(SshTools.Executable,profile.SshArguments().Concat(["cmd.exe /d /q /k"]).ToArray(),directory,transferFilter:true);await Task.Delay(700);
         var sentinel=Path.Combine(directory,"trzsz-upload-shell-ready.txt");
         await upload.WriteAsync("set \"PATH="+Path.GetDirectoryName(sender)+";%PATH%\"\rcd /d \""+uploads+"\"\recho UPLOAD_FIXTURE_READY > \""+sentinel+"\"\r");
         var waiting=Stopwatch.StartNew();while(waiting.Elapsed<TimeSpan.FromSeconds(10)&&!File.Exists(sentinel))await Task.Delay(80);

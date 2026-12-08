@@ -54,7 +54,16 @@ public static class SshIntegrationChecks
             }
             if(Environment.GetCommandLineArgs().Contains("--ssh-keyboard-test")){MainWindow.CheckSshKeyboard(alias,directory,Check,"direct");MainWindow.CheckSshKeyboard(alias with{JumpHost="gate-a,gate-b,gate-c"},directory,Check,"three-hop");Check(true,"focused SSH keyboard regression complete");return 0;}
             if(Environment.GetCommandLineArgs().Contains("--trzsz-ui-test")){TrzszDesktopCheck.Run(alias,directory,Check,"direct");TrzszDesktopCheck.Run(alias with{JumpHost="gate-a,gate-b,gate-c"},directory,Check,"three-hop");Check(true,"focused trzsz desktop regression complete");return 0;}
+            int linuxArg=Array.IndexOf(Environment.GetCommandLineArgs(),"--linux-tmux-profile");
+            if(linuxArg>=0){
+                var spec=System.Text.Json.JsonSerializer.Deserialize<LinuxNodeChecks.ProvisionSpec>(File.ReadAllText(Environment.GetCommandLineArgs()[linuxArg+1]))??throw new IOException("Missing authorized Linux fixture specification");
+                string fixtureRoot=Path.GetDirectoryName(spec.PublicKeyFile)!;File.AppendAllText(known,"\n"+File.ReadAllText(Path.Combine(fixtureRoot,"known_hosts")));
+                var linux=spec.Profile with{Authentication=AuthenticationMode.Key,KeyFile=Path.Combine(fixtureRoot,"id_ed25519"),ConfigFile=clientConfig,JumpHost="",DetailedJumps=[],Forwards=[]};
+                TmuxDesktopCheck.RunSsh(linux,Check,"linux-direct");TmuxDesktopCheck.RunSsh(linux with{JumpHost="gate-a,gate-b,gate-c"},Check,"linux-three-hop");Check(true,"authorized Linux tmux direct and Windows three-hop full-row acceptance complete");
+                if(Environment.GetCommandLineArgs().Contains("--linux-tmux-only"))return 0;
+            }
             var owner=new Window();
+            if(Environment.GetCommandLineArgs().Contains("--ssh-transfer-test")){SshTransferChecks.Run(alias,owner,directory,Check).GetAwaiter().GetResult();Check(true,"focused native transfer protocol regression complete");return 0;}
             if(Environment.GetCommandLineArgs().Contains("--sftp-delete-test")){using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(40));using var sftp=SftpClient.Connect(alias,owner,timeout.Token).GetAwaiter().GetResult();var remote=sftp.RealPath(directory.Replace('\\','/'),timeout.Token).GetAwaiter().GetResult();SftpDeleteChecks.Run(sftp,directory,remote,Check,timeout.Token).GetAwaiter().GetResult();Check(true,"focused recursive deletion protocol regression complete");return 0;}
             void Echo(ServerProfile p,string name){EchoAuthenticated(p,name);}
             Echo(direct,"real key direct connection");
@@ -74,9 +83,9 @@ public static class SshIntegrationChecks
             EchoAuthenticated(alias with{DetailedJumps=new([JumpServer.From(alias with{Id=Guid.NewGuid(),Host="gate-a"}),JumpServer.From(alias with{Id=Guid.NewGuid(),Host="gate-b"})])},"real detailed jump route preserves hop identities/configured keys");
             void TerminalEcho(ServerProfile profile,string name){
                 using var authentication=SshAuthentication.Create(profile,owner).GetAwaiter().GetResult();
-                var launch=TrzszSupport.Wrap(SshTools.Executable,authentication.Arguments(false).Concat(["echo MYTERM_TERMINAL_ROUTE_OK"]).ToArray());
+                var arguments=authentication.Arguments(false).Concat(["echo MYTERM_TERMINAL_ROUTE_OK"]).ToArray();
                 using var terminal=new ConPtySession();using var exited=new ManualResetEventSlim();var output=new StringBuilder();terminal.Output+=bytes=>{lock(output)output.Append(Encoding.UTF8.GetString(bytes));};terminal.Exited+=_=>exited.Set();
-                terminal.Start(launch.Executable,launch.Arguments,directory,authentication.Environment);
+                terminal.Start(SshTools.Executable,arguments,directory,authentication.Environment,transferFilter:true);
                 if(!exited.Wait(20000))throw new Exception(name+" timed out: "+output);
                 lock(output){if(!output.ToString().Contains("MYTERM_TERMINAL_ROUTE_OK"))throw new Exception(name+": "+output);}
                 Check(authentication.IsAuthenticated,name);
@@ -91,7 +100,7 @@ public static class SshIntegrationChecks
             int ActiveFixtureConnections()=>System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpConnections().Count(connection=>ports.Contains(connection.RemoteEndPoint.Port)&&connection.State==System.Net.NetworkInformation.TcpState.Established);
             int baseline=ActiveFixtureConnections();
             using(var authentication=SshAuthentication.Create(alias with{JumpHost="gate-a,gate-b,gate-c"},owner).GetAwaiter().GetResult()){
-                using var terminal=new ConPtySession();var launch=TrzszSupport.Wrap(SshTools.Executable,authentication.Arguments(false));terminal.Start(launch.Executable,launch.Arguments,directory,authentication.Environment);
+                using var terminal=new ConPtySession();terminal.Start(SshTools.Executable,authentication.Arguments(false),directory,authentication.Environment,transferFilter:true);
                 var wait=Stopwatch.StartNew();while(!authentication.IsAuthenticated&&terminal.IsRunning&&wait.Elapsed<TimeSpan.FromSeconds(15))Thread.Sleep(50);
                 Check(authentication.IsAuthenticated&&terminal.IsRunning,"three-level terminal authenticates before cancellation");terminal.Dispose();
                 wait.Restart();while(ActiveFixtureConnections()>baseline&&wait.Elapsed<TimeSpan.FromSeconds(8))Thread.Sleep(80);

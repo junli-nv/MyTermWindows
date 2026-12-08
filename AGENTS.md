@@ -34,3 +34,6 @@
 
 - Keep current documentation aligned with supported behavior. Remove retired instructions instead of appending contradictory corrections. Run build/check-docs.ps1 and synchronize documentation in source, portable packages and the local installation.
 - 当前文档必须符合实际支持范围。删除过期指引，不以追加相反说明代替清理。执行 build/check-docs.ps1，源码、便携包和本机安装的文档同步更新。
+
+- tmux acceptance must compare every visible physical row against an independent tmux viewport/corpus before and after real scrolling/selection. Cover rapid PageUp/PageDown, arrows, normal/high-resolution Ctrl-held wheel without zoom, mouse on/off, focus roundtrips, detach/reattach, exact ordinary history and clipboard contents. Never inject timestamps or probe output during history navigation or accept unchanged scroll state. Use Windows' built-in sshd for loopback SSH/jump regressions; Cygwin may supply local tmux, not a substitute SSH daemon. A dedicated Linux node requires explicit authorization for that run. Run all GUI cases serially.
+- tmux 验收须在真实滚动与选择前后，将全部可见物理行与独立的 tmux 视口/预设文本逐行核对，覆盖快速上下翻页、方向键、普通及高精度 Ctrl+滚轮不缩放、鼠标模式开关、焦点往返、分离/重连、普通历史全文和剪贴板。不得在历史导航时插入时间戳或探测输出，也不得把未发生滚动当成通过。本机 SSH/跳板回归使用 Windows 自带 sshd；Cygwin 只可提供本地 tmux，不得替代 SSH 服务。专用 Linux 节点须获得本次明确授权；GUI 用例串行执行。

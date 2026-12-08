@@ -9,13 +9,13 @@
 ```powershell
 ./native/build.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.7
-./build/package-v1.2.7.ps1 -Phase App
-Expand-Archive dist/MyTermWindows-v1.2.7-win-x64.zip "dist/Verified MyTerm 1.2.7"
-./build/validate-v1.2.7.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.7/MyTermWindows"
-./build/validate-v1.2.7.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.7/MyTermWindows" -Ssh
-./build/package-v1.2.7.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.7/MyTermWindows"
-./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.7/MyTermWindows"
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.8
+./build/package-v1.2.8.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v1.2.8-win-x64.zip "dist/Verified MyTerm 1.2.8"
+./build/validate-v1.2.8.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.8/MyTermWindows"
+./build/validate-v1.2.8.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.8/MyTermWindows" -Ssh -LinuxFixtureProfile "<private-fixture.json>"
+./build/package-v1.2.8.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.8/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.8/MyTermWindows"
 ./run.ps1
 ```
 
@@ -60,7 +60,7 @@ Windows 跳板由 SshJumpProxy.cs 经认证辅助程序转接：正确引用原�
 
 ## SSH 跳板强制验收标准
 
-SSH 必须支持多级跳转。不能仅凭配置解析、跳板机登录成功或连接探测通过就宣称修复/完成。必须复现报告的故障、保留失败回归，并用最终发布的便携程序验证正式启动路径：SshAuthentication → trzsz 包装 → ConPTY → ProxyCommand 辅助程序 → 有序跳板链 → 目标终端。
+SSH 必须支持多级跳转。不能仅凭配置解析、跳板机登录成功或连接探测通过就宣称修复/完成。必须复现报告的故障、保留失败回归，并用最终发布的便携程序验证正式启动路径：SshAuthentication → trzsz 流过滤器 → 单个 ConPTY → ProxyCommand 辅助程序 → 有序跳板链 → 目标终端。
 
 覆盖单级、二级、三级跳转，包含原生别名路径和已保存的详细跳板机库、每跳独立身份、含空格的配置/安装路径。验证实际目标认证、终端输出与输入响应、重新连接、取消及子进程清理；保留主机密钥校验和首跳代理。测试失败必须调查、作出具体修正后重跑，不能降级检查或在报告的故障未解决时宣布完成。
 
@@ -91,8 +91,8 @@ MyTermWindows 是独立 Windows 项目。路线、配置/数据格式、发布�
 ## 发行顺序
 
 1. 执行 `build/check-native-boundary.ps1`、`build/check-docs.ps1` 与 `build/check-locales.ps1`，按锁文件恢复依赖，发布到干净的一次性目录。
-2. 执行 `build/validate-v1.2.7.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh` 运行隔离真实 SSH 集成。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
-3. 使用 `build/package-v1.2.7.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
+2. 执行 `build/validate-v1.2.8.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh -LinuxFixtureProfile <私有测试配置.json>` 运行真实 SSH 集成，包含本次明确授权的专用 Linux 测试环境。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
+3. 使用 `build/package-v1.2.8.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
 4. 用 `build/install-local.ps1 -SourceDirectory <解压程序目录>` 安装已验证的包，检查固定目录与快捷方式，再向 Windows 仓库发布匹配的源码、便携包、验证材料和 SHA256。
 
 `build.ps1 -Publish` 构建候选包，优先使用 `tools/dotnet/dotnet.exe`。最终解压包完成验收后，再执行 `build/install-local.ps1 -SourceDirectory <解压目录>` 更新本机；安装暂存文件并保留上一版，固定快捷方式指向 `dist/MyTermWindows/MyTerm.Windows.exe`。正在运行的 SSH 会话不会被自动结束；AppData 配置独立于程序更新。
@@ -174,3 +174,19 @@ SFTP 文件操作集中在右键菜单，保留“更多操作”入口。删除
 最终解压包加完整交互 smoke 参数，分别串行运行 `--mouse-ui-test` 和 `--tmux-ui-test`。鼠标覆盖四种主题/语言、真实拖选、重复右键、准确的括号 Unicode 字节、两种选择方式、关闭自动复制/中键/缩放、菜单/回车、标准/快速/按页及应用鼠标/Shift 选择。tmux 须核对真实模式/滚动/光标变化，连续两次上翻页、下翻页和逐行导航后按独立已知记录核对复制内容，再输入真实 Shell 命令。画面未变、截图或属性正确不能算通过；保留重复粘贴复现。
 
 选择使用微软已有单元格缓冲区和选择接口。全屏恢复只拼接占满整屏、非空白连续且属性相同的文字，出现可见窗格竖边框则限制为该窗格物理行，不另造渲染器或 VT 解析器。同样式无边框窗格、占满整屏的硬换行仍有歧义。特殊 Unicode 空白、实际音频设备响铃、触控板及完整输入法/DPI/GPU/多屏仍须另验。
+
+### tmux 历史完整性与单层 ConPTY
+
+远程终端的唯一维护路径为：微软原生控件 → 上游 trzsz 流过滤器 → 单个私有微软 ConPTY → Windows OpenSSH。项目编译的 `Transfer/MyTerm.Trzsz.exe` 通过仅当前用户可访问的管道使用 trzsz-go 1.2.1 公开过滤 API，自身不创建 PTY。用 `build/build-transfer-bridge.ps1` 构建，保留固定 Go 元数据、go.mod/go.sum 及源码/二进制散列。不得恢复 trzsz CLI 嵌套旧系统 ConPTY 的启动方式：本次在 Windows Server 2022 路径复现了备用屏切换丢失、污染普通历史。过滤器只处理传输，VT 解析和文字排版始终由微软控件负责。
+
+Windows 用 Ctrl+加号、Ctrl+减号和 Ctrl+0 调整字号。滚轮及按住 Ctrl 的高精度滚轮事件只滚动。旧鼠标缩放值保留、控件禁用并解释原因。焦点反馈与终端能力应答不得触发“输入时滚到底部”；该策略只适用于真实键入/粘贴。UIA 采用排他终点时仍须能读取备用屏最右下角的字符。
+
+最终解压包须串行执行本地及正式过滤路径的 tmux 矩阵。通过独立进程 COM UIA 读取**全部可见物理行**，在选择前后与独立捕获的 tmux 视口逐行核对。`capture-pane -M` 读取的是后备网格，不是已上翻的 copy 视口；必须结合真实 `scroll_position`、窗格高度和明确的起止偏移。tmux 3.2a 不支持 `-M`，以相同偏移读取该测试中保持不变的基础网格；该比较期间不允许窗格输出或改变尺寸。先确认真实 tmux 状态栏时钟已渲染，再在导航前关闭状态栏，通过测试绑定 `bind-key [ copy-mode -H` 隐藏复制位置浮层，不得在比较时过滤意外文字。剪贴板须与预设的中英文/emoji 长逻辑行核对，选择前后滚动与光标位置须不变。覆盖连续/快速上下翻页、方向键、鼠标模式开关、按 Ctrl 的 ±120 与 ±30 滚轮、焦点切出/切回、真实 Ctrl+B d、预设普通 shell 历史全文、点击历史不跳底、重连及分屏选择。历史导航中不输出时间戳、就绪标记或刷新命令；画面不变或仅匹配剪贴板片段不能通过。
+
+本机 SSH 服务和三级跳板须用 Windows 自带 sshd。Cygwin 只提供本地 tmux。Linux tmux 使用隔离 Linux 环境或本次明确授权的专用节点；主机说明放在私有外部测试配置中，使用临时公钥和独立 tmux socket/home，不公开节点地址、凭据或原始诊断。一次性初始化只在可见认证窗口输入密码，不将密码写入脚本、参数、环境或验收材料；验收后移除带测试标记的临时授权公钥。真实触控板硬件、未执行的远程系统/tmux 版本及 DPI/GPU 组合仍须明确标为未验证。
+
+取消复制模式时尊重 tmux escape-time：发送一次真实 Escape、等待并读取实际 pane_in_mode，仍有需要才再发送。旧 tmux 可能把连续 Escape 合成 Meta 键，不应在 Ctrl+B 前盲发两次。须验证从复制模式直接 Ctrl+B d 分离。
+
+传输取消还须在合成上传已写出非空目标分片后，实际按 Ctrl+C，核对 shell 恢复、文件仍未完整且保留已写部分，并覆盖 Windows sshd 直连/三级跳转。过滤器位于 ConPTY 解码之前，收到的是 Win32 按键记录；不得为此自写 VT/按键解析器或新增控制台。通过仅当前用户可访问的元数据管道发出明确取消命令，调用上游 StopTransferringFiles(false)，保留普通原生按键编码和用户配置的复制快捷键。保留 trzsz-interrupt-before-v1.2.8.txt。本次验收后用 build/cleanup-linux-fixture.ps1 只撤销完整匹配的临时 Linux 授权公钥；测试说明和密钥不进入源码或验收材料。
+
+视口核对使用独立、带超时、明确重定向输入的单条非 PTY SSH 查询连接，走同一本次授权的直连/跳板路线。帧标记只能留在独立查询管道，不能进入显示终端；不要每次查询状态都重新登录整条跳板链，也不要继承 GUI 进程的空标准输入。用户按键、传输取消和视口断言仍通过真实原生终端；不能用查询重试替代失败的实际操作。

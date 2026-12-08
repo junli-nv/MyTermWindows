@@ -38,7 +38,7 @@ void HwndTerminal::_myTermSelectionReleased(LPARAM)
 }
 bool HwndTerminal::MyTermWheel(WPARAM wParam, LPARAM lParam)
 {
-    if (!_terminal || GetKeyState(VK_SHIFT) < 0 || GetKeyState(VK_CONTROL) < 0 || GetKeyState(VK_MENU) < 0) return false;
+    if (!_terminal || GetKeyState(VK_SHIFT) < 0 || GetKeyState(VK_MENU) < 0) return false;
     bool alternate, tracking, alternateScroll;
     { const auto lock = _terminal->LockForReading(); alternate = _terminal->MyTermIsAlternate(); tracking = _terminal->IsTrackingMouseInput(); alternateScroll = _terminal->ShouldSendAlternateScroll(WM_MOUSEWHEEL, GET_WHEEL_DELTA_WPARAM(wParam)); }
     if (!tracking && (!alternate || !alternateScroll)) { _myTermWheelRemainder = 0; return false; }
@@ -57,7 +57,14 @@ bool HwndTerminal::MyTermWheel(WPARAM wParam, LPARAM lParam)
             }
         }
         else for (int k = 0; k < (alternate && _myTermScrollMode == 1 ? 4 : 1); ++k)
-            _SendMouseEvent(WM_MOUSEWHEEL, MAKEWPARAM(LOWORD(wParam), direction), lParam);
+        {
+            POINT point{ GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) }; ScreenToClient(_hwnd.get(), &point);
+            const til::size font{ _actualFont.GetSize() }; if (font.area() == 0) return true;
+            const ::Microsoft::Console::VirtualTerminal::TerminalInput::MouseButtonState buttons{ GetKeyState(VK_LBUTTON)<0,GetKeyState(VK_MBUTTON)<0,GetKeyState(VK_RBUTTON)<0 };
+            ::Microsoft::Console::VirtualTerminal::TerminalInput::OutputType text;
+            { const auto lock = _terminal->LockForReading(); text = _terminal->SendMouseEvent(til::point{ point.x, point.y } / font,WM_MOUSEWHEEL,{},static_cast<short>(direction),buttons); }
+            if(text)_WriteTextToConnection(*text);
+        }
     }
     return true;
 }

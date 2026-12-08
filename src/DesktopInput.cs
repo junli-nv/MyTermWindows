@@ -88,30 +88,37 @@ internal static class DesktopInput
     private static void Send(params Input[] input){Own(GetForegroundWindow());if(SendInput((uint)input.Length,input,Marshal.SizeOf<Input>())!=input.Length)throw new Win32Exception(Marshal.GetLastWin32Error(),"Windows input injection failed");}
     internal static async Task Click(FrameworkElement target,bool right=false,bool physical=false)
     {
+        await target.Dispatcher.InvokeAsync(()=>{},System.Windows.Threading.DispatcherPriority.Render);
         if(!target.IsVisible||target.ActualWidth<1||target.ActualHeight<1)throw new Exception("Cannot click hidden control: "+target.Name);
         var p=target.PointToScreen(new System.Windows.Point(Math.Min(target.ActualWidth/2,70),target.ActualHeight/2));
         if(!physical&&(Environment.GetCommandLineArgs().Contains("--uia-input")||Environment.GetCommandLineArgs().Contains("--ssh-integration"))){
             Own(GetForegroundWindow());
             var terminalHandle=target is TerminalPane pane?pane.NativeHandleForCheck:IntPtr.Zero;
             string targetName=target.GetType().Name+"/"+target.Name;
-            await Task.Run(()=>{
-                var element=terminalHandle!=IntPtr.Zero?AutomationElement.FromHandle(terminalHandle):AutomationElement.FromPoint(p);
+            string automationId=AutomationProperties.GetAutomationId(target);if(automationId.Length==0)automationId=target.Name;var ownerWindow=Window.GetWindow(target);var ownerHandle=ownerWindow==null?IntPtr.Zero:new WindowInteropHelper(ownerWindow).Handle;
+            bool invoked=await Task.Run(()=>{
+                var element=terminalHandle!=IntPtr.Zero?AutomationElement.FromHandle(terminalHandle):automationId.Length>0&&ownerHandle!=IntPtr.Zero?AutomationElement.FromHandle(ownerHandle).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,automationId)):null;
+                element??=AutomationElement.FromPoint(p);
                 if(element.Current.ProcessId!=Environment.ProcessId)throw new Exception("UIA target is outside test process");
                 for(int i=0;i<12&&element!=null;i++,element=TreeWalker.ControlViewWalker.GetParent(element)){
                     if(element.Current.ProcessId!=Environment.ProcessId)break;
-                    if(terminalHandle!=IntPtr.Zero||right&&element.Current.IsKeyboardFocusable&&(element.Current.ControlType==ControlType.TabItem||element.Current.ControlType==ControlType.ListItem||element.Current.ControlType==ControlType.List)){element.SetFocus();return;}
-                    if(!right&&element.Current.IsKeyboardFocusable&&element.Current.ControlType==ControlType.Edit){element.SetFocus();return;}
+                    if(terminalHandle!=IntPtr.Zero||right&&element.Current.IsKeyboardFocusable&&(element.Current.ControlType==ControlType.TabItem||element.Current.ControlType==ControlType.ListItem||element.Current.ControlType==ControlType.List)){element.SetFocus();return true;}
+                    if(!right&&element.Current.IsKeyboardFocusable&&element.Current.ControlType==ControlType.Edit){element.SetFocus();return true;}
                     if(right)continue;
-                    if(element.TryGetCurrentPattern(InvokePattern.Pattern,out var invoke)){((InvokePattern)invoke).Invoke();return;}
-                    if(element.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out var expand)){var pattern=(ExpandCollapsePattern)expand;if(target is System.Windows.Controls.Primitives.ToggleButton&&pattern.Current.ExpandCollapseState==ExpandCollapseState.Expanded)pattern.Collapse();else pattern.Expand();return;}
-                    if(element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var select)){((SelectionItemPattern)select).Select();return;}
-                    if(element.TryGetCurrentPattern(TogglePattern.Pattern,out var toggle)){((TogglePattern)toggle).Toggle();return;}
+                    if(element.TryGetCurrentPattern(InvokePattern.Pattern,out var invoke)){((InvokePattern)invoke).Invoke();return true;}
+                    if(element.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out var expand)){var pattern=(ExpandCollapsePattern)expand;if(target is System.Windows.Controls.Primitives.ToggleButton&&pattern.Current.ExpandCollapseState==ExpandCollapseState.Expanded)pattern.Collapse();else pattern.Expand();return true;}
+                    if(element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var select)){((SelectionItemPattern)select).Select();return true;}
+                    if(element.TryGetCurrentPattern(TogglePattern.Pattern,out var toggle)){((TogglePattern)toggle).Toggle();return true;}
                 }
-                throw new Exception("No accessible user action for "+targetName);
+                return false;
             });
+            if(invoked){
             if(right){if(terminalHandle!=IntPtr.Zero)await Keys(0x10,0x79);else await Keys(0x5D);}
             await Task.Delay(140);if(terminalHandle!=IntPtr.Zero&&!right&&!NativeTerminalInput.HasFocus(terminalHandle))throw new Exception("UIA did not focus the requested native terminal");Trace?.Invoke($"UIA {target.GetType().Name}/{target.Name} context={right}");return;
+            }
+            Trace?.Invoke("UIA has no action for "+targetName+"; using owned real mouse input");
         }
+        p=target.PointToScreen(new System.Windows.Point(Math.Min(target.ActualWidth/2,70),target.ActualHeight/2));
         Trace?.Invoke($"CLICK {target.GetType().Name}/{target.Name} right={right} at {p.X},{p.Y}");
         Own(GetForegroundWindow());Own(WindowFromPoint(new Point{x=(int)p.X,y=(int)p.Y}));
         if(!SetCursorPos((int)p.X,(int)p.Y))throw new Exception("Cursor positioning failed");

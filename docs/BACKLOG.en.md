@@ -2,7 +2,7 @@
 
 [简体中文](BACKLOG.zh-CN.md) · [Developer guide](DEVELOPMENT.en.md)
 
-Windows maintains a WPF workspace, Microsoft's native terminal engine and independent SSH/SFTP/Codex modules. No browser fallback or separate VT/layout engine is maintained. Current source targets 1.2.7; an implementation is not a release acceptance result.
+Windows maintains a WPF workspace, Microsoft's native terminal engine and independent SSH/SFTP/Codex modules. No browser fallback or separate VT/layout engine is maintained. Current source targets 1.2.8; an implementation is not a release acceptance result.
 
 | Item | Current implementation | Acceptance / remaining work |
 | --- | --- | --- |
@@ -27,3 +27,5 @@ Native/WPF boundary regression now covers exact keyboard bytes and Unicode, menu
 Native SSH file/folder drops now use an HWND OLE target and trzsz. A separate controlled process provides actual FileDrop data; direct/three-hop transfers compare full Unicode binary hashes and preserve source files. Four language/theme cancellation combinations are exercised. Virtual mail attachments and network paths remain unsupported.
 
 [Cross-platform interaction review](UX-COMPATIBILITY.en.md) records remaining SFTP drag-in/out, encrypted full-configuration backups, editable split shortcuts, Unicode whitespace selection and native appearance differences. Mouse selection/scroll/bell settings are implemented in native API 2; final real desktop acceptance remains mandatory.
+
+tmux defect acceptance is a release gate: full visible-row/copy-viewport integrity, precision wheel without zoom, focus and detached ordinary history, local plus production transfer filter, and explicitly authorized Linux SSH through Windows built-in sshd jump gates. See DEVELOPMENT; touchscreen/touchpad hardware and untested tmux/OS/GPU combinations remain separate coverage.

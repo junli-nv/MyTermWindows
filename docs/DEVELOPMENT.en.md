@@ -9,13 +9,13 @@ Use Windows x64, .NET SDK 10, Windows OpenSSH Client. Dependencies are pinned in
 ```powershell
 ./native/build.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.7
-./build/package-v1.2.7.ps1 -Phase App
-Expand-Archive dist/MyTermWindows-v1.2.7-win-x64.zip "dist/Verified MyTerm 1.2.7"
-./build/validate-v1.2.7.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.7/MyTermWindows"
-./build/validate-v1.2.7.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.7/MyTermWindows" -Ssh
-./build/package-v1.2.7.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.7/MyTermWindows"
-./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.7/MyTermWindows"
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.8
+./build/package-v1.2.8.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v1.2.8-win-x64.zip "dist/Verified MyTerm 1.2.8"
+./build/validate-v1.2.8.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.8/MyTermWindows"
+./build/validate-v1.2.8.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.8/MyTermWindows" -Ssh -LinuxFixtureProfile "<private-fixture.json>"
+./build/package-v1.2.8.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.8/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.8/MyTermWindows"
 ./run.ps1
 ```
 
@@ -60,7 +60,7 @@ Windows jump paths use SshJumpProxy.cs via the askpass helper: quote native chil
 
 ## Mandatory SSH jump acceptance
 
-SSH multi-level jumping is required. Do not declare a feature fixed/completed from configuration parsing, a successful jump-host login, or a successful connection probe alone. Reproduce the reported failure, retain the failing regression, and verify the corrected published portable executable through the production path: SshAuthentication → trzsz wrapper → ConPTY → ProxyCommand helper → ordered jump hosts → destination terminal.
+SSH multi-level jumping is required. Do not declare a feature fixed/completed from configuration parsing, a successful jump-host login, or a successful connection probe alone. Reproduce the reported failure, retain the failing regression, and verify the corrected published portable executable through the production path: SshAuthentication → trzsz stream filter → one ConPTY → ProxyCommand helper → ordered jump hosts → destination terminal.
 
 Cover single, two and three jump hosts; both native alias routes and the saved detailed jump-host library; explicit per-hop identities and space-containing configuration/install paths. Check actual destination authentication, terminal output and interactive input/response, reconnect, cancellation and child-process cleanup. Preserve host-key checking and first-hop proxy routing. Test failures must be investigated and rerun after a concrete correction; never substitute a weaker check or report completion with the reported failure unresolved.
 
@@ -91,8 +91,8 @@ Follow [UI regression and acceptance requirements](UI-REGRESSION.en.md): record 
 ## Release sequence
 
 1. Run `build/check-native-boundary.ps1`, `build/check-docs.ps1` and `build/check-locales.ps1`; restore locked dependencies and publish to a clean disposable directory.
-2. Run `build/validate-v1.2.7.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` for isolated live SSH integration. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
-3. Package with `build/package-v1.2.7.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
+2. Run `build/validate-v1.2.8.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh -LinuxFixtureProfile <private-fixture.json>` for live SSH integration, including the dedicated Linux fixture explicitly authorized for that run. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
+3. Package with `build/package-v1.2.8.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
 4. Install the validated extracted folder with `build/install-local.ps1 -SourceDirectory <folder>`. Verify the fixed installation and shortcut, then publish matching source, portable archive, evidence and SHA256 checksums to the Windows repository.
 
 `build.ps1 -Publish` is a development convenience that publishes and installs immediately; it does **not** run acceptance or authorize skipping the release sequence. The GitHub workflow builds and uploads artifacts; it does **not** perform real desktop acceptance or automatically establish a verified GitHub Release. Update versioned script paths when advancing the version.
@@ -171,6 +171,22 @@ Native Find must complete the newly visible bar layout before focusing its query
 
 Native API 2 owns the complete right-click gesture; upstream DOWN and application UP must never both paste. Clipboard reads preserve native selection. Mouse/selection/scroll/bell choices apply immediately through real UI changes. Run `build/prepare-tmux-fixture.ps1` for pinned test-only tmux 3.7b (Cygwin labels it a test package), libevent and ncurses; these are not shipped with MyTerm. Cygwin script/zstd and Python are prerequisites. The fixture uses a raw PTY byte bridge, isolated HOME/socket/config and a test-only U+D83D=2 width override for Cygwin’s UTF-16 emoji conversion; it never modifies user tmux settings or proves all Cygwin Unicode combinations.
 
-Run separate serial `--mouse-ui-test` and `--tmux-ui-test` suites with the interactive smoke flags on the final extracted package. Mouse acceptance covers four theme/language states, physical selection, repeated right-click, exact bracketed Unicode bytes, both selection modes, disabled auto-copy/middle/zoom, menus/Enter, Standard/Fast/Pages and application mouse/Shift selection. tmux acceptance must assert actual mode/scroll/cursor changes and independently known copied records after consecutive page up twice, page down and line navigation, then real shell input. An unchanged screen, screenshot or property alone cannot pass. Preserve the duplicate-paste baseline.
+Run separate serial `--mouse-ui-test` and `--tmux-ui-test` suites with the interactive smoke flags on the final extracted package. Mouse acceptance covers four theme/language states, physical selection, repeated right-click, exact bracketed Unicode bytes, both selection modes, disabled auto-copy/middle, disabled legacy mouse zoom, keyboard scaling, menus/Enter, Standard/Fast/Pages and application mouse/Shift selection. tmux acceptance must assert actual mode/scroll/cursor changes and independently known copied records after consecutive page up twice, page down and line navigation, then real shell input. An unchanged screen, screenshot or property alone cannot pass. Preserve the duplicate-paste baseline.
 
 Selection operates on Microsoft’s existing cell buffer and selection APIs. Full-screen recovery only joins a full-width unbroken non-whitespace continuation with matching attributes, limiting selection to the pane’s physical row at visible borders; it is not a separate renderer or VT parser. Same-style borderless panes and full-width hard line breaks remain ambiguous. Special Unicode whitespace, sound-device bell output, touchpad hardware and full IME/DPI/GPU/multi-monitor coverage require separate acceptance.
+
+### tmux history integrity and a single ConPTY
+
+The maintained remote path is Microsoft native control → upstream trzsz stream filter → one private Microsoft ConPTY → Windows OpenSSH. The project-built `Transfer/MyTerm.Trzsz.exe` uses the public trzsz-go 1.2.1 filter APIs through current-user-only pipes and does not start a PTY. Build it with `build/build-transfer-bridge.ps1`; pinned Go metadata, go.mod/go.sum, source and binary hashes accompany the build. Do not restore the trzsz CLI's nested legacy system-ConPTY path: it lost alternate-screen transitions on the reproduced Windows Server 2022 route and contaminated ordinary history. The filter handles file transfers, not VT rendering; Microsoft's control remains the only parser/layout engine.
+
+Windows font scaling uses Ctrl+plus, Ctrl+minus and Ctrl+0. Wheels, including precision Ctrl-held wheel events, scroll. The previous mouse-zoom setting is preserved but disabled with an explanation. Native focus reports and terminal capability replies must never trigger ScrollOnInput; reserve that policy for actual user typing/paste. UIA's bottom-right alternate-buffer character must remain accessible through exclusive range endpoints.
+
+Run the serial local and production-filter tmux matrix on the final extracted package. Compare **every visible physical row** through an external COM UIA client against independently captured tmux viewport rows, before and after selection. tmux `capture-pane -M` accesses the backing grid, not the scrolled copy viewport: combine actual `scroll_position`, pane height and explicit start/end offsets. On tmux 3.2a, which lacks `-M`, use its frozen, unchanged base grid with those same offsets; no pane output or resize is allowed during that copy-mode comparison. First require a legitimate tmux status clock to render; then disable its status overlay before navigation. Use the fixture binding `bind-key [ copy-mode -H` hiding its copy-position header; never discard unexpected text from the comparison. Check independent mixed-width logical records in the clipboard and confirm scroll/cursor positions remain unchanged by selection. Exercise consecutive and rapid PageUp/PageDown, arrows, mouse on/off, ±120 and ±30 wheel events with Ctrl held, focus loss/return, real Ctrl+B d, exact predeclared normal shell history, selection without snapping to bottom, reattach and split-pane selection. Do not emit timestamps, readiness probes or refresh commands while navigating history. A constant screen or successful clipboard subset cannot pass.
+
+Loopback SSH and three-hop gates must use Windows' built-in sshd. Cygwin is only a local tmux fixture. For Linux tmux, use an isolated Linux fixture or a dedicated node explicitly authorized for that run; use a private external fixture specification, ephemeral public key and isolated tmux socket/home. Never publish its endpoint, credentials or raw diagnostics. The one-time provisioning runner accepts password input only in a visible authentication window; passwords never enter scripts/arguments/environment/evidence. Remove the tagged temporary authorized key after acceptance. Physical touchpad hardware, remote OS/tmux versions and DPI/GPU combinations outside the actual run remain untested and must be reported separately.
+
+Respect tmux escape-time when canceling copy mode: send one real Escape, wait, read actual pane_in_mode, and only send another if still needed. Consecutive Escape events may form a Meta key on older tmux; do not blindly emit two before Ctrl+B. Require Ctrl+B d to detach directly from copy mode.
+
+Transfer cancellation must also use actual Ctrl+C after a synthetic upload has written a nonempty partial destination. Require shell recovery and an incomplete preserved file over direct and three-hop Windows sshd routes. The filter sees Win32 input records before ConPTY decodes them; do not add a VT/key parser or another console to translate those records. Send an explicit cancel message on the current-user-only metadata pipe and invoke upstream StopTransferringFiles(false). Keep ordinary native key encoding and configured copy shortcuts intact. Retain trzsz-interrupt-before-v1.2.8.txt. Remove the exact tagged temporary Linux authorized key with build/cleanup-linux-fixture.ps1 after this run; its specification and key stay outside source/evidence.
+
+Viewport oracle queries use one separate, bounded, non-PTY SSH connection with explicitly redirected input, through the same authorized direct/jump route. Frame markers stay exclusively on that oracle pipe and must never reach the displayed terminal. Do not spawn a fresh multi-hop login for every row/state query or inherit a GUI process's null standard input. User input, transfer cancellation and viewport assertions still exercise the actual native terminal; no query retry can substitute for a failed operation.

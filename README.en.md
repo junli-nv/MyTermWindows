@@ -1,4 +1,4 @@
-# MyTerm Windows 1.2.7 user guide
+# MyTerm Windows 1.2.8 user guide
 
 [简体中文](README.zh-CN.md) · [Developer guide](docs/DEVELOPMENT.en.md) · [Backlog](docs/BACKLOG.en.md)
 
@@ -133,6 +133,6 @@ Idle panes stop polling output; active output uses bounded batches and reusable 
 
 ## Mouse and terminal selection
 
-Choose **Configuration → Settings → Terminal** for selection, full-screen scrolling and bell behavior; choose **Mouse** for auto-copy, right-click, middle-click and zoom. These choices save immediately, including on Cancel. New preferences use single-click word and right-click Paste; existing choices are preserved. In Single-click word mode, release selects a word/string and double-click selects its logical line. In Double-click word mode, a single click clears, the first double-click selects a word and a later double-click of the same word selects the line. Drag remains character selection; Alt+drag is rectangular. Shift+right-click, Apps and Shift+F10 open the menu. Shift bypasses application mouse reporting for local selection.
+Choose **Configuration → Settings → Terminal** for selection, full-screen scrolling and bell behavior; choose **Mouse** for auto-copy, right-click and middle-click. Windows font scaling uses Ctrl+plus/minus/0; wheel/touchpad gestures only scroll. Legacy mouse zoom stays disabled with an explanation. These choices save immediately, including on Cancel. New preferences use single-click word and right-click Paste; existing choices are preserved. In Single-click word mode, release selects a word/string and double-click selects its logical line. In Double-click word mode, a single click clears, the first double-click selects a word and a later double-click of the same word selects the line. Drag remains character selection; Alt+drag is rectangular. Shift+right-click, Apps and Shift+F10 open the menu. Shift bypasses application mouse reporting for local selection.
 
 Full-screen Fast scroll uses four steps per wheel notch; Pages sends Page Up/Down. Ordinary shell history uses native scrolling; built-in Codex uses Standard. Logical-line recovery in full-screen redraws is conservative: full terminal edge, non-whitespace continuation and matching attributes; visible pane borders limit selection to that pane’s physical row. Borderless same-style panes and full-width hard lines can be ambiguous. See the [interaction review](docs/UX-COMPATIBILITY.en.md).

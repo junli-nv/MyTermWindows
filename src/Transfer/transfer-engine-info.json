@@ -1,0 +1,9 @@
+{
+    "upstream":  "https://github.com/trzsz/trzsz-go",
+    "version":  "v1.2.1",
+    "go":  "go1.27.4",
+    "mode":  "stream filter; no nested PTY",
+    "sha256":  "7717262226cb213731996749b012e0e68f74f005efb371a9fd15de9e6284d94a",
+    "sourceSha256":  "50f7e72c312714c5e402754e8bf49f2e1c26f44518cf52d686172c51ba316b2f",
+    "moduleLockSha256":  "1a1bc26e4f1d146f12f61c7ce7326447e12bcce47a8e0acb8ebc2924b3293b6d"
+}

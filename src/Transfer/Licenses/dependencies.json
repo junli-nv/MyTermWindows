@@ -174,5 +174,11 @@
       "golang.org_x_text_x_text_v0.44.0_LICENSE",
       "golang.org_x_text_x_text_v0.44.0_PATENTS"
     ]
+  },
+  "github.com/trzsz/trzsz-go": {
+    "version": "v1.2.1",
+    "licenses": [
+      "github.com_trzsz_trzsz-go_v1.2.1_LICENSE"
+    ]
   }
 }

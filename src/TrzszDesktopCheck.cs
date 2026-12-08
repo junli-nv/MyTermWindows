@@ -24,9 +24,20 @@ internal static class TrzszDesktopCheck
             async Task Hash(string path){await Wait(()=>{try{return Task.FromResult(File.Exists(path)&&SHA256.HashData(File.ReadAllBytes(path)).SequenceEqual(SHA256.HashData(payload)));}catch(IOException){return Task.FromResult(false);}},"complete transferred binary SHA256 missing");}
             string Q(string value)=>"\""+value+"\"";
             try{
-                DesktopInput.Trace=s=>File.AppendAllText(Path.Combine(AppContext.BaseDirectory,"trzsz-ui-trace.txt"),s+"\n");DesktopInput.RequireDesktop();await DesktopInput.Activate(owner);await Wait(()=>Task.FromResult(auth.IsAuthenticated&&pane.Running),"authentication");DesktopInput.AllowTransferHelper(pane.ProcessIdForCheck);
+                DesktopInput.Trace=s=>File.AppendAllText(Path.Combine(AppContext.BaseDirectory,"trzsz-ui-trace.txt"),s+"\n");DesktopInput.RequireDesktop();await DesktopInput.Activate(owner);await Wait(()=>Task.FromResult(auth.IsAuthenticated&&pane.Running),"authentication");DesktopInput.AllowTransferHelper(pane.TransferHelperProcessIdForCheck);
                 await Command("cd /d "+Q(uploads));await Command("set \"PATH="+Path.Combine(AppContext.BaseDirectory,"Transfer")+";%PATH%\"");
+                async Task InterruptTransfer(){
+                    var large=Path.Combine(root,"interrupted transfer.bin");const long length=128L*1024*1024;var chunk=new byte[1024*1024];using(var file=File.Create(large)){for(long n=0;n<length;n+=chunk.Length){RandomNumberGenerator.Fill(chunk);file.Write(chunk);}}
+                    var remote=Path.Combine(uploads,Path.GetFileName(large));var before=SettingsStore.Current;SettingsStore.Save(before with{WindowsClipboardShortcuts=false});
+                    try{
+                        await Command("trz -y -c no -B 64K");await Wait(()=>DesktopInput.TransferPicker(large),"interrupt fixture chooser did not open");await Wait(()=>{try{return Task.FromResult(File.Exists(remote)&&new FileInfo(remote).Length>0&&new FileInfo(remote).Length<length);}catch(IOException){return Task.FromResult(false);}},"actual interrupt fixture upload did not start");
+                        await DesktopInput.Activate(owner);await DesktopInput.Click(pane);await DesktopInput.Keys(0x11,0x43);await Wait(async()=>{string screen=await pane.ReadScreen();return screen.Contains("\nStopped")&&System.Text.RegularExpressions.Regex.IsMatch(screen,@">\s*\z");},"active transfer did not stop and return to the actual shell prompt");await Command("echo MYTERM_TRZSZ_INTERRUPT_OK");await Wait(async()=> (await pane.ReadScreen()).Split('\n').Any(line=>line.Trim()=="MYTERM_TRZSZ_INTERRUPT_OK"),"Ctrl+C did not cancel active transfer and restore shell input");
+                        check(File.Exists(remote)&&new FileInfo(remote).Length<length,label+" cancelled transfer retains a partial file without completing");check(true,label+" active trzsz transfer Ctrl+C cancels and returns to shell");
+                    }finally{SettingsStore.Save(before);try{File.Delete(large);}catch(IOException){}}
+                }
+                if(Environment.GetCommandLineArgs().Contains("--trzsz-interrupt-test")){await InterruptTransfer();await Command("exit");await Wait(()=>Task.FromResult(pane.Stopped),"SSH exit");return;}
                 if(!Environment.GetCommandLineArgs().Contains("--drop-ui-test")){
+                await InterruptTransfer();
                 // A real remote command must trigger the helper's visible Windows picker.
                 await Command("trz -y");await Wait(()=>DesktopInput.TransferPicker(source),"upload chooser did not open");await Hash(Path.Combine(uploads,Path.GetFileName(source)));await Wait(async()=> (await pane.ReadScreen()).Contains("Saved 1 file/directory"),"upload completion output");await Task.Delay(700);check(true,label+" actual native terminal trz upload picker and binary SHA256");
                 await Command("tsz -y "+Q(source));await Wait(()=>DesktopInput.TransferPicker(downloads),"download destination chooser did not open");await Hash(Path.Combine(downloads,Path.GetFileName(source)));await Task.Delay(700);check(true,label+" actual native terminal tsz destination picker and binary SHA256");

@@ -21,12 +21,15 @@ internal static class NativeTerminalAutomation
     internal static Task<string> Read(IntPtr hwnd,int maximum=1024*1024)=>Run(()=>((TextPattern)AutomationElement.FromHandle(hwnd).GetCurrentPattern(TextPattern.Pattern)).DocumentRange.GetText(maximum));
     // Use the public COM client API in a separate process. Legacy managed UIA
     // visible-range handles can fault in RawTextRange_GetText on this OS.
-    internal static async Task<string> ReadVisible(IntPtr hwnd)
+    internal static Task<string> ReadVisible(IntPtr hwnd)=>ReadVisibleCore(hwnd,false);
+    internal static async Task<string[]> ReadVisibleRows(IntPtr hwnd){var text=await ReadVisibleCore(hwnd,true);return (text.EndsWith('\x1e')?text[..^1]:text).Split('\x1e').Select(row=>row.TrimEnd(' ')).ToArray();}
+    private static async Task<string> ReadVisibleCore(IntPtr hwnd,bool rows)
     {
-        if(!Environment.GetCommandLineArgs().Contains("--smoke-test")||!Environment.GetCommandLineArgs().Contains("--interactive-ui"))throw new InvalidOperationException("Visible-range probe requires an isolated desktop test");
+        if(!Environment.GetCommandLineArgs().Contains("--ssh-integration")&&(!Environment.GetCommandLineArgs().Contains("--smoke-test")||!Environment.GetCommandLineArgs().Contains("--interactive-ui")))throw new InvalidOperationException("Visible-range probe requires an isolated desktop test");
         var result=Path.Combine(AppContext.BaseDirectory,"visible-query-"+Guid.NewGuid().ToString("N")+".txt");
         using var process=new System.Diagnostics.Process{StartInfo=new System.Diagnostics.ProcessStartInfo(Path.Combine(AppContext.BaseDirectory,"MyTerm.UiaProbe.exe")){UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true}};
         foreach(var arg in new[]{hwnd.ToInt64().ToString(),Environment.ProcessId.ToString(),result})process.StartInfo.ArgumentList.Add(arg);
+        if(rows)process.StartInfo.ArgumentList.Add("rows");
         try{process.Start();var error=process.StandardError.ReadToEndAsync();try{await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(12));}catch(TimeoutException){process.Kill(true);throw;}if(process.ExitCode!=0)throw new IOException("External COM visible-range client failed: "+process.ExitCode+" "+await error);return File.ReadAllText(result);}
         finally{if(File.Exists(result))File.Delete(result);}
     }

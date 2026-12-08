@@ -1,0 +1,5 @@
+Reproduced active synthetic upload cancellation failure before control-channel fix.
+Windows built-in sshd, native control, one private ConPTY and stream filter.
+FAIL System.Exception: direct: Ctrl+C did not cancel active transfer and restore shell input; native=true, initialized=True, ready=True, stopped=False, running=True, hwnd=True, size=984x641, cells=97x40, connectionCells=120x32, modes=7,1004,9001
+afef3162af87fbd24b60b8a2d87beb84b032e0af7638ee6d0bbd087db41532ca  baseline MyTerm.Windows.dll
+72d136b1975fccabf4c281aa0dde809928024d1f8a7a8a2bc87cbe20e0c1dab6  baseline Transfer/MyTerm.Trzsz.exe
