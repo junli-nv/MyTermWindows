@@ -55,6 +55,7 @@ public static class SshIntegrationChecks
             if(Environment.GetCommandLineArgs().Contains("--ssh-keyboard-test")){MainWindow.CheckSshKeyboard(alias,directory,Check,"direct");MainWindow.CheckSshKeyboard(alias with{JumpHost="gate-a,gate-b,gate-c"},directory,Check,"three-hop");Check(true,"focused SSH keyboard regression complete");return 0;}
             if(Environment.GetCommandLineArgs().Contains("--trzsz-ui-test")){TrzszDesktopCheck.Run(alias,directory,Check,"direct");TrzszDesktopCheck.Run(alias with{JumpHost="gate-a,gate-b,gate-c"},directory,Check,"three-hop");Check(true,"focused trzsz desktop regression complete");return 0;}
             var owner=new Window();
+            if(Environment.GetCommandLineArgs().Contains("--sftp-delete-test")){using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(40));using var sftp=SftpClient.Connect(alias,owner,timeout.Token).GetAwaiter().GetResult();var remote=sftp.RealPath(directory.Replace('\\','/'),timeout.Token).GetAwaiter().GetResult();SftpDeleteChecks.Run(sftp,directory,remote,Check,timeout.Token).GetAwaiter().GetResult();Check(true,"focused recursive deletion protocol regression complete");return 0;}
             void Echo(ServerProfile p,string name){EchoAuthenticated(p,name);}
             Echo(direct,"real key direct connection");
             Echo(alias,"real SSH config alias connection");
@@ -118,6 +119,7 @@ public static class SshIntegrationChecks
                 sftp.Download(destination,downloaded,(ulong)payload.Length,progress,ct).GetAwaiter().GetResult();Check(File.ReadAllBytes(downloaded).SequenceEqual(payload),"real SFTP binary upload/download hash round-trip");
                 var changed=payload.Concat(Encoding.UTF8.GetBytes("replace 中文")).ToArray();File.WriteAllBytes(source,changed);sftp.Upload(source,destination,progress,ct).GetAwaiter().GetResult();sftp.Download(destination,downloaded,(ulong)changed.Length,progress,ct).GetAwaiter().GetResult();Check(File.ReadAllBytes(downloaded).SequenceEqual(changed),"real SFTP atomic overwrite preserves complete replacement");
                 var renamed=SftpClient.Join(folder,"renamed.bin");sftp.Rename(destination,renamed,ct).GetAwaiter().GetResult();Check(sftp.Stat(renamed,ct).GetAwaiter().GetResult()!=null,"real SFTP rename");sftp.Delete(renamed,false,ct).GetAwaiter().GetResult();sftp.Delete(folder,true,ct).GetAwaiter().GetResult();Check(sftp.Stat(folder,ct).GetAwaiter().GetResult()==null,"real SFTP remove file and empty directory");
+                SftpDeleteChecks.Run(sftp,directory,remote,Check,ct).GetAwaiter().GetResult();
             }
             SshTransferChecks.Run(alias,owner,directory,Check).GetAwaiter().GetResult();
             McpExecution(alias,owner,Check).GetAwaiter().GetResult();

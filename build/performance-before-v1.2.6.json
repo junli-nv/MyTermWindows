@@ -1,0 +1,117 @@
+{
+  "passed": true,
+  "measurements": [
+    {
+      "launchToFirstConfirmedShellMs": 1974.515
+    },
+    {
+      "sessions": 1,
+      "processes": 3,
+      "appWorkingSetMiB": 156.6328125,
+      "appPrivateMiB": 74.40625,
+      "managedAllocatedMiB": 12.298622131347656,
+      "workingSetMiB": 170.22265625,
+      "privateMiB": 82.1796875
+    },
+    {
+      "sessions": 1,
+      "idleWallMs": 3003.0091,
+      "idleCpuMs": 1625,
+      "oneCoreCpuPercent": 54.11238112592115,
+      "idleManagedAllocationKiB": 496.2890625
+    },
+    {
+      "sessions": 5,
+      "processes": 11,
+      "appWorkingSetMiB": 215.2734375,
+      "appPrivateMiB": 112.21875,
+      "managedAllocatedMiB": 17.147872924804688,
+      "workingSetMiB": 279.42578125,
+      "privateMiB": 148.0703125
+    },
+    {
+      "sessions": 5,
+      "idleWallMs": 2995.6667,
+      "idleCpuMs": 1046.875,
+      "oneCoreCpuPercent": 34.94630395037526,
+      "idleManagedAllocationKiB": 1148.0703125
+    },
+    {
+      "sessions": 10,
+      "processes": 21,
+      "appWorkingSetMiB": 261.36328125,
+      "appPrivateMiB": 138.6484375,
+      "managedAllocatedMiB": 25.588760375976562,
+      "workingSetMiB": 389.58984375,
+      "privateMiB": 209.97265625
+    },
+    {
+      "sessions": 10,
+      "idleWallMs": 2994.7894,
+      "idleCpuMs": 15.625,
+      "oneCoreCpuPercent": 0.5217393685294092,
+      "idleManagedAllocationKiB": 1590.15625
+    },
+    {
+      "sessions": 20,
+      "processes": 41,
+      "appWorkingSetMiB": 359.18359375,
+      "appPrivateMiB": 206.15234375,
+      "managedAllocatedMiB": 52.77104187011719,
+      "workingSetMiB": 614.96875,
+      "privateMiB": 327.4765625
+    },
+    {
+      "sessions": 20,
+      "idleWallMs": 3002.7433,
+      "idleCpuMs": 15.625,
+      "oneCoreCpuPercent": 0.5203573797832916,
+      "idleManagedAllocationKiB": 2881.9375
+    },
+    {
+      "keyboardToConfirmedShellMs": [
+        297.8041,
+        290.9455,
+        294.8613,
+        294.4406,
+        295.1394
+      ],
+      "includesInputDriverWaitMs": 280,
+      "measurement": "SendInput plus accessibility-observed shell output; not photon latency"
+    },
+    {
+      "responseUnderBackgroundOutputMs": 302.5311
+    },
+    {
+      "sessions": 20,
+      "processes": 41,
+      "appWorkingSetMiB": 362.47265625,
+      "appPrivateMiB": 207.3125,
+      "managedAllocatedMiB": 72.87828063964844,
+      "workingSetMiB": 617.7421875,
+      "privateMiB": 319.1953125
+    },
+    {
+      "stage": "after closing 19 tabs",
+      "memory": {
+        "sessions": 1,
+        "processes": 3,
+        "appWorkingSetMiB": 368.203125,
+        "appPrivateMiB": 209.9453125,
+        "managedAllocatedMiB": 82.50823974609375,
+        "workingSetMiB": 380.65625,
+        "privateMiB": 214.0859375
+      }
+    },
+    {
+      "sessions": 1,
+      "idleWallMs": 3002.0354,
+      "idleCpuMs": 0,
+      "oneCoreCpuPercent": 0,
+      "idleManagedAllocationKiB": 560.546875
+    },
+    {
+      "ownedChildrenRemaining": []
+    }
+  ]
+}

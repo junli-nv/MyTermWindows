@@ -13,6 +13,9 @@ internal sealed class NativeTerminalExtensions
     private readonly IntPtr core;
     private readonly Microsoft.Terminal.Wpf.TerminalControl control;
     private static readonly HashSet<NativeTerminalExtensions> instances=[];
+    private static readonly System.Windows.Threading.DispatcherTimer maintenance=new(){Interval=TimeSpan.FromMilliseconds(120)};
+    static NativeTerminalExtensions(){maintenance.Tick+=(_,_)=>{foreach(var instance in instances)if(instance.control.IsVisible)instance.Refresh();};}
+    private static void Rebalance(){foreach(var instance in instances)instance.Configure();}
     private int configuredHistory=-1;
     private bool configuredBright;
     private string applied="";
@@ -29,7 +32,7 @@ internal sealed class NativeTerminalExtensions
     [DllImport("Microsoft.Terminal.Control.dll",CallingConvention=CallingConvention.StdCall)]private static extern int MyTermRefreshKeywords(IntPtr terminal);
     [DllImport("Microsoft.Terminal.Control.dll",CallingConvention=CallingConvention.StdCall,CharSet=CharSet.Unicode)]private static extern int MyTermFind(IntPtr terminal,string query,uint flags,out int count,out int current);
     [DllImport("Microsoft.Terminal.Control.dll",CallingConvention=CallingConvention.StdCall)]private static extern int MyTermConfigure(IntPtr terminal,int history,int brightBold);
-    private NativeTerminalExtensions(IntPtr core,Microsoft.Terminal.Wpf.TerminalControl control){this.core=core;this.control=control;instances.Add(this);}
+    private NativeTerminalExtensions(IntPtr core,Microsoft.Terminal.Wpf.TerminalControl control){this.core=core;this.control=control;instances.Add(this);Rebalance();maintenance.Start();}
     internal static NativeTerminalExtensions? Attach(Microsoft.Terminal.Wpf.TerminalControl control)
     {
         if(!Available)return null;
@@ -55,7 +58,7 @@ internal sealed class NativeTerminalExtensions
         if(settings.History.MemoryMiB>0){long rowBytes=256L+Math.Max(2,control.Columns)*16L;long share=(long)settings.History.MemoryMiB*1024*1024/Math.Max(1,instances.Count);lines=(int)Math.Clamp(Math.Min(lines,share/rowBytes-Math.Max(1,control.Rows)),0,32700);}
         if(lines!=configuredHistory||configuredBright!=settings.Appearance.BrightBold){Marshal.ThrowExceptionForHR(MyTermConfigure(core,lines,settings.Appearance.BrightBold?1:0));configuredHistory=lines;configuredBright=settings.Appearance.BrightBold;}
     }
-    internal void Detach()=>instances.Remove(this);
+    internal void Detach(){instances.Remove(this);Rebalance();if(instances.Count==0)maintenance.Stop();}
     internal void Refresh(){Configure();Marshal.ThrowExceptionForHR(MyTermRefreshKeywords(core));}
     internal (int Count,int Current) Find(string query,bool previous,bool sensitive,bool reset){Marshal.ThrowExceptionForHR(MyTermFind(core,query,(sensitive?1u:0)|(previous?2u:0)|(reset?4u:0),out int count,out int current));return(count,current);}
 }

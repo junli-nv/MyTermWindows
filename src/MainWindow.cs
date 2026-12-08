@@ -17,7 +17,7 @@ public sealed partial class MainWindow : Window
     private string? profileLoadError;
     private readonly Dictionary<Guid,SftpPanel> sftpPanels=[];
     private readonly List<CodexSshAssociation> codexAssociations=[];
-    private sealed class SessionTab { public Guid Id=Guid.NewGuid();public required TerminalPane Pane;public ServerProfile? Profile;public required string Title;public required Ellipse Dot;public required TextBlock Label;public required string Executable;public required string[] Arguments;public string? WorkingDirectory;public IReadOnlyDictionary<string,string>? LocalEnvironment;public CodexLaunchEnvironment? CodexEnvironment;public SshAuthentication? Authentication;public SshForwardManager? Forwarding;public CodexSshAssociation? Association;public string? CodexAction;public string Status="正在启动";public List<SessionTab> Splits=[];public SessionTab? ActiveSplit;public bool SplitColumns=true;public bool PaneClosed;public double[]? SplitWeights; }
+    private sealed class SessionTab { public Guid Id=Guid.NewGuid();public required TerminalPane Pane;public ServerProfile? Profile;public required string Title;public required Ellipse Dot;public required TextBlock Label;public required string Executable;public required string[] Arguments;public string? WorkingDirectory;public IReadOnlyDictionary<string,string>? LocalEnvironment;public CodexLaunchEnvironment? CodexEnvironment;public SshAuthentication? Authentication;public SshForwardManager? Forwarding;public CodexSshAssociation? Association;public string? CodexAction;public string Status="正在启动";public List<SessionTab> Splits=[];public SessionTab? ActiveSplit;public bool SplitColumns=true;public bool PaneClosed;public HashSet<string> SavedHistoryIds=[];public double[]? SplitWeights; }
     private SessionTab? Current=>tabs.SelectedItem is TabItem tab&&sessions.TryGetValue(tab,out var s)?s.ActiveSplit??s:null;
     public MainWindow(bool smoke=false,bool autoCheck=true)
     {
@@ -31,7 +31,7 @@ public sealed partial class MainWindow : Window
         newWslMenu.Click+=(_,_)=>OpenLocal(SettingsStore.Current with{LocalShell=LocalShell.Wsl});
         newCygwinMenu.Click+=(_,_)=>OpenCygwin();
         settingsButton.Click+=(_,_)=>OpenSettings();
-        codexExecutionMenu.Click+=(_,_)=>OpenCodexExecution();codexExecutionButton.Click+=(_,_)=>OpenCodexExecution();closeSftpButton.Click+=(_,_)=>HideSftp();
+        codexExecutionMenu.Click+=(_,_)=>OpenCodexExecution();codexExecutionButton.Click+=(_,_)=>OpenCodexExecution();closeSftpButton.Click+=(_,_)=>CloseSftp();
         codexSettingsMenu.Click+=(_,_)=>OpenCodexSettings();
         toggleToolbarMenu.Click+=(_,_)=>{try{SettingsStore.Save(SettingsStore.Current with{ShowToolbar=toggleToolbarMenu.IsChecked});}catch(Exception ex){ApplyChromePreferences();AppDialog.Show(this,ex.Message,"无法保存工具栏设置");}};
         toggleStatusbarMenu.Click+=(_,_)=>statusbar.Visibility=toggleStatusbarMenu.IsChecked?Visibility.Visible:Visibility.Collapsed;
@@ -112,6 +112,8 @@ public sealed partial class MainWindow : Window
         var tabMenu=new ContextMenu();
         AddMenu(tabMenu,"重命名标签页…",()=>RenameTab(tab));
         AddMenu(tabMenu,"复制会话",()=>DuplicateSession(tab));
+        AddMenu(tabMenu,"会话历史…",()=>OpenSessionHistory(tab)).Name="tabSessionHistory";
+        AddMenu(tabMenu,"会话配置…",()=>OpenSessionConfiguration(tab)).Name="tabSessionConfiguration";
         AddMenu(tabMenu,"标签左移",()=>MoveTab(tab,tabs.Items.IndexOf(tab)-1));AddMenu(tabMenu,"标签右移",()=>MoveTab(tab,tabs.Items.IndexOf(tab)+1));
         tabMenu.Items.Add(new Separator());AddMenu(tabMenu,"关闭标签页 · Ctrl+Shift+W",()=>CloseTab(tab));
         var closeOthers=new MenuItem{Header="关闭其他标签页"};closeOthers.Click+=(_,_)=>CloseOtherTabs(tab);tabMenu.Items.Add(closeOthers);
@@ -175,6 +177,8 @@ public sealed partial class MainWindow : Window
     }
     private bool fullscreen;private WindowState previousState;
     private void ToggleFullscreen(){if(!fullscreen){previousState=WindowState;WindowState=WindowState.Normal;WindowStyle=WindowStyle.None;WindowState=WindowState.Maximized;}else{WindowState=WindowState.Normal;WindowStyle=WindowStyle.SingleBorderWindow;WindowState=previousState;}fullscreen=!fullscreen;}
+    private void OpenSessionHistory(TabItem tab){if(!sessions.TryGetValue(tab,out var root))return;var info=root.ActiveSplit??root;var ids=info.SavedHistoryIds.Concat(info.Pane.HistoryIds).ToHashSet();new SessionHistoryWindow(info.Title,info.Pane.ReadScreen,ids){Owner=this}.ShowDialog();}
+    private void OpenSessionConfiguration(TabItem tab){if(!sessions.TryGetValue(tab,out var root))return;var info=root.ActiveSplit??root;if(info.Profile!=null)EditProfile(profiles.FirstOrDefault(p=>p.Id==info.Profile.Id)??info.Profile,sessionEdit:true);else{tabs.SelectedItem=tab;if(info.CodexAction!=null||info.Association!=null)OpenCodexSettings();else OpenSettings();}}
     private void OpenSettings()=>new SettingsWindow{Owner=this}.ShowDialog();
     private void OpenForwarding(){if(Current?.Forwarding is {} forwarding)forwarding.Show();else AppDialog.Show(this,"请先打开 SSH 标签。","端口转发管理");}
     private DiagnosticReport CaptureDiagnostics()=>new(1,System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)??"unknown",System.Runtime.InteropServices.RuntimeInformation.OSDescription,Environment.Version.ToString(),NativeTerminalExtensions.Available,System.Diagnostics.Process.GetCurrentProcess().WorkingSet64,AllSessions.Count(),sftpPanels.Count,AllSessions.Select(s=>new DiagnosticTerminal(s.Pane.DiagnosticId,s.Association!=null||s.CodexAction!=null?"codex":s.Profile!=null?"ssh":"local",s.Pane.DiagnosticSnapshot())).ToArray(),DiagnosticLog.Current.Snapshot());
@@ -218,7 +222,7 @@ public sealed partial class MainWindow : Window
     private async void Reconnect()
     {
         if(tabs.SelectedItem is not TabItem tab||!sessions.ContainsKey(tab)||Current is not{} info||info.Profile==null||!info.Pane.Stopped)return;
-        try{var authentication=await SshAuthentication.Create(info.Profile,this);if(!sessions.ContainsKey(tab)||!AllSessions.Contains(info)){authentication.Dispose();return;}info.Pane.Dispose();terminalHost.Children.Remove(info.Pane);info.Forwarding?.Dispose();info.Authentication?.Dispose();info.Authentication=authentication;var args=authentication.Arguments(false);info.Dot.Fill=Brushes.Gray;info.Pane=CreatePane(tab,SshTools.Executable,args,info);terminalHost.Children.Add(info.Pane);ArrangePanes();info.Forwarding=new SshForwardManager(this,info.Profile);_=info.Forwarding.StartAfterLogin(authentication);UpdateWorkspace();}
+        try{var next=profiles.FirstOrDefault(p=>p.Id==info.Profile.Id)??info.Profile;var authentication=await SshAuthentication.Create(next,this);if(!sessions.ContainsKey(tab)||!AllSessions.Contains(info)){authentication.Dispose();return;}info.SavedHistoryIds.UnionWith(info.Pane.HistoryIds);if(sftpPanels.Remove(info.Id,out var oldFiles)){sftpHost.Children.Remove(oldFiles);oldFiles.Dispose();}foreach(var association in codexAssociations.Where(a=>a.Target.Id==info.Id).ToArray())association.Dispose();info.Profile=next with{};info.Pane.Dispose();terminalHost.Children.Remove(info.Pane);info.Forwarding?.Dispose();info.Authentication?.Dispose();info.Authentication=authentication;var args=authentication.Arguments(false);info.Dot.Fill=Brushes.Gray;info.Pane=CreatePane(tab,SshTools.Executable,args,info);terminalHost.Children.Add(info.Pane);ArrangePanes();info.Forwarding=new SshForwardManager(this,info.Profile);_=info.Forwarding.StartAfterLogin(authentication);UpdateWorkspace();}
         catch(Exception ex){AppDialog.Show(this,ex.Message,"无法重新连接");}
     }
     private void CloseTab(TabItem tab,bool confirm=true)
@@ -228,15 +232,15 @@ public sealed partial class MainWindow : Window
         foreach(var member in GroupSessions(info).Where(s=>!s.PaneClosed).ToArray()){DisposePane(member);member.PaneClosed=true;}
         sessions.Remove(tab);tabs.Items.Remove(tab);ArrangePanes();UpdateWorkspace();
     }
-    private async void EditProfile(ServerProfile? original)
+    private async void EditProfile(ServerProfile? original,bool sessionEdit=false)
     {
-        var dialog=new ProfileDialog(original){Owner=this};
+        var dialog=new ProfileDialog(original,allowConnect:!sessionEdit,sessionEdit:sessionEdit){Owner=this};
         if(dialog.ShowDialog()!=true)return;
         var candidate=profiles.ToList();
-        if(original==null)candidate.Add(dialog.Result!);else candidate[candidate.IndexOf(original)]=dialog.Result!;
+        int index=original==null?-1:candidate.FindIndex(p=>p.Id==original.Id);if(index<0)candidate.Add(dialog.Result!);else candidate[index]=dialog.Result!;
         if(!Commit(candidate))return;
         foreach(var info in AllSessions.Where(info=>!info.PaneClosed&&info.Profile?.Id==dialog.Result!.Id))info.Pane.ApplyAppearance(dialog.Result!);
-        try{if(dialog.ClearSavedPassword)SshCredentialStore.Default.DeleteProfile(dialog.Result!.Id);if(dialog.PasswordToSave.Length>0){var identity=await SshIdentity.Resolve(dialog.Result!);SshCredentialStore.Default.Save(identity.Scope(dialog.Result!)+":password",dialog.Result!.Id,dialog.Result.DisplayName,identity.User+"@"+identity.Host+":"+identity.Port,dialog.PasswordToSave);}}
+        try{await dialog.SaveHopCredentials();if(dialog.ClearSavedPassword)SshCredentialStore.Default.DeleteProfile(dialog.Result!.Id);if(dialog.PasswordToSave.Length>0){var identity=await SshIdentity.Resolve(dialog.Result!);SshCredentialStore.Default.Save(identity.Scope(dialog.Result!)+":password",dialog.Result!.Id,dialog.Result.DisplayName,identity.User+"@"+identity.Host+":"+identity.Port,dialog.PasswordToSave);}}
         catch(Exception ex){AppDialog.Show(this,"连接已保存，但密码保存失败："+ex.Message,"SSH 密码");}
         servers.SelectedItem=dialog.Result;if(dialog.ConnectRequested)Connect(dialog.Result!,dialog.SuppliedPassword);
     }

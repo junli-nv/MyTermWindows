@@ -1,4 +1,4 @@
-# MyTerm Windows 1.2.5 user guide
+# MyTerm Windows 1.2.6 user guide
 
 [简体中文](README.zh-CN.md) · [Developer guide](docs/DEVELOPMENT.en.md) · [Backlog](docs/BACKLOG.en.md)
 
@@ -13,6 +13,8 @@ Targets are Windows 10 22H2 / Windows 11 x64; current validation runs on Windows
 Close the application before replacing its complete program folder. Development scripts use `dist/MyTermWindows` and the **MyTerm Windows** desktop shortcut. User data is stored independently; updating does not migrate or clear preferences.
 
 ## Menus and preferences
+
+The compact native workbench uses a session tree, central terminal and resizable right SFTP pane, small consistent controls and themed selection states. The interface palette is separate from terminal color presets.
 
 Menus are **Configuration, Session, Edit, View, Help**. Configuration holds settings, SSH management, Codex configuration/grants and **Exit MyTerm**. Session holds new/edit/test/reconnect, imports/exports, SFTP, forwarding and Close current tab. Help contains Diagnostics and About.
 
@@ -37,7 +39,7 @@ Create a connection with host, user, port and authentication options. Blank user
 
 Save passwords in the connection editor or authentication prompt. MyTerm encrypts its own records with Windows DPAPI CurrentUser. Blank fields retain records; the clear option deletes on save. **Configuration → SSH → Password manager** reveals, updates or deletes records. Selection changes, deactivation and closing clear revealed text. OTPs, key passphrases and host-key confirmations are not automatically saved; native host-key verification remains enabled.
 
-**Configuration → SSH → Jump manager** stores independent jump hosts. Add and order them in the destination connection, including multiple hops. Library changes apply on the next connection. **Check connection / Test connection** authenticates the current route, including next-hop reachability for detailed chains, without executing a remote command. A probe does not replace interactive terminal acceptance.
+Expand **Jump chain / ProxyJump** in the SSH connection editor and click **Add hop…** to configure host, user, port, authentication and optional OpenSSH configuration for each level. Edit, reorder or remove levels directly. Saved jump hosts are optional via **Add from jump library**; the advanced alias path is an alternative, not an additional route. Hop passwords are staged in memory until the parent connection is saved, then encrypted separately; cancelling the parent writes none. Unsaved connection checks can use these in-memory hop passwords. Library metadata edits do not alter copied routes. **Configuration → SSH → Jump manager** remains available for reusable single hosts. **Check connection / Test connection** authenticates the current route, including next-hop reachability for detailed chains, without executing a remote command. A probe does not replace interactive terminal acceptance.
 
 For “private key permissions too open,” use **Configuration → SSH → SSH key manager → Check / Repair Permissions** to inspect/repair ownership and access for the current account. ACL metadata is backed up; key contents are unchanged and no automatic elevation occurs. App-owned imported key copies receive private permissions.
 
@@ -45,11 +47,15 @@ For “private key permissions too open,” use **Configuration → SSH → SSH 
 
 ## SFTP and trzsz
 
-Select an open SSH tab (or its active split pane), open **Session → SFTP file transfer** or the toolbar SFTP button, then Connect SFTP. Files appear in a resizable right sidebar, with the exact SSH title and endpoint always visible. Switching tabs switches the linked panel; local/Codex tabs show a placeholder. Sidebar selection alone never retargets SFTP. Each panel uses an independent SSH subsystem with the session’s saved route/credentials; additional authentication may be required. Hiding the panel keeps its connection/transfers; closing the SSH session disposes its panel.
+Select an open SSH tab (or its active split pane), open **Session → SFTP file transfer** or the toolbar SFTP button, then Connect SFTP. Files appear in a resizable right sidebar, with the exact SSH title and endpoint always visible. Switching tabs switches the linked panel; local/Codex tabs show a placeholder. Sidebar selection alone never retargets SFTP. Each panel uses an independent SSH subsystem with the session’s saved route/credentials; additional authentication may be required. Clicking the SFTP × closes and disconnects every cached SFTP panel. Busy operations require confirmation and are stopped on confirmation; SSH terminals continue running. Reopening creates a disconnected panel. Switching SSH tabs alone retains their independent SFTP connections; closing one SSH session disposes only its panel.
+
+Right-click the file list (or use **More actions…**) for upload/download, new folder, rename, delete, terminal directory and refresh. F2 renames, Delete removes and F5 refreshes. A right-click on an unselected row selects that row; a right-click on a selected row preserves the multiple selection.
+
+Deletion supports nonempty folder trees and permanently removes their contents after confirmation. Links are removed without walking their targets. Root deletion is refused; detected type/canonical-path changes stop the operation. Cancellation or failure can leave an already-deleted subset: there is no rollback, and refreshed results/counts should be checked. SFTP v3 cannot guarantee atomic protection against an adversary concurrently replacing paths.
 
 Browse directories; transfer files/trees in batches; create, rename and delete entries; inspect progress, stop and handle conflicts. Transfers use `.myterm-part-*` staging files plus metadata. Cancellation retains both; reconnect and select identical source/destination to resume. Do not change the source or remove staging/metadata. Existing bytes are validated. Upload commit prefers atomic replacement, with backup/rollback otherwise. Recursive transfers do not automatically follow links.
 
-SSH terminals bundle trzsz-go 1.2.2; install compatible `trz`/`tsz` remotely. Run remote `trz` to upload or `tsz file` to download. The SSH context menu also offers uploads. Keep an idle prompt first: the protocol clears unsubmitted input and starts remote trz. Ctrl+C cancels. Some jump/tmux arrangements require relay configuration. **ZMODEM is not supported.**
+SSH terminals bundle trzsz-go 1.2.1; install compatible `trz`/`tsz` remotely. Run remote `trz` to upload or `tsz file` to download. The SSH context menu also offers uploads. Keep an idle prompt first: the protocol clears unsubmitted input and starts remote trz. Ctrl+C cancels. Some jump/tmux arrangements require relay configuration. **ZMODEM is not supported.**
 
 
 Drag local files or folders from Explorer into the **SSH terminal content area**. Confirm that this session is at an idle shell prompt; trzsz then starts the remote upload into that shell’s current directory. Multiple files and recursive folders are supported, including spaces and Unicode names. Cancel leaves the remote shell unchanged and local sources are always retained. The same route works through SSH jump hosts. Remote `trz` must be installed and on PATH. Local/Codex terminals do not accept this upload drop. Only actual files/folders on local drive-letter paths are supported; virtual mail attachments/network paths are rejected. Select up to 1,000 items with at most 24,000 UTF-8 bytes of combined quoted paths per batch.
@@ -92,7 +98,7 @@ Drag tabs to reorder, use Ctrl+Shift+PageUp/PageDown, or select any session from
 
 Double-click a connection or press Enter to connect. Drag it onto a group heading/member to move it into that group; drop on **Drop here to remove from group** to ungroup it. The group manager remains available for creating/renaming/dissolving groups. Search, Favorites/Recently used filters and the extra Connect button have been removed; imported metadata is preserved. Codex access preselects the active SSH pane; live execution grants are available from Configuration and the toolbar. Native search supports previous/next, case sensitivity and Unicode across physical wraps.
 
-SFTP is linked per running SSH session, including separate right-side panels for duplicate connections. “Go to terminal directory” follows a valid OSC 7 file URI reported by the interactive shell; plain prompts are not parsed and no hidden pwd command is injected. Enable OSC 7 in the remote shell prompt or use the SFTP path bar. Reconnect retains the session’s profile snapshot, hops and proxy.
+SFTP is linked per running SSH session, including separate right-side panels for duplicate connections. “Go to terminal directory” follows a valid OSC 7 file URI reported by the interactive shell; plain prompts are not parsed and no hidden pwd command is injected. Enable OSC 7 in the remote shell prompt or use the SFTP path bar. Right-click a tab for **Session history** (its retained terminal output and scoped saved logs) or **Session configuration**. Opening history does not enable disk logging. Configuration saves apply to new connections and reconnect; the current SSH connection retains its original route. Reconnect reads the latest saved profile and resets its old SFTP connection.
 
 ## SSH groups and trzsz transfers
 
@@ -119,3 +125,8 @@ With terminal focus, Tab/Shift+Tab, navigation/editing keys, function keys and o
 ## Reporting problems
 
 Open **Help → Diagnostics** and start a new recording before reproducing the issue. Mark the problem time, stop and export the ZIP; attach it with expected/actual behavior and steps to reproduce. The package includes JSON and Chinese/English summaries. Recording is off by default, lasts at most 15 minutes and keeps the latest 5,000 events in memory; older-event loss is reported. It records dimensions, focus, scrolling, byte counts and MCP request/reply state, never terminal text, credentials, hostnames, paths or configuration files. Closing the diagnostic window keeps recording; exiting MyTerm clears it. Nothing is uploaded automatically. An empty/passing report is not proof that an intermittent failure is absent.
+
+
+## Resources with multiple tabs
+
+Idle panes stop polling output; active output uses bounded batches and reusable buffers. Closing tabs releases their native terminal windows immediately. The shared history-memory setting is an estimate for terminal buffers, not a total process-memory cap; Windows shells, SSH helpers and the WPF/runtime base also use memory. The portable package is Windows x64 and retains the standalone .NET/WPF runtime.

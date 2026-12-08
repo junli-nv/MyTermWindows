@@ -12,8 +12,10 @@ public sealed partial class MainWindow
         sftpDividerColumn.Width=new GridLength(5);
         RefreshSftpDock();
     }
-    private void HideSftp()
+    private void CloseSftp()
     {
+        if(sftpPanels.Values.Any(panel=>panel.IsBusy)&&AppDialog.Show(this,"关闭 SFTP 将停止所有文件操作并断开连接；已删除的内容无法恢复。SSH 终端保持运行。继续？","关闭 SFTP",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
+        foreach(var panel in sftpPanels.Values){sftpHost.Children.Remove(panel);panel.Dispose();}sftpPanels.Clear();
         sftpWidth=Math.Max(300,sftpColumn.ActualWidth);
         sftpDock.Visibility=sftpSplitter.Visibility=Visibility.Collapsed;
         sftpColumn.MinWidth=0;sftpColumn.Width=new GridLength(0);sftpDividerColumn.Width=new GridLength(0);

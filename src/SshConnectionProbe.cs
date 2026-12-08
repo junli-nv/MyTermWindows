@@ -7,10 +7,10 @@ namespace MyTerm.Windows;
 internal sealed record SshProbeResult(bool Success,bool Authenticated,bool Forwarded,string Diagnostic);
 internal static class SshConnectionProbe
 {
-    public static async Task<SshProbeResult> Run(ServerProfile profile,Window owner,CancellationToken token,string? destination=null,int destinationPort=22,string? password=null)
+    public static async Task<SshProbeResult> Run(ServerProfile profile,Window owner,CancellationToken token,string? destination=null,int destinationPort=22,string? password=null,IReadOnlyDictionary<Guid,string>? hopPasswords=null)
     {
         using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);timeout.CancelAfter(TimeSpan.FromSeconds(120));
-        using var authentication=await SshAuthentication.Create(profile with{Forwards=[],X11=X11Mode.Disabled},owner,password);timeout.Token.ThrowIfCancellationRequested();
+        using var authentication=await SshAuthentication.Create(profile with{Forwards=[],X11=X11Mode.Disabled},owner,password,hopPasswords);timeout.Token.ThrowIfCancellationRequested();
         var info=new ProcessStartInfo(SshTools.Executable){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true};
         foreach(var option in new[]{"-v","-o","ClearAllForwardings=yes"}.Concat(authentication.OptionsFor(false)).Concat(destination==null?new[]{"-N"}:new[]{"-W",(destination.Contains(':')?"["+destination.Trim('[',']')+"]":destination)+":"+destinationPort}).Concat(["--",profile.Host.Trim('[',']')]))info.ArgumentList.Add(option);
         foreach(var pair in authentication.Environment)info.Environment[pair.Key]=pair.Value;

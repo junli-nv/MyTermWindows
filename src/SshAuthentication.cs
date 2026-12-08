@@ -37,6 +37,7 @@ internal sealed class SshAuthentication : IDisposable
     private readonly SemaphoreSlim prompts=new(1,1);
     private readonly string scope;
     private string? initialPassword;
+    private readonly Dictionary<Guid,string> initialHopPasswords=[];
     public bool IsAuthenticated{get;private set;}
     public bool WaitingForInput{get;private set;}
     internal string ConnectionScope=>scope;
@@ -47,20 +48,20 @@ internal sealed class SshAuthentication : IDisposable
     private readonly Dictionary<string,(Guid Id,string Label,string Endpoint)> metadata=[];
     public Dictionary<string,string> Environment {get;}
     public string[] Options=>["-o","PermitLocalCommand=yes","-o","LocalCommand=call \"%%MYTERM_ASKPASS_HELPER%%\" --authenticated"];
-    public SshAuthentication(ServerProfile profile,SshIdentity identity,Window owner,SshCredentialStore? store=null,string? initialPassword=null)
+    public SshAuthentication(ServerProfile profile,SshIdentity identity,Window owner,SshCredentialStore? store=null,string? initialPassword=null,IReadOnlyDictionary<Guid,string>? hopPasswords=null)
     {
         this.profile=profile;this.identity=identity;this.owner=owner;this.store=store??SshCredentialStore.Default;scope=identity.Scope(profile);
         runtimeProfile=profile;
-        this.initialPassword=initialPassword;
+        this.initialPassword=initialPassword;if(hopPasswords!=null)foreach(var entry in hopPasswords)initialHopPasswords[entry.Key]=entry.Value;
         var helper=Path.Combine(AppContext.BaseDirectory,"MyTerm.Askpass.exe");
         if(!File.Exists(helper))throw new FileNotFoundException("缺少 SSH 认证辅助程序，请重新完整解压安装包。",helper);
         Environment=new(StringComparer.OrdinalIgnoreCase){{"SSH_ASKPASS",helper},{"SSH_ASKPASS_REQUIRE","force"},{"DISPLAY","myterm:0"},{"MYTERM_ASKPASS_PIPE",pipeName},{"MYTERM_ASKPASS_TOKEN",token},{"MYTERM_ASKPASS_HELPER",helper}};
         if(profile.X11!=X11Mode.Disabled&&profile.XDisplay.Length>0)Environment["DISPLAY"]=profile.XDisplay;
         _=Listen();
     }
-    public static async Task<SshAuthentication> Create(ServerProfile profile,Window owner,string? initialPassword=null)
+    public static async Task<SshAuthentication> Create(ServerProfile profile,Window owner,string? initialPassword=null,IReadOnlyDictionary<Guid,string>? hopPasswords=null)
     {
-        var identity=await SshIdentity.Resolve(profile);var authentication=new SshAuthentication(profile,identity,owner,initialPassword:initialPassword);
+        var identity=await SshIdentity.Resolve(profile);var authentication=new SshAuthentication(profile,identity,owner,initialPassword:initialPassword,hopPasswords:hopPasswords);
         try{await authentication.PrepareJumps();return authentication;}catch{authentication.Dispose();throw;}
     }
     public string[] OptionsFor(bool interactive)=>BuildOptions(interactive);
@@ -79,10 +80,10 @@ internal sealed class SshAuthentication : IDisposable
     {
         var namedRoute=profile.JumpHost.Length>0?profile.JumpHost:identity.Jump;
         if(profile.DetailedJumps.Count==0&&(profile.Proxy==SshNetworkProxy.None||namedRoute.Length==0||namedRoute=="none"))return;
-        var library=JumpLibrary.Load();var text=new StringBuilder();var aliases=new List<string>();
+        var text=new StringBuilder();var aliases=new List<string>();
         string Quote(string value)=>"\""+value.Replace('\\','/').Replace("\"","\\\"")+"\"";
         for(int i=0;i<profile.DetailedJumps.Count;i++){
-            var snapshot=profile.DetailedJumps[i];var hop=library.FirstOrDefault(item=>item.Id==snapshot.Id)??snapshot.ToProfile();
+            var snapshot=profile.DetailedJumps[i];var hop=snapshot.ToProfile();
             if(hop.DetailedJumps.Count>0||hop.JumpHost.Length>0)throw new ArgumentException("跳板机库中的单台主机不能再包含跳板路径。");
             var resolved=await SshIdentity.Resolve(hop);cancellation.Token.ThrowIfCancellationRequested();var alias="myterm-hop-"+profile.Id.ToString("N")+"-"+i;aliases.Add(alias);
             text.AppendLine("Host "+alias).AppendLine(" HostName "+Quote(resolved.Host.Trim('[',']'))).AppendLine(" User "+Quote(resolved.User)).AppendLine(" Port "+resolved.Port).AppendLine(" PermitLocalCommand no");
@@ -140,6 +141,7 @@ internal sealed class SshAuthentication : IDisposable
         if(password){
             lock(pending)pending.Remove(account);repeat=!attempted.Add(account);
             if(!repeat&&destination&&initialPassword!=null){var supplied=initialPassword;initialPassword=null;return supplied;}
+            if(!repeat&&matches.Length==1&&!PromptMatches(prompt,identity,profile.Host)&&initialHopPasswords.Remove(matches[0].Value.Profile.Id,out var suppliedHop))return suppliedHop;
             if(!repeat){var saved=store.Get(account);if(saved!=null)return saved;}
             else store.Delete(account);
         }
@@ -160,7 +162,7 @@ internal sealed class SshAuthentication : IDisposable
         lock(pending){foreach(var pair in pending){var detail=metadata.GetValueOrDefault(pair.Key,(Id:profile.Id,Label:profile.DisplayName,Endpoint:identity.User+"@"+identity.Host+":"+identity.Port));store.Save(pair.Key,detail.Id,detail.Label,detail.Endpoint,pair.Value);}pending.Clear();IsAuthenticated=true;}
     }
     private static bool PromptMatches(string prompt,SshIdentity identity,string original)=>new[]{identity.Host,original.Trim('[',']')}.Distinct().Any(host=>new[]{identity.User+"@"+host+"'s password:","("+identity.User+"@"+host+") Password:"}.Any(value=>string.Equals(value,prompt.Trim(),StringComparison.OrdinalIgnoreCase)));
-    public void Dispose(){if(cancellation.IsCancellationRequested)return;cancellation.Cancel();waiting?.Dispose();initialPassword=null;lock(pending)pending.Clear();if(configDirectory!=null){var config=Path.Combine(configDirectory,"ssh_config");try{File.Delete(config);Directory.Delete(configDirectory);}catch(IOException){ }catch(UnauthorizedAccessException){ }}}
+    public void Dispose(){if(cancellation.IsCancellationRequested)return;cancellation.Cancel();waiting?.Dispose();initialPassword=null;initialHopPasswords.Clear();lock(pending)pending.Clear();if(configDirectory!=null){var config=Path.Combine(configDirectory,"ssh_config");try{File.Delete(config);Directory.Delete(configDirectory);}catch(IOException){ }catch(UnauthorizedAccessException){ }}}
     internal sealed record AuthRequest(string Token,string? Prompt,string? Hint,bool Authenticated=false);
     internal sealed record AuthReply(string? Answer);
 }

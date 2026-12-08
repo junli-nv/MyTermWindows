@@ -14,7 +14,9 @@ internal sealed class SftpPanel : UserControl, IDisposable
     private readonly TextBlock status=new(){Text="点击连接 SFTP。使用与 SSH 相同的配置和已保存密码。",TextWrapping=TextWrapping.Wrap};
     private readonly ProgressBar progress=new(){Height=4,Minimum=0,Maximum=100,Margin=new Thickness(0,0,0,10)};
     private readonly Button connect=new(){Content="连接 SFTP"},cancel=new(){Content="停止",IsEnabled=false};
-    private readonly List<Button> actions=[];
+    private readonly List<Control> actions=[];
+    private readonly ContextMenu fileMenu=new();
+    private MenuItem downloadAction=null!,renameAction=null!,deleteAction=null!;
     private CancellationTokenSource? operation;
     private SftpClient? client;
     private string current=".";
@@ -30,19 +32,22 @@ internal sealed class SftpPanel : UserControl, IDisposable
         var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);root.Children.Add(top);
         var identity=new StackPanel{Margin=new Thickness(0,0,0,10)};top.Children.Add(identity);
         identity.Children.Add(new TextBlock{Text="SSH 标签",FontSize=11});identity.Children.Add(sessionHeading);identity.Children.Add(endpointHeading);
-        var connectActions=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,10)};top.Children.Add(connectActions);connectActions.Children.Add(connect);cancel.Margin=new Thickness(8,0,0,0);connectActions.Children.Add(cancel);
+        var connectActions=new WrapPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,10)};top.Children.Add(connectActions);connectActions.Children.Add(connect);cancel.Margin=new Thickness(8,0,0,0);connectActions.Children.Add(cancel);
         var path=new DockPanel{Margin=new Thickness(0,0,0,12)};top.Children.Add(path);
         var up=Action("上级",()=>Navigate(ParentPath(current)));DockPanel.SetDock(up,Dock.Left);path.Children.Add(up);
         var go=Action("前往",()=>Navigate(address.Text));go.Margin=new Thickness(8,0,0,0);DockPanel.SetDock(go,Dock.Right);path.Children.Add(go);address.Margin=new Thickness(8,0,0,0);path.Children.Add(address);
         address.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Enter){e.Handled=true;Navigate(address.Text);}};
-        var toolbar=new WrapPanel{Margin=new Thickness(0,0,0,14)};top.Children.Add(toolbar);
-        if(terminalDirectory!=null){var follow=Action("转到终端目录",RequestTerminalDirectory);follow.Name="terminalDirectoryButton";follow.Margin=new Thickness(0,0,8,5);toolbar.Children.Add(follow);}
-        foreach(var button in new[]{Action("上传文件…",Upload),Action("上传文件夹…",UploadDirectory),Action("下载 / 续传…",Download),Action("新建文件夹…",Mkdir),Action("重命名…",Rename),Action("删除…",Delete),Action("刷新",()=>Navigate(current))}){button.Margin=new Thickness(0,0,8,5);toolbar.Children.Add(button);}
+        Menu("上传文件…",Upload,"sftpUpload");Menu("上传文件夹…",UploadDirectory,"sftpUploadFolder");fileMenu.Items.Add(new Separator());
+        downloadAction=Menu("下载 / 续传…",Download,"sftpDownload");Menu("新建文件夹…",Mkdir,"sftpNewFolder");renameAction=Menu("重命名…",Rename,"sftpRename");renameAction.InputGestureText="F2";deleteAction=Menu("删除…",Delete,"sftpDelete");deleteAction.InputGestureText="Del";fileMenu.Items.Add(new Separator());
+        if(terminalDirectory!=null)Menu("转到终端目录",RequestTerminalDirectory,"terminalDirectoryButton");Menu("刷新",()=>Navigate(current),"sftpRefresh").InputGestureText="F5";
+        files.ContextMenu=fileMenu;files.ContextMenuOpening+=(_,_)=>{fileMenu.PlacementTarget=files;fileMenu.Placement=System.Windows.Controls.Primitives.PlacementMode.MousePoint;};fileMenu.Opened+=(_,_)=>UpdateActions();files.SelectionChanged+=(_,_)=>UpdateActions();
+        files.PreviewMouseRightButtonDown+=(_,e)=>{if(ItemsControl.ContainerFromElement(files,e.OriginalSource as DependencyObject) is ListViewItem row){if(!row.IsSelected){files.SelectedItems.Clear();row.IsSelected=true;}}else files.SelectedItems.Clear();};
+        var more=new Button{Name="sftpMore",Content="更多操作…",Margin=new Thickness(8,0,0,0)};connectActions.Children.Add(more);more.Click+=(_,_)=>{UpdateActions();fileMenu.PlacementTarget=more;fileMenu.Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom;fileMenu.IsOpen=true;};
         var footer=new StackPanel{Margin=new Thickness(0,12,0,0)};DockPanel.SetDock(footer,Dock.Bottom);root.Children.Add(footer);footer.Children.Add(progress);footer.Children.Add(status);
         var columns=new GridView();columns.Columns.Add(new GridViewColumn{Header="名称",Width=180,DisplayMemberBinding=new System.Windows.Data.Binding(nameof(RemoteFile.Name))});columns.Columns.Add(new GridViewColumn{Header="类型",Width=65,DisplayMemberBinding=new System.Windows.Data.Binding(nameof(RemoteFile.Kind))});columns.Columns.Add(new GridViewColumn{Header="大小（字节）",Width=100,DisplayMemberBinding=new System.Windows.Data.Binding(nameof(RemoteFile.SizeText))});columns.Columns.Add(new GridViewColumn{Header="修改时间",Width=145,DisplayMemberBinding=new System.Windows.Data.Binding(nameof(RemoteFile.ModifiedText))});files.View=columns;
-        var border=new Border{Child=files,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(6)};border.SetResourceReference(Border.BorderBrushProperty,"BorderBrush");border.SetResourceReference(Border.BackgroundProperty,"SurfaceBrush");root.Children.Add(border);
+        var border=new Border{Child=files,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(3)};border.SetResourceReference(Border.BorderBrushProperty,"BorderBrush");border.SetResourceReference(Border.BackgroundProperty,"SurfaceBrush");root.Children.Add(border);
         files.MouseDoubleClick+=(_,_)=>{if(files.SelectedItem is RemoteFile entry&&(entry.IsDirectory||entry.IsLink))Navigate(SftpClient.Join(current,entry.Name));};
-        files.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.F5){Navigate(current);e.Handled=true;}else if(e.Key==Key.Back){Navigate(ParentPath(current));e.Handled=true;}};
+        files.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.F5){Navigate(current);e.Handled=true;}else if(e.Key==Key.Back){Navigate(ParentPath(current));e.Handled=true;}else if(e.Key==Key.Delete){Delete();e.Handled=true;}else if(e.Key==Key.F2){Rename();e.Handled=true;}};
         connect.Name="sftpConnect";address.Name="sftpAddress";files.Name="sftpFiles";
         connect.Click+=(_,_)=>{if(client!=null){client.Dispose();client=null;status.Text="SFTP 已断开，SSH 终端保持运行。";UpdateActions();return;}Run(async ct=>{client=await SftpClient.Connect(this.profile,OwnerWindow,ct);await Load(await GetTerminalDirectory()??address.Text,ct);});};
         cancel.Click+=(_,_)=>{operation?.Cancel();client?.Dispose();client=null;};
@@ -53,21 +58,26 @@ internal sealed class SftpPanel : UserControl, IDisposable
     private Window OwnerWindow=>Window.GetWindow(this)??throw new InvalidOperationException("SFTP panel is not attached to a window");
     internal string SessionTitle {get=>sessionHeading.Text;set{sessionHeading.Text=value;sessionHeading.ToolTip=value;}}
     internal string Endpoint=>profile.Endpoint;
-    public void Dispose(){if(closed)return;closed=true;operation?.Cancel();client?.Dispose();client=null;}
+    internal int? ConnectionProcessForCheck=>client?.ProcessIdForCheck;
+    internal bool IsBusy=>operation!=null;
+    internal bool IsDisposedForCheck=>closed;
+    internal ContextMenu FileMenuForCheck=>fileMenu;
+    public void Dispose(){if(closed)return;closed=true;fileMenu.IsOpen=false;operation?.Cancel();client?.Dispose();client=null;}
     private async Task<string?> GetTerminalDirectory(){var path=terminalDirectory==null?null:await terminalDirectory();return path!=null&&path.StartsWith('/')&&!path.Any(char.IsControl)?path:null;}
     public async void RequestTerminalDirectory(){
         if(operation!=null||closed)return;
         try{var path=await GetTerminalDirectory();if(path==null){status.Text="终端尚未报告目录；Shell 需支持 OSC 7，可使用路径栏手动导航。";return;}if(client==null){address.Text=path;return;}Navigate(path);}
         catch(Exception ex){status.Text=ex.Message;}
     }
+    private MenuItem Menu(string title,Action action,string name){var item=new MenuItem{Header=title,Name=name};item.Click+=(_,_)=>action();actions.Add(item);fileMenu.Items.Add(item);return item;}
     private Button Action(string title,Action action){var button=new Button{Content=title};button.Click+=(_,_)=>action();actions.Add(button);return button;}
-    private void UpdateActions(){bool busy=operation!=null;connect.Content=client==null?"连接 SFTP":"断开 SFTP";connect.IsEnabled=!busy;cancel.IsEnabled=busy;foreach(var action in actions)action.IsEnabled=!busy&&(client!=null||action.Name=="terminalDirectoryButton");address.IsEnabled=!busy;files.IsEnabled=client!=null;}
-    private async void Run(Func<CancellationToken,Task> action)
+    private void UpdateActions(){bool busy=operation!=null;connect.Content=client==null?"连接 SFTP":"断开 SFTP";connect.IsEnabled=!busy;cancel.IsEnabled=busy;foreach(var action in actions)action.IsEnabled=!busy&&(client!=null||action.Name=="terminalDirectoryButton");address.IsEnabled=!busy;files.IsEnabled=client!=null;downloadAction.IsEnabled&=files.SelectedItems.Count>0;renameAction.IsEnabled&=files.SelectedItems.Count==1;deleteAction.IsEnabled&=files.SelectedItems.Count>0;}
+    private async void Run(Func<CancellationToken,Task> action,bool deleting=false)
     {
         if(operation!=null||closed)return;operation=new();transferItems=0;overwriteAll=null;UpdateActions();progress.IsIndeterminate=true;status.Text="正在处理…";
         try{await action(operation.Token);if(!closed)status.Text="完成 · "+current;}
-        catch(OperationCanceledException){address.Text=current;status.Text="已停止；可重新连接 SFTP。临时文件已保留；重新选择相同源和目标可续传。SSH 终端保持运行。";}
-        catch(Exception ex){address.Text=current;status.Text=ex.Message;if(ex is IOException and not SftpException and not SftpTransferException||ex is SftpException protocol&&protocol.Code is 5 or 6 or 7){client?.Dispose();client=null;}}
+        catch(OperationCanceledException){address.Text=current;status.Text=deleting?"删除已停止；已删除的项目无法恢复。重新连接并刷新后查看剩余内容。":"已停止；可重新连接 SFTP。临时文件已保留；重新选择相同源和目标可续传。SSH 终端保持运行。";}
+        catch(Exception ex){address.Text=current;if(ex is SftpDeleteException deletion)L10n.SetUserText(status,"删除未全部完成：已删除 {0} / {1} 项。{2}",deletion.Completed,deletion.Total,deletion.Message);else status.Text=ex.Message;var cause=ex is SftpDeleteException?ex.InnerException!:ex;if(cause is IOException and not SftpException and not SftpTransferException||cause is SftpException protocol&&protocol.Code is 5 or 6 or 7){client?.Dispose();client=null;}}
         finally{operation.Dispose();operation=null;progress.IsIndeterminate=false;progress.Value=0;UpdateActions();}
     }
     // Keep the last complete listing while awaiting the server. Commit the path
@@ -110,5 +120,15 @@ internal sealed class SftpPanel : UserControl, IDisposable
     }
     private void Mkdir(){var dialog=new RenameTabWindow("新建文件夹","新建文件夹","文件夹名称"){Owner=OwnerWindow};if(dialog.ShowDialog()==true)Run(async ct=>{await client!.Mkdir(SftpClient.Join(current,dialog.TabTitle),ct);await Load(current,ct);});}
     private void Rename(){if(files.SelectedItem is not RemoteFile entry)return;var dialog=new RenameTabWindow(entry.Name,"重命名远端文件","名称"){Owner=OwnerWindow};if(dialog.ShowDialog()==true)Run(async ct=>{await client!.Rename(SftpClient.Join(current,entry.Name),SftpClient.Join(current,dialog.TabTitle),ct);await Load(current,ct);});}
-    private void Delete(){var selected=files.SelectedItems.Cast<RemoteFile>().ToArray();if(selected.Length==0||AppDialog.Show(OwnerWindow,"删除选中的 "+selected.Length+" 个远端项目？文件夹必须为空。","删除远端文件",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;Run(async ct=>{foreach(var entry in selected)await client!.Delete(SftpClient.Join(current,entry.Name),entry.IsDirectory,ct);await Load(current,ct);});}
+    private void Delete(){
+        if(operation!=null||client==null||closed)return;var selected=files.SelectedItems.Cast<RemoteFile>().ToArray();if(selected.Length==0)return;
+        string parent=current;var paths=selected.Select(entry=>SftpClient.Join(parent,entry.Name)).ToArray();
+        var warning=string.Format(L10n.T("删除选中的 {0} 个远端项目？文件夹及其全部内容将被永久删除，无法撤销。符号链接只删除链接本身。"),selected.Length)+"\n\n"+profile.Endpoint+"\n"+string.Join("\n",selected.Take(8).Select(p=>p.Name))+(selected.Length>8?"\n…":"");
+        if(AppDialog.Show(OwnerWindow,warning,"删除远端文件",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
+        Run(async ct=>{
+            var active=client!;var reporter=new Progress<SftpDeleteProgress>(p=>{if(closed||operation==null||operation.Token!=ct)return;progress.IsIndeterminate=p.Scanning;if(!p.Scanning){progress.Value=p.Total==0?0:100d*p.Completed/p.Total;L10n.SetUserText(status,"正在删除 {0} / {1} 项…",p.Completed,p.Total);}else status.Text="正在扫描待删除项目…";});
+            try{await active.DeleteTrees(paths,reporter,ct);}catch{if(!ct.IsCancellationRequested&&!closed)try{await Load(parent,ct);}catch{}throw;}
+            await Load(parent,ct);
+        },deleting:true);
+    }
 }

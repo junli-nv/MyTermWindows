@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Buffers;
+using System.Windows.Interop;
 using System.IO;
 using System.Text;
 using System.Text.Json;
@@ -22,7 +24,8 @@ public sealed class TerminalPane : Grid,IDisposable
     private readonly SemaphoreSlim slots=new(128,128),searchGate=new(1,1);
     private readonly CancellationTokenSource cancellation=new();
     private readonly System.Threading.Channels.Channel<string> input=System.Threading.Channels.Channel.CreateBounded<string>(8192);
-    private int queuedInputCharacters;
+    private int queuedInputCharacters,outputWakeQueued;
+    private string appliedNativeTheme="",appliedCursor="";
     private readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(16)},searchTimer=new(){Interval=TimeSpan.FromMilliseconds(160)};
     private readonly Decoder decoder=Encoding.UTF8.GetDecoder();
     private readonly string executable,workingDirectory;
@@ -38,6 +41,8 @@ public sealed class TerminalPane : Grid,IDisposable
     private NativeTerminalExtensions? extensions;
     private ServerProfile? appearanceProfile;
     private SessionHistory? history;
+    private readonly HashSet<string> historyIds=[];
+    internal IReadOnlySet<string> HistoryIds=>historyIds;
     private HistoryPreferences? historyPreferences;
     private ScrollBar? scrollbar;
     private ContextMenu? openMenu;
@@ -51,7 +56,7 @@ public sealed class TerminalPane : Grid,IDisposable
     private readonly Border paneHeader=new(){Visibility=Visibility.Collapsed,Padding=new Thickness(8,2,4,2),BorderThickness=new Thickness(0,0,0,1)};
     private readonly TextBlock paneTitle=new(){VerticalAlignment=VerticalAlignment.Center};
     private readonly Border findBar=new(){Visibility=Visibility.Collapsed,Padding=new Thickness(8),BorderThickness=new Thickness(0,0,0,1)};
-    private readonly TextBox findQuery=new(){Width=250,MaxLength=1024,Margin=new Thickness(0,0,6,0)};
+    private readonly TextBox findQuery=new(){Name="terminalFindQuery",Width=250,MaxLength=1024,Margin=new Thickness(0,0,6,0)};
     private readonly CheckBox findCase=new(){Content="区分大小写",VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(4,0,8,0)};
     private readonly TextBlock findResult=new(){VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(8,0,0,0)};
     private TextPatternRange? lastMatch;
@@ -91,7 +96,7 @@ public sealed class TerminalPane : Grid,IDisposable
         UiTheme.Changed+=ApplySettings;
         Loaded+=(_,_)=>{if(initialized||disposed)return;initialized=true;try{hwnd=NativeTerminalAutomation.Handle(terminal);scrollbar=FindChild<ScrollBar>(terminal);nativeInput=new(hwnd,HandleNativeMessage,()=>openMenu?.IsOpen==true&&PresentationSource.FromVisual(openMenu) is System.Windows.Interop.HwndSource popup?popup.Handle:IntPtr.Zero,FocusTerminal);extensions=NativeTerminalExtensions.Attach(terminal);ready=true;if(remote)nativeDrop=new(hwnd,()=>IsVisible&&IsEnabled&&Running&&!disposed&&!stopped&&!uploadPending,paths=>Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,()=>UploadTrzszPaths(paths)));ApplySettings();StartupSnapshot=(Palette()["background"],fontSize);terminal.Connection=connection;}catch(Exception e){FailInitialization(e);}};
         IsVisibleChanged+=(_,_)=>{if(IsVisible)FocusTerminal();};
-        session.Output+=bytes=>{try{slots.Wait(cancellation.Token);pending.Enqueue(bytes);}catch(OperationCanceledException){}};
+        session.Output+=bytes=>{try{slots.Wait(cancellation.Token);pending.Enqueue(bytes);WakeOutput();}catch(OperationCanceledException){}};
         session.Exited+=code=>{input.Writer.TryComplete();if(!disposed)Dispatcher.BeginInvoke(()=>{if(disposed)return;pendingExit=code;FinishExit();});};
         timer.Tick+=(_,_)=>Flush();
         _=Task.Run(async()=>{try{while(await input.Reader.WaitToReadAsync(cancellation.Token)){var batch=new StringBuilder();while(input.Reader.TryPeek(out var next)&&(batch.Length==0||batch.Length+next.Length<=65536)&&input.Reader.TryRead(out var text))batch.Append(text);if(!session.IsRunning)break;await session.WriteAsync(batch.ToString(),cancellation.Token);Interlocked.Add(ref queuedInputCharacters,-batch.Length);}}catch(Exception e)when(e is OperationCanceledException or ObjectDisposedException or System.Threading.Channels.ChannelClosedException){}catch(Exception e){if(!disposed)_=Dispatcher.BeginInvoke(()=>status(e.Message));}});
@@ -99,7 +104,7 @@ public sealed class TerminalPane : Grid,IDisposable
     private void Start()
     {
         if(disposed||session.IsRunning||stopped)return;
-        try{ApplySettings();var launch=remote?TrzszSupport.Wrap(executable,arguments):(executable,arguments);session.Start(launch.Item1,launch.Item2,workingDirectory,environment,Math.Max(2,terminal.Columns),Math.Max(1,terminal.Rows));timer.Start();status("会话运行中 · 选中即复制 · 中键粘贴 · 右键菜单");RecordDiagnostic(DiagnosticEvent.SessionStarted);Started?.Invoke();}
+        try{ApplySettings();var launch=remote?TrzszSupport.Wrap(executable,arguments):(executable,arguments);session.Start(launch.Item1,launch.Item2,workingDirectory,environment,Math.Max(2,terminal.Columns),Math.Max(1,terminal.Rows));status("会话运行中 · 选中即复制 · 中键粘贴 · 右键菜单");RecordDiagnostic(DiagnosticEvent.SessionStarted);Started?.Invoke();}
         catch(Exception e){FailInitialization(e);}
     }
     private void FailInitialization(Exception error){stopped=true;InitializationError=error.ToString();status("终端初始化失败："+error.Message);var note=new TextBlock{Text=L10n.T("终端初始化失败：")+error.Message,Margin=new Thickness(20),TextWrapping=TextWrapping.Wrap};note.SetResourceReference(TextBlock.ForegroundProperty,"TextBrush");SetRow(note,1);Children.Add(note);ProcessExited?.Invoke(-1);}
@@ -112,21 +117,46 @@ public sealed class TerminalPane : Grid,IDisposable
         string family=appearanceProfile?.TabFontFamily.Length>0?appearanceProfile.TabFontFamily:settings.FontFamily;
         static uint ColorRef(string value){var c=(Color)ColorConverter.ConvertFromString(value);return (uint)(c.R|(c.G<<8)|(c.B<<16));}
         string[] ansi=["black","red","green","yellow","blue","magenta","cyan","white","brightBlack","brightRed","brightGreen","brightYellow","brightBlue","brightMagenta","brightCyan","brightWhite"];
+        string themeKey=family+"|"+fontSize+"|"+settings.CursorStyle+"|"+string.Join("|",palette.OrderBy(p=>p.Key).Select(p=>p.Key+"="+p.Value));
+        if(themeKey!=appliedNativeTheme){
         terminal.SetTheme(new Microsoft.Terminal.Wpf.TerminalTheme{DefaultBackground=ColorRef(palette["background"]),DefaultForeground=ColorRef(palette["foreground"]),DefaultSelectionBackground=ColorRef(palette["selectionBackground"]),CursorStyle=settings.CursorStyle switch{TerminalCursor.Bar=>CursorStyle.BlinkingBar,TerminalCursor.Underline=>CursorStyle.BlinkingUnderline,_=>CursorStyle.BlinkingBlock},ColorTable=ansi.Select((name,index)=>ColorRef(palette.TryGetValue(name,out var value)?value:palette[ansi[index%8]])).ToArray()},family,(short)fontSize,((SolidColorBrush)Background).Color);
+            appliedNativeTheme=themeKey;
+        }
         extensions?.Apply(settings.Highlighting,remote);
         extensions?.Configure();
-        connection.Output("\x1b]12;"+palette["cursor"]+"\x07\x1b[?12"+(settings.CursorBlink?"h":"l"));
+        string cursor="\x1b]12;"+palette["cursor"]+"\x07\x1b[?12"+(settings.CursorBlink?"h":"l");if(cursor!=appliedCursor){connection.Output(cursor);appliedCursor=cursor;}
         if(scrollbar!=null)scrollbar.Visibility=settings.ShowScrollbar?Visibility.Visible:Visibility.Collapsed;
         bool logEnabled=!stopped&&(logging==SessionLogging.Always||logging==SessionLogging.FollowGlobal&&settings.History.Enabled);
         if(!logEnabled||historyPreferences!=settings.History){history?.Dispose();history=null;}
-        if(logEnabled&&history==null){historyPreferences=settings.History;history=new(settings.History,message=>{if(!disposed)Dispatcher.BeginInvoke(()=>status(message));});}
+        if(logEnabled&&history==null){historyPreferences=settings.History;history=new(settings.History,message=>{if(!disposed)Dispatcher.BeginInvoke(()=>status(message));});historyIds.Add(history.Id);}
     }
     public void ApplyAppearance(ServerProfile profile){appearanceProfile=profile with{};ApplySettings();}
+    private void WakeOutput()
+    {
+        if(disposed||Interlocked.Exchange(ref outputWakeQueued,1)!=0)return;
+        _=Dispatcher.BeginInvoke(DispatcherPriority.Background,()=>{if(!disposed)timer.Start();});
+    }
+    private void ParkOutput()
+    {
+        if(!pending.IsEmpty)return;timer.Stop();Interlocked.Exchange(ref outputWakeQueued,0);
+        // A producer may have queued data while the previous wake was still owned.
+        if(!pending.IsEmpty&&!disposed)WakeOutput();
+    }
     private void Flush()
     {
-        if(disposed||!ready)return;using var batch=new MemoryStream();while(batch.Length<65536&&pending.TryDequeue(out var bytes)){batch.Write(bytes);slots.Release();}
-        if(batch.Length==0){extensions?.Refresh();FinishExit();return;}var data=batch.ToArray();history?.Append(data);var chars=new char[Encoding.UTF8.GetMaxCharCount(data.Length)];int count=decoder.GetChars(data,chars,false);string text=new(chars,0,count);
-        RecordDiagnostic(DiagnosticEvent.Output,data.Length);TrackModes(text);connection.Output(text);ObservedOutput?.Invoke(text);FinishExit();
+        if(disposed||!ready)return;
+        if(pending.IsEmpty){FinishExit();ParkOutput();return;}
+        var bytes=ArrayPool<byte>.Shared.Rent(65536+8192);char[]? chars=null;
+        try{
+            int length=0;while(length<65536&&pending.TryDequeue(out var item)){item.CopyTo(bytes,length);length+=item.Length;slots.Release();}
+            if(length>0){
+                // Disk logging owns its copy; ordinary output reuses pooled buffers.
+                if(history!=null)history.Append(bytes.AsSpan(0,length).ToArray());
+                chars=ArrayPool<char>.Shared.Rent(Encoding.UTF8.GetMaxCharCount(length));int count=decoder.GetChars(bytes,0,length,chars,0,false);string text=new(chars,0,count);
+                RecordDiagnostic(DiagnosticEvent.Output,length);TrackModes(text);connection.Output(text);ObservedOutput?.Invoke(text);
+            }
+            FinishExit();
+        }finally{ArrayPool<byte>.Shared.Return(bytes,clearArray:true);if(chars!=null)ArrayPool<char>.Shared.Return(chars,clearArray:true);ParkOutput();}
     }
     private void TrackModes(string text){string all=modeTail+text;
         foreach(Match location in Regex.Matches(all,@"\x1b\]7;([^\x07\x1b]{1,8192})(?:\x07|\x1b\\)")){
@@ -193,7 +223,7 @@ foreach(Match match in Regex.Matches(all,"\x1b\\[\\?([0-9;]+)([hl])"))foreach(st
         findQuery.TextChanged+=(_,_)=>{searchGeneration++;searchTimer.Stop();searchTimer.Start();};searchTimer.Tick+=(_,_)=>{searchTimer.Stop();_=FindText(findQuery.Text,false,true);};findCase.Click+=(_,_)=>_=FindText(findQuery.Text,false,true);
         findBar.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape){CloseFind();e.Handled=true;}else if(e.Key==Key.Enter){_=FindText(findQuery.Text,Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));e.Handled=true;}};
     }
-    public void Find(){if(!ready||disposed)return;findBar.Visibility=Visibility.Visible;findQuery.Focus();findQuery.SelectAll();}
+    public void Find(){if(!ready||disposed)return;findBar.Visibility=Visibility.Visible;findBar.UpdateLayout();Keyboard.Focus(findQuery);findQuery.SelectAll();}
     internal void CloseFind(){searchGeneration++;searchTimer.Stop();if(ready&&!disposed)extensions?.Find("",false,false,true);lastQuery="";findBar.Visibility=Visibility.Collapsed;FocusTerminal();}
     internal async Task<bool> FindText(string query,bool previous=false,bool incremental=false,bool? matchCase=null)
     {
@@ -267,5 +297,5 @@ foreach(Match match in Regex.Matches(all,"\x1b\\[\\?([0-9;]+)([hl])"))foreach(st
         }catch(OperationCanceledException){}catch(Exception e){status(e.Message);}
         finally{uploadPending=false;if(!disposed)FocusTerminal();}
     }
-    public void Dispose(){if(disposed)return;RecordDiagnostic(DiagnosticEvent.SessionClosed);disposed=true;if(openMenu!=null)openMenu.IsOpen=false;timer.Stop();searchTimer.Stop();UiTheme.Changed-=ApplySettings;cancellation.Cancel();input.Writer.TryComplete();nativeDrop?.Dispose();nativeInput?.Dispose();extensions?.Detach();connection.Detach();history?.Dispose();session.Dispose();}
+    public void Dispose(){if(disposed)return;RecordDiagnostic(DiagnosticEvent.SessionClosed);disposed=true;if(openMenu!=null)openMenu.IsOpen=false;timer.Stop();searchTimer.Stop();UiTheme.Changed-=ApplySettings;cancellation.Cancel();input.Writer.TryComplete();nativeDrop?.Dispose();nativeInput?.Dispose();extensions?.Detach();connection.Detach();history?.Dispose();session.Dispose();FindChild<HwndHost>(terminal)?.Dispose();}
 }

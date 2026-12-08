@@ -24,6 +24,26 @@ internal static class DesktopInput
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hwnd);
     internal static async Task Activate(Window window){var hwnd=new WindowInteropHelper(window).Handle;SetForegroundWindow(hwnd);await Task.Run(()=>AutomationElement.FromHandle(hwnd).SetFocus());await Task.Delay(200);Own(GetForegroundWindow());}
     internal static async Task Minimize(Window window){var hwnd=new WindowInteropHelper(window).Handle;Own(hwnd);await Task.Run(()=>((WindowPattern)AutomationElement.FromHandle(hwnd).GetCurrentPattern(WindowPattern.Pattern)).SetWindowVisualState(WindowVisualState.Minimized));await Task.Delay(140);}
+    internal static async Task Reveal(Window window,FrameworkElement target)
+    {
+        var hwnd=new WindowInteropHelper(window).Handle;Own(hwnd);string controlName=target.Name;
+        await Task.Run(()=>{
+            var root=AutomationElement.FromHandle(hwnd);
+            var scroller=root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"profileScroll"));
+            var scroll=(ScrollPattern)scroller.GetCurrentPattern(ScrollPattern.Pattern);
+            for(int percent=0;percent<=100;percent+=4){
+                scroll.SetScrollPercent(ScrollPattern.NoScroll,percent);Thread.Sleep(30);
+                var item=root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,controlName));
+                if(item!=null&&!item.Current.IsOffscreen){var b=item.Current.BoundingRectangle;var v=scroller.Current.BoundingRectangle;if(b.Top>=v.Top+2&&b.Bottom<=v.Bottom-2)return;}
+            }
+            throw new Exception("Cannot reveal profile control: "+controlName);
+        });await Task.Delay(100);
+    }
+    internal static async Task Expand(Window window,string name)
+    {
+        var hwnd=new WindowInteropHelper(window).Handle;Own(hwnd);
+        await Task.Run(()=>{var root=AutomationElement.FromHandle(hwnd);var item=root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,name));((ExpandCollapsePattern)item.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Expand();});await Task.Delay(120);
+    }
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
     [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(Point point);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern int GetClassName(IntPtr hwnd,System.Text.StringBuilder text,int size);
@@ -65,11 +85,11 @@ internal static class DesktopInput
         await Keys(0x11,0x41);await Text(path);await Keys(0x0D);if(folderConfirm!=null){await Task.Delay(200);await Task.Run(()=>folderConfirm.SetFocus());await Keys(0x20);}Trace?.Invoke("native picker confirmed through real keyboard");return true;
     }
     private static void Send(params Input[] input){Own(GetForegroundWindow());if(SendInput((uint)input.Length,input,Marshal.SizeOf<Input>())!=input.Length)throw new Win32Exception(Marshal.GetLastWin32Error(),"Windows input injection failed");}
-    internal static async Task Click(FrameworkElement target,bool right=false)
+    internal static async Task Click(FrameworkElement target,bool right=false,bool physical=false)
     {
         if(!target.IsVisible||target.ActualWidth<1||target.ActualHeight<1)throw new Exception("Cannot click hidden control: "+target.Name);
         var p=target.PointToScreen(new System.Windows.Point(Math.Min(target.ActualWidth/2,70),target.ActualHeight/2));
-        if(Environment.GetCommandLineArgs().Contains("--uia-input")||Environment.GetCommandLineArgs().Contains("--ssh-integration")){
+        if(!physical&&(Environment.GetCommandLineArgs().Contains("--uia-input")||Environment.GetCommandLineArgs().Contains("--ssh-integration"))){
             Own(GetForegroundWindow());
             var terminalHandle=target is TerminalPane pane?pane.NativeHandleForCheck:IntPtr.Zero;
             string targetName=target.GetType().Name+"/"+target.Name;
@@ -126,20 +146,30 @@ internal static class DesktopInput
         await Task.Run(async()=>{
             bool down=false;
             try{
-                Send(Move(from.X,from.Y));await Task.Delay(100);Send(new Input{payload=new Payload{mouse=new Mouse{flags=2}}});down=true;
+                Send(Move(from.X,from.Y));await Task.Delay(100);Send(Move(from.X,from.Y),new Input{payload=new Payload{mouse=new Mouse{flags=2}}});down=true;
                 for(int i=1;i<=24;i++){await Task.Delay(25);Send(Move(from.X+(to.X-from.X)*i/24,from.Y+(to.Y-from.Y)*i/24));}
                 await Task.Delay(400);Send(Move(to.X,to.Y),new Input{payload=new Payload{mouse=new Mouse{flags=4}}});down=false;
             }finally{if(down){var release=new[]{new Input{payload=new Payload{mouse=new Mouse{flags=4}}}};SendInput(1,release,Marshal.SizeOf<Input>());}}
         });
         await Task.Delay(200);
     }
-    internal static async Task DragFiles(System.Diagnostics.Process source,FrameworkElement target,IntPtr window)
+    internal static async Task DragFiles(System.Diagnostics.Process source,FrameworkElement target,IntPtr window,string traceFile)
     {
         if(!string.Equals(source.MainModule?.FileName,Environment.ProcessPath,StringComparison.OrdinalIgnoreCase))throw new Exception("Unexpected file drag fixture executable");
         fileDragProcess=source;
         try{Own(window);
             var from=await Task.Run(()=>{for(int attempt=0;attempt<60;attempt++){var root=AutomationElement.FromHandle(window);var list=root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"fileDragSource"));if(list!=null&&list.Current.ProcessId==source.Id&&!list.Current.IsOffscreen){SetForegroundWindow(window);list.SetFocus();var bounds=list.Current.BoundingRectangle;return new System.Windows.Point(bounds.Left+50,bounds.Top+15);}Thread.Sleep(100);}throw new Exception("File drag fixture is not visible");});
-            await Task.Delay(150);var to=target.PointToScreen(new System.Windows.Point(Math.Min(65,target.ActualWidth/2),target.ActualHeight/2));await DragPoints(from,to);
+            // Select the source with real pointer input first. UIA focus alone does
+            // not prove that an RDP input desktop delivered a physical press.
+            await Task.Delay(150);GetWindowThreadProcessId(WindowFromPoint(new Point{x=(int)from.X,y=(int)from.Y}),out uint hit);
+            if(hit!=(uint)source.Id)throw new Exception("Drag source is occluded by a different process");
+            if(!SetCursorPos((int)from.X,(int)from.Y))throw new Exception("Cannot position source pointer");
+            int left=GetSystemMetrics(76),top=GetSystemMetrics(77),width=GetSystemMetrics(78),height=GetSystemMetrics(79);
+            var move=new Input{payload=new Payload{mouse=new Mouse{x=(int)Math.Round((from.X-left)*65535/Math.Max(1,width-1)),y=(int)Math.Round((from.Y-top)*65535/Math.Max(1,height-1)),flags=0xC001}}};
+            Send(move,new Input{payload=new Payload{mouse=new Mouse{flags=2}}},new Input{payload=new Payload{mouse=new Mouse{flags=4}}});
+            for(int n=0;n<60&&!System.IO.File.Exists(traceFile);n++)await Task.Delay(50);
+            if(!System.IO.File.Exists(traceFile)||!System.IO.File.ReadAllText(traceFile).Contains("down"))throw new Exception("Source did not acknowledge actual pointer selection");
+            var to=target.PointToScreen(new System.Windows.Point(Math.Min(65,target.ActualWidth/2),target.ActualHeight/2));await DragPoints(from,to);
         }finally{fileDragProcess=null;}
     }
     internal static async Task DoubleClick(FrameworkElement target)

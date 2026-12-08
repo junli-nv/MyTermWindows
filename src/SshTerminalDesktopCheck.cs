@@ -12,7 +12,7 @@ internal static class SshTerminalDesktopCheck
         if(Application.Current==null){var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};SettingsStore.Initialize(true);L10n.Initialize(app);UiTheme.Initialize(app);}
         var window=new Window{Title="Synthetic SSH terminal regression",Width=960,Height=640,ShowInTaskbar=false};
         using var authentication=SshAuthentication.Create(profile,window).GetAwaiter().GetResult();
-        using var pane=new TerminalPane(SshTools.Executable,authentication.Arguments(false),_=>{},environment:authentication.Environment,remote:true,logging:SessionLogging.Never);
+        using var pane=new TerminalPane(SshTools.Executable,authentication.Arguments(false).Concat(["cmd.exe /d /q /k"]).ToArray(),_=>{},environment:authentication.Environment,remote:true,logging:SessionLogging.Never);
         window.Content=pane;var frame=new DispatcherFrame();Exception? failure=null;
         window.Closed+=(_,_)=>frame.Continue=false;
         window.Loaded+=async(_,_)=>{
@@ -20,6 +20,7 @@ internal static class SshTerminalDesktopCheck
                 DesktopInput.RequireDesktop();await DesktopInput.Activate(window);await DesktopInput.Click(pane);
                 async Task Until(Func<Task<bool>> predicate,string reason){using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(20));while(!await predicate()){if(deadline.IsCancellationRequested)throw new Exception(reason+"; "+pane.DiagnosticState+"; "+pane.InitializationError);await Task.Delay(100);}}
                 await Until(()=>Task.FromResult(authentication.IsAuthenticated&&pane.Running),"Target terminal authentication did not complete");
+                await Until(async()=>Regex.IsMatch(await pane.ReadScreen(),@"(?m)>\s*$"),"Fixture shell prompt did not become ready");await DesktopInput.Click(pane);
                 // Actual input goes to the default remote shell, with a line-only
                 // assertion to distinguish executed output from terminal input echo.
                 var marker="MYTERM_INTERACTIVE_"+Guid.NewGuid().ToString("N");

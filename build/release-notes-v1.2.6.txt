@@ -1,0 +1,29 @@
+MyTerm Windows 1.2.6
+
+中文
+- 紧凑原生工作台：收紧侧栏与控件间距，统一图标、小圆角和深浅主题，工具栏显示仍按偏好。
+- SSH 配置中直接逐级添加、编辑、排序跳板；跳板库可选，暂存密码可用于检查连接，保存外层配置后才加密持久化。
+- 标签右键提供会话历史和配置；日志仅对应本会话，保存连接参数用于新建/重连，不中断当前 SSH。
+- SFTP 操作集中于右键菜单及更多操作；支持非空目录递归删除，明确永久删除确认、取消和部分失败，链接不遍历目标。
+- SFTP × 确认停止忙碌操作并断开所有缓存 SFTP，SSH 保持；重开需重新连接。修正右键未选中行时旧多选残留的问题。
+- 多标签资源优化：空闲输出定时器休眠、共享可见视口维护、复用缓冲区、关闭即释放原生窗口；阻塞的 ConPTY 读取/退出等待不再占用共享线程池。
+- Windows x64 包移除未使用 ARM64 宿主，保留独立运行时。中英文说明及真实桌面/隔离 SSH 验收同步更新。
+
+English
+- Compact native workbench with tighter sidebar/control spacing, consistent icons, small corners and both themes; toolbar visibility still follows preferences.
+- Configure individual SSH hops directly, edit/reorder them or optionally use the library. Probe with staged credentials; encrypt hop passwords only after saving the outer profile.
+- Tab context actions open scoped retained history/saved logs and session configuration. Connection edits apply to new sessions/reconnect without interrupting running SSH.
+- SFTP file operations move to the context menu and More actions. Delete nonempty trees with explicit permanent confirmation, cancellation and partial-failure reporting; never walk symlink targets.
+- SFTP × confirms cancellation if busy and disconnects cached SFTP panels, preserving SSH. Reopening requires reconnect. Right-clicking an unselected row replaces the earlier selection.
+- Multi-tab resources: idle output timers sleep, visible maintenance is shared, conversion buffers are pooled and closing releases native windows immediately. Blocking ConPTY reads/process waits no longer occupy the shared thread pool.
+- Windows x64 package omits the unused ARM64 host and retains the standalone runtime. Chinese/English guidance and real desktop/isolated SSH acceptance are maintained together.
+
+验收 / Acceptance
+最终解压包五套全部通过，包含真实可见界面与隔离回环多级 SSH。
+All five final extracted suites passed, including visible desktop interaction and isolated multi-hop SSH.
+
+同机性能样本 / Same-machine performance sample
+20→1 标签主进程工作集 / app working set: 368.2 → 199.4 MiB.
+20 标签空闲临时分配减少约 / 20-tab idle managed allocation reduced by about 43%.
+20 标签全开内存未下降；完整进程树数字与未测项目见验证包。
+Memory with all 20 tabs open did not improve; full process-tree figures and coverage gaps are in the validation archive.

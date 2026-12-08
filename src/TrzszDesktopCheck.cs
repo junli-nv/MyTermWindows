@@ -49,7 +49,7 @@ internal static class TrzszDesktopCheck
                     using var helper=System.Diagnostics.Process.Start(start)!;
                     try{
                         await Wait(()=>Task.FromResult(File.Exists(manifest+".hwnd")),"independent file drag fixture window");
-                        await DesktopInput.DragFiles(helper,pane,new IntPtr(long.Parse(File.ReadAllText(manifest+".hwnd"))));
+                        await DesktopInput.DragFiles(helper,pane,new IntPtr(long.Parse(File.ReadAllText(manifest+".hwnd"))),manifest+".trace");
                         await Wait(()=>Task.FromResult(Application.Current!.Windows.OfType<ThemedMessageWindow>().Any(w=>w.IsVisible)),"dropped files confirmation");
                         var dialog=Application.Current!.Windows.OfType<ThemedMessageWindow>().Single(w=>w.IsVisible);var content=(System.Windows.Controls.DockPanel)dialog.Content;
                         var action=content.Children.OfType<System.Windows.Controls.StackPanel>().SelectMany(p=>p.Children.OfType<System.Windows.Controls.Button>()).Single(b=>Equals(b.Tag,accept?MessageBoxResult.OK:MessageBoxResult.Cancel));await DesktopInput.Click(action);

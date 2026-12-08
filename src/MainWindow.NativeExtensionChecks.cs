@@ -36,7 +36,7 @@ public sealed partial class MainWindow
             });
             Check(colors.Item1 is int first&&first==0x5053EF,"native default-colored keyword receives configured red decoration");
             Check(colors.Item2 is int second&&second!=0x5053EF,"explicit ANSI color takes precedence over keyword rule");
-            string query=wrapped[60..];await DesktopInput.Keys(0x11,0x10,0x46);await DesktopInput.Text(query);await Task.Delay(400);await DesktopInput.Keys(0x0D);
+            string query=wrapped[60..];await DesktopInput.Keys(0x11,0x10,0x46);var queryBox=Find<TextBox>(pane).Single(b=>b.Name=="terminalFindQuery");await Wait(()=>Task.FromResult(pane.SearchVisible&&queryBox.IsKeyboardFocused&&!NativeTerminalInput.HasFocus(pane.NativeHandleForCheck)),"Find shortcut transfers actual native keyboard focus to the visible query field");await DesktopInput.Text(query);await Wait(()=>Task.FromResult(queryBox.Text==query),"complete Unicode query reaches Find without entering the shell");await Task.Delay(400);await DesktopInput.Keys(0x0D);
             await DesktopInput.Click(pane);await DesktopInput.Keys(0x11,0x2D);
             await Wait(async()=>await ClipboardAccess.GetText()==query,"real native Find and Copy preserve a Unicode/emoji match across physical wraps");
             await DesktopInput.Keys(0x1B);await DesktopInput.Keys(0x11,0x10,0x46);await DesktopInput.Keys(0x11,0x41);await DesktopInput.Text("MYTERM_IMPOSSIBLE_MATCH_48A7");await Task.Delay(400);

@@ -20,7 +20,7 @@ public sealed partial class MainWindow
         bool disabled=false;DependencyPropertyChangedEventHandler enabled=(_,e)=>{if(Equals(e.NewValue,false))disabled=true;};list.IsEnabledChanged+=enabled;
         int oldDelay=SftpClient.RequestDelayForCheck;SftpClient.RequestDelayForCheck=120;
         try{
-            await DesktopInput.Click(Find<Button>(panel).Single(b=>Equals(b.Content,L10n.T("刷新"))));await Wait(()=>go.IsEnabled&&list.Items.Cast<RemoteFile>().Any(f=>f.Name=="nested"),"fresh SFTP fixture directory appears");disabled=false;
+            await SftpMenu(panel,"sftpRefresh");await Wait(()=>go.IsEnabled&&list.Items.Cast<RemoteFile>().Any(f=>f.Name=="nested"),"fresh SFTP fixture directory appears");disabled=false;
             for(int repeat=0;repeat<2;repeat++){
                 int index=Enumerable.Range(0,list.Items.Count).Single(i=>((RemoteFile)list.Items[i]).Name=="nested");var previous=list.ItemsSource;
                 await DesktopInput.DoubleClick(await Row(index));await Wait(()=>!go.IsEnabled,"real directory navigation has an in-flight request");

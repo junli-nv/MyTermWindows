@@ -1,10 +1,10 @@
 param([string]$OutputDirectory,[switch]$Ssh)
 $ErrorActionPreference='Stop'
 $projectRoot=Split-Path $PSScriptRoot -Parent
-if(-not $OutputDirectory){$OutputDirectory=Join-Path $projectRoot 'dist\MyTermWindows-v1.2.5'}
+if(-not $OutputDirectory){$OutputDirectory=Join-Path $projectRoot 'dist\MyTermWindows-v1.2.6'}
 $binary=Join-Path ([IO.Path]::GetFullPath($OutputDirectory)) 'MyTerm.Windows.exe'
 $assembly=Get-Item -LiteralPath (Join-Path $OutputDirectory 'MyTerm.Windows.dll')
-if((Get-Item -LiteralPath $binary).VersionInfo.FileVersion -ne '1.2.5.0'){throw 'Unexpected executable version'}
+if((Get-Item -LiteralPath $binary).VersionInfo.FileVersion -ne '1.2.6.0'){throw 'Unexpected executable version'}
 $sourceRoot=[IO.Path]::GetFullPath((Join-Path $projectRoot 'src'))
 foreach($line in Get-Content -LiteralPath (Join-Path $OutputDirectory 'source-files.sha256')){
     if(-not $line){continue};$parts=$line -split '  ',2;$source=[IO.Path]::GetFullPath((Join-Path $sourceRoot $parts[1]))
@@ -18,7 +18,7 @@ foreach($suite in $suites){
     $arguments=@($suite.Arguments)
     $windowStyle=if($arguments[0] -eq '--self-test'){'Hidden'}else{'Normal'}
     $process=Start-Process -FilePath $binary -ArgumentList $arguments -WorkingDirectory $OutputDirectory -WindowStyle $windowStyle -PassThru
-    if(-not $process.WaitForExit(510000)){$process.Kill();throw ('Validation exceeded 510 seconds: '+$arguments[0])}
+    if(-not $process.WaitForExit(900000)){$process.Kill();throw ('Validation exceeded 900 seconds: '+$arguments[0])}
     $line=($arguments -join ' ')+' exit='+$process.ExitCode
     Add-Content -LiteralPath $report -Value $line
     Write-Output $line

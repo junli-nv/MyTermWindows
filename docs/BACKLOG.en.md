@@ -2,12 +2,13 @@
 
 [简体中文](BACKLOG.zh-CN.md) · [Developer guide](DEVELOPMENT.en.md)
 
-Windows maintains a WPF workspace, Microsoft's native terminal engine and independent SSH/SFTP/Codex modules. No browser fallback or separate VT/layout engine is maintained. Current source targets 1.2.5; an implementation is not a release acceptance result.
+Windows maintains a WPF workspace, Microsoft's native terminal engine and independent SSH/SFTP/Codex modules. No browser fallback or separate VT/layout engine is maintained. Current source targets 1.2.6; an implementation is not a release acceptance result.
 
 | Item | Current implementation | Acceptance / remaining work |
 | --- | --- | --- |
 | Workspace and tabs | Configuration/Session/Edit/View/Help, optional compact toolbar; tab drag and keyboard ordering, horizontal overflow list, rename/reconnect/close commands | Real workspace tests preserve HWND/output, select overflow targets and close only intended tabs. Physical drag still needs a reliable pointer environment. |
-| SSH/SFTP linkage | Resizable right-side panel per actual SSH pane; explicit session title/endpoint, immutable route snapshot, OSC 7 navigation | Three-hop fixtures verify duplicate-profile directories, switching, hide/reopen, local-tab placeholder and per-session disposal. Shells without OSC 7 use manual paths. |
+| SSH/SFTP linkage | Resizable right-side panel per actual SSH pane; explicit session title/endpoint, immutable route snapshot, OSC 7 navigation | Three-hop fixtures verify duplicate-profile directories, switching, close/reconnect, local-tab placeholder and per-session disposal. Shells without OSC 7 use manual paths. |
+| Session actions and inline hops | Tab history/configuration, per-session saved logs, direct per-hop editor with staged credentials; file actions in SFTP context menu and recursive deletion | Require actual edited three-hop route, four theme/language combinations, cancellation/symlink boundaries and busy close on the final package. |
 | Splits and broadcast | Up to four independent panes per tab; resize dividers; explicit broadcast targets, persistent warning and immediate stop; Codex excluded | Actual keyboard commands execute in selected targets and do not reach an unselected session. Recheck final portable package. |
 | Connection navigation | Double-click/Enter, group create/rename/dissolve and physical drag in/out; search/favorite/recent filters and extra Connect controls removed | Four theme/language combinations drag through actual mouse input and verify persisted IDs/credentials. Imported metadata is preserved. |
 | Codex workflow | Active SSH pane preselected; refreshed lists retain target; configuration, proxy, login and live execution grants remain in existing pages | Fixture verifies target selection. Real-account sign-in/model calls require separate account acceptance. No chat sidebar. |

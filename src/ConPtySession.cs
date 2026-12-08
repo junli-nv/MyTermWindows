@@ -64,20 +64,22 @@ public sealed class ConPtySession : IDisposable
                     }
                 }catch(Exception ex) when(ex is IOException or ObjectDisposedException) { }
             });
-            reader = Task.Run(() => {
+            // Anonymous-pipe Read and process waits block for the full session.
+            // Keep them off the shared pool used by UI continuations and input.
+            reader = Task.Factory.StartNew(() => {
                 var buffer = new byte[8192];
                 try { int count; while ((count = output.Read(buffer, 0, buffer.Length)) > 0) Output?.Invoke(buffer[..count]); }
                 catch (Exception ex) when (ex is IOException or ObjectDisposedException) { }
-            });
+            },CancellationToken.None,TaskCreationOptions.LongRunning,TaskScheduler.Default);
             var runningProcess = process;
-            waiter = Task.Run(() => {
+            waiter = Task.Factory.StartNew(() => {
                 Native.WaitForSingleObject(runningProcess, uint.MaxValue);
                 Native.GetExitCodeProcess(runningProcess, out var code);
                 writes.Writer.TryComplete();
                 CloseConsole();
                 reader?.GetAwaiter().GetResult();
                 Exited?.Invoke(unchecked((int)code));
-            });
+            },CancellationToken.None,TaskCreationOptions.LongRunning,TaskScheduler.Default);
         } catch { Dispose(); throw; }
         finally {
             foreach (var handle in new[] { inRead, inWrite, outRead, outWrite }) if (handle != IntPtr.Zero) Native.CloseHandle(handle);

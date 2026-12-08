@@ -26,9 +26,9 @@ public static class UiTheme
     {
         var app=Application.Current;Dark=IsDark(SettingsStore.Current.Theme);
         var colors=new Dictionary<string,(string Light,string Dark)>{
-            ["WindowBrush"]=("#F6F6F7","#1C1C1E"),["PanelBrush"]=("#EFEFF1","#252528"),["SurfaceBrush"]=("#FFFFFF","#303034"),
-            ["BorderBrush"]=("#DADADD","#414145"),["TextBrush"]=("#252529","#EAEAED"),["MutedBrush"]=("#77777F","#A0A0AA"),
-            ["AccentBrush"]=("#007AFF","#0A84FF"),["SelectionBrush"]=("#DCEAFF","#263E5C"),["HoverBrush"]=("#E4E4E9","#38383E"),["WarningBrush"]=("#B3261E","#FFB4AB")
+            ["WindowBrush"]=("#F3F5F7","#1E232B"),["PanelBrush"]=("#E9EDF2","#252C36"),["SurfaceBrush"]=("#FFFFFF","#2B333F"),
+            ["BorderBrush"]=("#CDD4DD","#3C4858"),["TextBrush"]=("#202B3A","#E7EDF5"),["MutedBrush"]=("#58677A","#AAB8CA"),
+            ["AccentBrush"]=("#1767B8","#4399ED"),["SelectionBrush"]=("#D7E8FA","#284966"),["HoverBrush"]=("#DFE6EE","#354252"),["WarningBrush"]=("#B3261E","#FFB4AB")
         };
         foreach(var(c,v)in colors)app.Resources[c]=new SolidColorBrush((Color)ColorConverter.ConvertFromString(Dark?v.Dark:v.Light));
         foreach(var pair in new[]{(SystemColors.WindowBrushKey,"SurfaceBrush"),(SystemColors.WindowTextBrushKey,"TextBrush"),(SystemColors.ControlBrushKey,"PanelBrush"),(SystemColors.ControlTextBrushKey,"TextBrush"),(SystemColors.MenuBrushKey,"SurfaceBrush"),(SystemColors.MenuTextBrushKey,"TextBrush"),(SystemColors.HighlightBrushKey,"SelectionBrush"),(SystemColors.HighlightTextBrushKey,"TextBrush"),(SystemColors.GrayTextBrushKey,"MutedBrush"),(SystemColors.InactiveSelectionHighlightBrushKey,"SelectionBrush"),(SystemColors.InactiveSelectionHighlightTextBrushKey,"TextBrush")})app.Resources[pair.Item1]=app.Resources[pair.Item2];

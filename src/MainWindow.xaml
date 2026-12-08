@@ -43,14 +43,14 @@
    </StackPanel>
   </Border>
   <Border x:Name="sidebar" Grid.Row="1" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
-   <DockPanel Margin="12,0,12,10">
+   <DockPanel Margin="8,10,8,8">
     <StackPanel DockPanel.Dock="Top">
-     <StackPanel Orientation="Horizontal" Margin="3,18,0,15"><Image Source="/MyTerm.Windows;component/Assets/MyTerm.png" Width="38" Height="38" Margin="0,0,9,0"/><StackPanel VerticalAlignment="Center"><TextBlock Text="MyTerm" FontSize="17" FontWeight="SemiBold"/><TextBlock Text="SSH 会话管理" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,2,0,0"/></StackPanel></StackPanel>
+
      
      
      <Button x:Name="localButton" HorizontalContentAlignment="Left" Margin="0,0,0,5"><StackPanel Orientation="Horizontal"><TextBlock Text="›_" FontFamily="Consolas" Margin="0,0,9,0"/><TextBlock Text="本地终端"/></StackPanel></Button>
 
-     <DockPanel Margin="3,0,0,6"><Button x:Name="groupsButton" DockPanel.Dock="Right" Content="▤" Style="{StaticResource GhostButton}" ToolTip="管理 SSH 分组…"/><Button x:Name="addButton" DockPanel.Dock="Right" Content="＋" Style="{StaticResource GhostButton}" ToolTip="新建 SSH 连接 · Ctrl+N"/><TextBlock Text="SSH 服务器" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/></DockPanel>
+     <DockPanel Margin="3,6,0,6"><Button x:Name="groupsButton" DockPanel.Dock="Right" Content="▤" Style="{StaticResource GhostButton}" ToolTip="管理 SSH 分组…"/><Button x:Name="addButton" DockPanel.Dock="Right" Content="＋" Style="{StaticResource GhostButton}" ToolTip="新建 SSH 连接 · Ctrl+N"/><TextBlock Text="SSH 服务器" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/></DockPanel>
     </StackPanel>
     <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
      
@@ -58,7 +58,7 @@
      <TextBlock Text="双击连接 · 右键编辑" FontSize="10" Foreground="{DynamicResource MutedBrush}" Margin="6,9,0,0"/>
     </StackPanel>
     <ListBox x:Name="servers" ToolTipService.ShowDuration="10000">
-     <ListBox.ItemTemplate><DataTemplate><StackPanel ToolTip="{Binding Endpoint}"><DockPanel><TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/></DockPanel><TextBlock Text="{Binding Endpoint}" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/></StackPanel></DataTemplate></ListBox.ItemTemplate>
+     <ListBox.ItemTemplate><DataTemplate><DockPanel ToolTip="{Binding Endpoint}"><TextBlock Text="&#xE968;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource AccentBrush}" FontSize="15" Margin="0,3,9,0" VerticalAlignment="Top"/><StackPanel><TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Endpoint}" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel></DataTemplate></ListBox.ItemTemplate>
      <ListBox.GroupStyle><GroupStyle><GroupStyle.ContainerStyle><Style TargetType="GroupItem"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="GroupItem"><Expander IsExpanded="True" Margin="0,5,0,5"><Expander.Header><TextBlock Text="{Binding Name,Converter={local:ConnectionGroupLabelConverter}}" FontSize="11" Foreground="{DynamicResource MutedBrush}"/></Expander.Header><ItemsPresenter/></Expander></ControlTemplate></Setter.Value></Setter></Style></GroupStyle.ContainerStyle></GroupStyle></ListBox.GroupStyle>
     </ListBox>
    </DockPanel>
@@ -90,10 +90,10 @@
   <GridSplitter x:Name="sftpSplitter" Grid.Row="1" Grid.Column="3" Visibility="Collapsed" HorizontalAlignment="Stretch" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" Background="{DynamicResource BorderBrush}"/>
   <Border x:Name="sftpDock" Grid.Row="1" Grid.Column="4" Visibility="Collapsed" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
    <DockPanel>
-    <DockPanel DockPanel.Dock="Top" Margin="10,4"><Button x:Name="closeSftpButton" DockPanel.Dock="Right" Content="×" ToolTip="隐藏 SFTP 面板" Style="{StaticResource GhostButton}"/><TextBlock Text="SFTP" FontWeight="SemiBold" VerticalAlignment="Center"/></DockPanel>
+    <DockPanel DockPanel.Dock="Top" Margin="10,4"><Button x:Name="closeSftpButton" DockPanel.Dock="Right" Content="×" ToolTip="关闭并断开 SFTP" Style="{StaticResource GhostButton}"/><TextBlock Text="SFTP" FontWeight="SemiBold" VerticalAlignment="Center"/></DockPanel>
     <Grid x:Name="sftpHost"><TextBlock x:Name="sftpPlaceholder" Text="切换到 SSH 标签以查看对应文件。" TextWrapping="Wrap" Margin="15" Foreground="{DynamicResource MutedBrush}"/></Grid>
    </DockPanel>
   </Border>
-  <Border x:Name="statusbar" Height="29" Grid.Row="2" Grid.ColumnSpan="5" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"><DockPanel Margin="10,0"><TextBlock DockPanel.Dock="Right" Text="UTF-8" FontSize="11" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="12,0,0,0"/><Button x:Name="reconnectButton" DockPanel.Dock="Right" Content="重新连接" Style="{StaticResource GhostButton}" Visibility="Collapsed" MinHeight="23" Padding="8,1"/><TextBlock x:Name="status" Text="就绪" FontSize="11" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/></DockPanel></Border>
+  <Border x:Name="statusbar" Height="25" Grid.Row="2" Grid.ColumnSpan="5" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"><DockPanel Margin="10,0"><TextBlock DockPanel.Dock="Right" Text="UTF-8" FontSize="11" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="12,0,0,0"/><Button x:Name="reconnectButton" DockPanel.Dock="Right" Content="重新连接" Style="{StaticResource GhostButton}" Visibility="Collapsed" MinHeight="23" Padding="8,1"/><TextBlock x:Name="status" Text="就绪" FontSize="11" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/></DockPanel></Border>
  </Grid>
 </Window>

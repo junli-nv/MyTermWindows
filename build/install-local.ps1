@@ -1,7 +1,7 @@
 param([string]$SourceDirectory)
 $ErrorActionPreference='Stop'
 $projectRoot=Split-Path $PSScriptRoot -Parent
-if(-not $SourceDirectory){$SourceDirectory=Join-Path $projectRoot 'dist\MyTermWindows-v1.2.5'}
+if(-not $SourceDirectory){$SourceDirectory=Join-Path $projectRoot 'dist\MyTermWindows-v1.2.6'}
 $SourceDirectory=[IO.Path]::GetFullPath($SourceDirectory)
 $distRoot=[IO.Path]::GetFullPath((Join-Path $projectRoot 'dist'))
 $target=Join-Path $distRoot 'MyTermWindows'
@@ -13,7 +13,7 @@ $engine=Get-Content -LiteralPath (Join-Path $SourceDirectory 'native-engine-info
 if($engine.nativeApi -ne 1 -or $engine.sha256 -ne (Get-FileHash -LiteralPath (Join-Path $SourceDirectory 'Microsoft.Terminal.Control.dll')).Hash.ToLower() -or $engine.uiaProbeSha256 -ne (Get-FileHash -LiteralPath (Join-Path $SourceDirectory 'MyTerm.UiaProbe.exe')).Hash.ToLower()){throw 'Native extension provenance/hash mismatch'}
 foreach($test in @(@('interactive-ui-result.txt','PASS interactive walkthrough complete'),@('ssh-integration-result.txt','ALL LIVE SSH CHECKS PASSED'),@('native-extension-result.txt','PASS native extension interactions complete'),@('interop-result.txt','PASS native/WPF interoperation walkthrough complete'),@('keyboard-result.txt','PASS three-hop keyboard matrix complete'),@('sftp-navigation-result.txt','PASS SFTP navigation walkthrough complete Light/English'),@('ssh-integration-result.txt','PASS three-hop dragged file and recursive folder Unicode binary SHA256'))){if(-not(Select-String -LiteralPath (Join-Path $SourceDirectory $test[0]) -SimpleMatch $test[1] -Quiet)){throw ('Validate final extracted package before installation: '+$test[0])}}
 if(-not (Get-Content -LiteralPath (Join-Path $SourceDirectory 'performance-result.json') -Raw|ConvertFrom-Json).passed){throw 'Performance/child-cleanup acceptance missing'}
-foreach($state in @('Dark/Chinese','Dark/English','Light/Chinese','Light/English')){if(-not(Select-String -LiteralPath (Join-Path $SourceDirectory 'sftp-navigation-result.txt') -SimpleMatch ('PASS SFTP navigation walkthrough complete '+$state) -Quiet)){throw ('Missing final SFTP navigation acceptance: '+$state)}}
+foreach($state in @('Dark/Chinese','Dark/English','Light/Chinese','Light/English')){if(-not(Select-String -LiteralPath (Join-Path $SourceDirectory 'sftp-delete-result.txt') -SimpleMatch ('PASS SFTP recursive deletion walkthrough complete '+$state) -Quiet)){throw ('Missing SFTP deletion acceptance: '+$state)};foreach($mode in @('inline hop','tab session access')){if(-not(Select-String -LiteralPath (Join-Path $SourceDirectory 'session-access-result.txt') -SimpleMatch ('PASS '+$mode+' walkthrough complete '+$state) -Quiet)){throw ('Missing session acceptance: '+$mode+' '+$state)}};if(-not(Select-String -LiteralPath (Join-Path $SourceDirectory 'sftp-navigation-result.txt') -SimpleMatch ('PASS SFTP navigation walkthrough complete '+$state) -Quiet)){throw ('Missing final SFTP navigation acceptance: '+$state)}}
 $running=@(Get-CimInstance Win32_Process -Filter "Name='MyTerm.Windows.exe'" | Where-Object {$_.ExecutablePath -and $_.ExecutablePath.StartsWith($target+'\',[StringComparison]::OrdinalIgnoreCase)})
 if($running.Count -gt 0){throw 'MyTerm is running from the installation directory. Close it before replacing the program; active SSH sessions will not be terminated automatically.'}
 New-Item -ItemType Directory -Path $staging|Out-Null

@@ -1,0 +1,42 @@
+MyTerm Windows 1.2.6 — final extracted acceptance / 最终解压包验收
+
+Required: core, component, actual desktop UI, performance/child cleanup and isolated live SSH. Final results are recorded below only after all five suites complete successfully.
+必须完成核心、组件、真实界面、性能/子进程清理和隔离 SSH 五套，以下最终结果仅在实际全部通过后记录。
+
+New scope: direct three-level hop editor in all themes/languages, unsaved route probe, actual terminal/SFTP over the resulting route, tab-specific retained history/log filtering/config saves; recursive deletion, permanent warning No/Yes, actual partial cancellation/retry and sibling preservation; root/symlink boundaries and actual SFTP subsystem exit after busy close.
+新增：四种主题/语言的直接三级跳板编辑、未保存链路测试、所得链路真实终端/SFTP、对应标签回看/日志过滤/配置保存；递归删除及永久确认否/是、实际部分取消重试及保留相邻文件；根目录/链接边界及忙碌关闭后 SFTP 子系统实际退出。
+
+Performance: retain performance-before-v1.2.6.json (same development workload before resource changes) and final performance-result.json. 1/5/10/20 actual shells, app and process-tree memory, short idle CPU/allocation samples, input and background-output response, 20→1 tab native-window/child cleanup. Shared pages can be counted in multiple process working sets; managed allocation is not resident memory. No forced GC or working-set trimming is used.
+性能：保留资源修改前同工作负载基线和最终性能 JSON；真实 1/5/10/20 Shell、主进程/进程树内存、短时空闲 CPU/分配、输入及后台输出响应、20→1 原生窗口/子进程释放。工作集相加可能重复共享页面，托管分配不等于常驻内存，不强制 GC 或裁剪工作集。
+
+Retained regressions: published Microsoft native control + trzsz/ConPTY/helper input/output, direct and multi-hop routes, binary transfer/resume, native file drops, key matrix, groups, menus, diagnostics, search/keyword/history settings, both languages/themes. Only isolated loopback servers and synthetic data; no saved user/customer infrastructure.
+保留原生正式路径/多级输入输出、文件传输续传/拖放、按键、分组菜单、诊断与原生设置等回归；只用本机回环与合成数据。
+
+Coverage gaps: physical tab/selection drag, IME candidate windows, complete DPI/GPU/multi-monitor/RDP combinations, unavailable WSL, ARM64 emulation and real-account Codex calls remain unverified. Do not interpret short samples as universal memory/latency limits or legacy UIA compatibility as universally fixed.
+未验证：物理标签/选区拖动、输入法候选窗、完整 DPI/GPU/多屏/RDP、未安装 WSL、ARM64 模拟和真实账号 Codex 请求；短采样不代表普遍内存/延迟界限，不宣称旧 UIA 兼容性已普遍修复。
+
+Final accepted results / 最终验收结果
+All five suites passed on the rebuilt and re-extracted replacement candidate. / 重建重新解压后五套全部通过。
+--ssh-integration Administrator exit=0
+--self-test exit=0
+--smoke-test exit=0
+--smoke-test --interactive-ui --uia-input exit=0
+--smoke-test --interactive-ui --uia-input --performance-test exit=0
+checks-result.txt: 177 PASS observations (overlapping, not unique totals).
+interactive-ui-result.txt: 754 PASS observations (overlapping, not unique totals).
+ssh-integration-result.txt: 756 PASS observations (overlapping, not unique totals).
+keyboard-result.txt: 267 PASS observations (overlapping, not unique totals).
+sftp-navigation-result.txt: 124 PASS observations (overlapping, not unique totals).
+sftp-delete-result.txt: 108 PASS observations (overlapping, not unique totals).
+session-access-result.txt: 187 PASS observations (overlapping, not unique totals).
+20→1 tabs app working set: 368.20 → 199.38 MiB; app private memory: 209.95 → 115.84 MiB.
+20-tab 3 s idle managed allocation: 2881.94 → 1639.36 KiB (43.1% lower).
+All 20 tabs open: app working set 359.18 → 366.27 MiB; process-tree working-set sum 614.97 → 623.05 MiB; tree private commit 327.48 → 355.85 MiB. Peak open-tab memory did not improve; do not claim otherwise.
+20 标签全开时内存未下降；主要收益为关闭后的资源释放和空闲分配。数字为同机单轮短采样，不能推广为内存上限或永远零 CPU。
+After actual close shortcuts: one original native terminal HWND remains; after app exit: zero owned child processes. No forced GC or working-set trimming. / 实际关闭后仅剩一个原生终端窗口，退出后所属子进程为零，不强制 GC 或裁剪工作集。
+Busy SFTP close No/Yes and actual subsystem exit were exercised in the restored default theme/language; recursive deletion, navigation, tab session access and inline editor each completed all four combinations. / 忙碌 SFTP 关闭否/是及实际子系统退出在恢复的默认主题/语言下操作；递归删除、目录切换、标签入口及逐级编辑各覆盖四种组合。
+Development findings: right-clicking a new SFTP row retained an old selection and deleted an unintended synthetic sibling; clearing only when the right-clicked row was not selected corrected it. Windows directory links require a guarded RMDIR fallback. An old component selector depended on a 7-pixel corner; it now identifies semantic section tags.
+开发中发现并修正：右键新行残留旧多选、Windows 目录链接删除差异、组件检查依赖旧圆角尺寸。
+Rejected candidates are retained locally. One drag driver never delivered mouse-down to its source; real source selection acknowledgement and atomic move/down corrected it, with direct/three-hop Copy effects and binary hashes rerun. A native Find focus race sent a query tail to the synthetic shell; completing layout before focusing and checking full query/focus corrected it. All five suites were rerun on the final replacement.
+本地保留被拒候选；修正真实拖放驱动的按下丢失及查找栏布局/焦点竞争，最终替代包重新执行五套通过。
+App ZIP SHA256: 87bf258eb0d02015099b8c1b750b44425007850fffa7cef67f4d1c3e453be0c0

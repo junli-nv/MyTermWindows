@@ -53,8 +53,8 @@ internal sealed class JumpManagerWindow : Window
     private void Refresh(){try{items.Clear();foreach(var profile in JumpLibrary.Load())items.Add(profile);status.Text=items.Count+" 台跳板机";}catch(Exception ex){status.Text=ex.Message;}}
     private async void Edit(ServerProfile? original)
     {
-        var dialog=new ProfileDialog(original,false){Owner=this};if(dialog.ShowDialog()!=true)return;
-        try{var profile=dialog.Result!;var candidate=items.Where(item=>item.Id!=profile.Id).Append(profile).ToList();JumpLibrary.Save(candidate);if(dialog.ClearSavedPassword)SshCredentialStore.Default.DeleteProfile(profile.Id);if(dialog.PasswordToSave.Length>0){var identity=await SshIdentity.Resolve(profile);SshCredentialStore.Default.Save(identity.Scope(profile)+":password",profile.Id,profile.DisplayName,profile.Endpoint,dialog.PasswordToSave);}Refresh();status.Text="跳板机已保存。点击完成返回连接配置。";}catch(Exception ex){status.Text=ex.Message;}
+        var dialog=new ProfileDialog(original,false,hopOnly:true){Owner=this};if(dialog.ShowDialog()!=true)return;
+        try{var profile=dialog.Result!;var candidate=items.Where(item=>item.Id!=profile.Id).Append(profile).ToList();JumpLibrary.Save(candidate);await dialog.SaveHopCredentials();if(dialog.ClearSavedPassword)SshCredentialStore.Default.DeleteProfile(profile.Id);if(dialog.PasswordToSave.Length>0){var identity=await SshIdentity.Resolve(profile);SshCredentialStore.Default.Save(identity.Scope(profile)+":password",profile.Id,profile.DisplayName,profile.Endpoint,dialog.PasswordToSave);}Refresh();status.Text="跳板机已保存。点击完成返回连接配置。";}catch(Exception ex){status.Text=ex.Message;}
     }
 }
 

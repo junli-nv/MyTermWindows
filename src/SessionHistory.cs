@@ -30,6 +30,7 @@ internal sealed class SessionHistory : IDisposable
     private readonly Task writer;
     private int stopped,part;
     public Task Completion=>writer;
+    internal string Id=>id;
     public SessionHistory(HistoryPreferences preferences,Action<string> error,string? directory=null){this.preferences=preferences;this.error=error;this.directory=directory??DirectoryPath;writer=Task.Run(Write);}
     public void Append(byte[] data){if(Volatile.Read(ref stopped)!=0)return;if(!queue.Writer.TryWrite(data)){error("日志写入队列已满，已停止记录；终端输出保持正常。");Dispose();}}
     private async Task Write()
@@ -78,8 +79,10 @@ internal sealed record HistoryFile(string Name,string Path,long Bytes,DateTime M
 internal sealed class HistoryWindow : Window
 {
     private readonly ListView files=new();private readonly TextBlock status=new(){TextWrapping=TextWrapping.Wrap};
-    public HistoryWindow()
+    private readonly IReadOnlySet<string>? sessionIds;
+    public HistoryWindow(IReadOnlySet<string>? sessionIds=null)
     {
+        this.sessionIds=sessionIds;
         Title=L10n.T("会话日志与历史");Width=880;Height=590;WindowStartupLocation=WindowStartupLocation.CenterOwner;var root=new DockPanel{Margin=new Thickness(24)};Content=root;
         var header=new StackPanel{Margin=new Thickness(0,0,0,16)};DockPanel.SetDock(header,Dock.Top);root.Children.Add(header);header.Children.Add(new TextBlock{Text="会话日志与历史",FontSize=23,FontWeight=FontWeights.SemiBold});header.Children.Add(new TextBlock{Text="自动记录默认关闭。日志可能包含终端中显示的敏感内容；不会自动上传到 Codex。",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,0)});
         var footer=new StackPanel();DockPanel.SetDock(footer,Dock.Bottom);root.Children.Add(footer);var actions=new WrapPanel{Margin=new Thickness(0,14,0,10)};footer.Children.Add(actions);footer.Children.Add(status);ManagementActions.AddDone(this,footer);
@@ -89,6 +92,6 @@ internal sealed class HistoryWindow : Window
         Add("删除…",()=>{if(files.SelectedItem is HistoryFile file&&AppDialog.Show(this,"删除所选日志？","会话日志与历史",MessageBoxButton.YesNo)==MessageBoxResult.Yes){File.Delete(file.Path);Refresh();}});Add("刷新",Refresh);
         var view=new GridView();view.Columns.Add(new GridViewColumn{Header="名称",Width=490,DisplayMemberBinding=new System.Windows.Data.Binding(nameof(HistoryFile.Name))});view.Columns.Add(new GridViewColumn{Header="大小（字节）",Width=110,DisplayMemberBinding=new System.Windows.Data.Binding(nameof(HistoryFile.Bytes))});view.Columns.Add(new GridViewColumn{Header="修改时间",Width=180,DisplayMemberBinding=new System.Windows.Data.Binding(nameof(HistoryFile.Modified)){StringFormat="yyyy-MM-dd HH:mm:ss"}});files.View=view;root.Children.Add(files);SourceInitialized+=(_,_)=>UiTheme.ApplyTitleBar(this);Refresh();
     }
-    private void Refresh(){try{files.ItemsSource=Directory.Exists(SessionHistory.DirectoryPath)?new DirectoryInfo(SessionHistory.DirectoryPath).GetFiles("*.log*").Where(file=>(file.Attributes&FileAttributes.ReparsePoint)==0).OrderByDescending(file=>file.LastWriteTimeUtc).Select(file=>new HistoryFile(file.Name,file.FullName,file.Length,file.LastWriteTime)).ToArray():[];}catch(Exception ex){status.Text=ex.Message;}}
+    private void Refresh(){try{files.ItemsSource=Directory.Exists(SessionHistory.DirectoryPath)?new DirectoryInfo(SessionHistory.DirectoryPath).GetFiles("*.log*").Where(file=>(file.Attributes&FileAttributes.ReparsePoint)==0&&(sessionIds==null||sessionIds.Any(id=>file.Name.Contains("-"+id+"-",StringComparison.Ordinal)))).OrderByDescending(file=>file.LastWriteTimeUtc).Select(file=>new HistoryFile(file.Name,file.FullName,file.Length,file.LastWriteTime)).ToArray():[];}catch(Exception ex){status.Text=ex.Message;}}
     private static string Read(string path){using Stream raw=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite);using Stream stream=path.EndsWith(".gz",StringComparison.OrdinalIgnoreCase)?new GZipStream(raw,CompressionMode.Decompress):raw;using var reader=new StreamReader(stream,Encoding.UTF8);var chars=new char[2097152];int read=0,count;while(read<chars.Length&&(count=reader.Read(chars,read,chars.Length-read))>0)read+=count;return new string(chars,0,read)+(read==chars.Length?"\n["+L10n.T("预览已截断，请导出查看全部内容。")+"]":"");}
 }

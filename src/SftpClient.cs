@@ -121,5 +121,6 @@ internal sealed partial class SftpClient : IDisposable
     public async Task Mkdir(string path,CancellationToken token)=>await Request(14,w=>{w.Text(path);w.UInt(0);},token);
     public async Task Rename(string oldPath,string newPath,CancellationToken token)=>await Request(18,w=>{w.Text(oldPath);w.Text(newPath);},token);
     public async Task Delete(string path,bool directory,CancellationToken token)=>await Request(directory?(byte)15:(byte)13,w=>w.Text(path),token);
+    internal int ProcessIdForCheck=>process.Id;
     public void Dispose(){if(disposed)return;disposed=true;lifetime.Cancel();authentication.Dispose();try{if(!process.HasExited)process.Kill(true);}catch(InvalidOperationException){ }catch(System.ComponentModel.Win32Exception){ }process.Dispose();}
 }
