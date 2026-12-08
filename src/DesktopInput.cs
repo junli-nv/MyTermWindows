@@ -40,7 +40,7 @@ internal static class DesktopInput
     internal static void AllowTransferHelper(int pid){var p=System.Diagnostics.Process.GetProcessById(pid);if(!string.Equals(p.MainModule?.FileName,TrzszSupport.Executable,StringComparison.OrdinalIgnoreCase))throw new Exception("Unexpected transfer helper");transferProcess?.Dispose();transferProcess=p;}
     internal static void ClearTransferHelper(){transferProcess?.Dispose();transferProcess=null;}
     internal static bool OwnsForeground{get{GetWindowThreadProcessId(GetForegroundWindow(),out uint pid);return pid==(uint)Environment.ProcessId;}}
-    private static void Own(IntPtr hwnd){GetWindowThreadProcessId(hwnd,out uint pid);if(pid!=(uint)Environment.ProcessId&&!(transferProcess!=null&&!transferProcess.HasExited&&pid==(uint)transferProcess.Id))throw new Exception("Input aborted: window is not owned by isolated test process");}
+    private static void Own(IntPtr hwnd){GetWindowThreadProcessId(hwnd,out uint pid);if(pid!=(uint)Environment.ProcessId&&!(transferProcess!=null&&!transferProcess.HasExited&&pid==(uint)transferProcess.Id))throw new Exception("Input aborted: window is not owned by isolated test process; actual PID="+pid+", expected PID="+Environment.ProcessId);}
     private delegate bool WindowVisitor(IntPtr hwnd,IntPtr parameter);
     [DllImport("user32.dll")] private static extern bool EnumWindows(WindowVisitor visitor,IntPtr parameter);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
@@ -110,6 +110,33 @@ internal static class DesktopInput
         var path=new List<System.Windows.Controls.MenuItem>();for(System.Windows.DependencyObject? current=command;current is System.Windows.Controls.MenuItem item;current=System.Windows.LogicalTreeHelper.GetParent(current))path.Add(item);
         path.Reverse();if(path.Count==0||!ReferenceEquals(path[0],menu.Items[top]))throw new Exception("Menu command is outside expected category");
         await Keys(0x1B);foreach(var item in path)await Click(item);
+    }
+    internal static async Task Drag(FrameworkElement source,FrameworkElement destination)
+    {
+        if(!source.IsVisible||!destination.IsVisible)throw new Exception("Drag requires visible source and target");
+        var from=source.PointToScreen(new System.Windows.Point(Math.Min(65,source.ActualWidth/2),source.ActualHeight/2));
+        var to=destination.PointToScreen(new System.Windows.Point(Math.Min(65,destination.ActualWidth/2),destination.ActualHeight/2));
+        int left=GetSystemMetrics(76),top=GetSystemMetrics(77),width=GetSystemMetrics(78),height=GetSystemMetrics(79);
+        Input Move(double x,double y)=>new(){payload=new Payload{mouse=new Mouse{x=(int)Math.Round((x-left)*65535/Math.Max(1,width-1)),y=(int)Math.Round((y-top)*65535/Math.Max(1,height-1)),flags=0xC001}}};
+        Own(GetForegroundWindow());Own(WindowFromPoint(new Point{x=(int)from.X,y=(int)from.Y}));Own(WindowFromPoint(new Point{x=(int)to.X,y=(int)to.Y}));
+        await Task.Run(async()=>{
+            bool down=false;
+            try{
+                Send(Move(from.X,from.Y));await Task.Delay(100);Send(new Input{payload=new Payload{mouse=new Mouse{flags=2}}});down=true;
+                for(int i=1;i<=24;i++){await Task.Delay(25);Send(Move(from.X+(to.X-from.X)*i/24,from.Y+(to.Y-from.Y)*i/24));}
+                await Task.Delay(400);Send(Move(to.X,to.Y),new Input{payload=new Payload{mouse=new Mouse{flags=4}}});down=false;
+            }finally{if(down){var release=new[]{new Input{payload=new Payload{mouse=new Mouse{flags=4}}}};SendInput(1,release,Marshal.SizeOf<Input>());}}
+        });
+        await Task.Delay(200);
+    }
+    internal static async Task DoubleClick(FrameworkElement target)
+    {
+        var p=target.PointToScreen(new System.Windows.Point(Math.Min(65,target.ActualWidth/2),target.ActualHeight/2));
+        Own(GetForegroundWindow());Own(WindowFromPoint(new Point{x=(int)p.X,y=(int)p.Y}));
+        int x=(int)Math.Round((p.X-GetSystemMetrics(76))*65535/Math.Max(1,GetSystemMetrics(78)-1)),y=(int)Math.Round((p.Y-GetSystemMetrics(77))*65535/Math.Max(1,GetSystemMetrics(79)-1));
+        Send(new Input{payload=new Payload{mouse=new Mouse{x=x,y=y,flags=0xC001}}});
+        for(int i=0;i<2;i++){Send(new Input{payload=new Payload{mouse=new Mouse{flags=2}}},new Input{payload=new Payload{mouse=new Mouse{flags=4}}});await Task.Delay(70);}
+        await Task.Delay(200);
     }
     [StructLayout(LayoutKind.Sequential)] private struct GuiThread{public int size;public uint flags;public IntPtr active,focus,capture,menu,move,caret;public int left,top,right,bottom;}
     [DllImport("user32.dll")]private static extern bool GetGUIThreadInfo(uint thread,ref GuiThread info);

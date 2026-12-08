@@ -56,6 +56,7 @@ public sealed partial class MainWindow
             DesktopInput.RequireDesktop();Activate();await Task.Delay(400);await DesktopInput.Activate(this);
             await Menu(1,newLocalMenu);await Wait(()=>tabs.Items.Count==1&&Current!.Pane.Running,"first real local shell running");
             await DesktopInput.Keys(0x11,0x54);await Wait(()=>tabs.Items.Count==2&&Current!.Pane.Running,"Ctrl+T opens independent shell");
+            if(Environment.GetCommandLineArgs().Contains("--diagnostics-ui-test")){foreach(var theme in new[]{AppTheme.Dark,AppTheme.Light})foreach(var language in new[]{InterfaceLanguage.Chinese,InterfaceLanguage.English}){SettingsStore.Save(SettingsStore.Current with{Theme=theme,Language=language});await CheckDiagnosticInteractions(Assert);}SettingsStore.Save(SettingsStore.Current with{ConfirmClose=false});Pass("diagnostic walkthrough complete");Application.Current.Shutdown();return;}
             if(Environment.GetCommandLineArgs().Contains("--management-ui-test")){foreach(var theme in new[]{AppTheme.Dark,AppTheme.Light})foreach(var language in new[]{InterfaceLanguage.Chinese,InterfaceLanguage.English}){SettingsStore.Save(SettingsStore.Current with{Theme=theme,Language=language});await CheckManagementInteractions(Assert,$"{theme}/{language}");}SettingsStore.Save(SettingsStore.Current with{ConfirmClose=false});Pass("management walkthrough complete");Application.Current.Shutdown();return;}
             if(Environment.GetCommandLineArgs().Contains("--interop-ui-test")||Environment.GetCommandLineArgs().Contains("--popup-ui-test")){await CheckInteropInteractions(Assert);SettingsStore.Save(SettingsStore.Current with{ConfirmClose=false});Pass("interop walkthrough complete");Application.Current.Shutdown();return;}
             if(Environment.GetCommandLineArgs().Contains("--workspace-interop-ui-test")){await CheckWorkspaceInteractions();await CheckInteropInteractions(Assert);SettingsStore.Save(SettingsStore.Current with{ConfirmClose=false});Pass("workspace interop walkthrough complete");Application.Current.Shutdown();return;}
@@ -97,7 +98,7 @@ public sealed partial class MainWindow
                     var window=await Dialog(entry.Item1,entry.Item2,entry.Item3);await Dismiss(window);
                 }
                 await Menu(4,aboutMenu);await Wait(()=>Application.Current.Windows.OfType<Window>().Any(w=>w!=this&&w.IsVisible),"About opened");await Dismiss(Application.Current.Windows.OfType<Window>().Single(w=>w!=this&&w.IsVisible));
-                await Menu(4,diagnosticsMenu);await Wait(()=>Application.Current.Windows.OfType<Window>().Any(w=>w!=this&&w.IsVisible),"diagnostics opened");await Dismiss(Application.Current.Windows.OfType<Window>().Single(w=>w!=this&&w.IsVisible));
+                await CheckDiagnosticInteractions(Assert);
                 var pane=Current!.Pane;await DesktopInput.Click(pane);
                 string marker="UI_WALK_"+theme+"_"+language;
                 await DesktopInput.Text("echo "+marker);await DesktopInput.Keys(0x0D);
@@ -108,14 +109,15 @@ public sealed partial class MainWindow
                 var before=sidebar.Visibility;await Menu(3,toggleSidebarMenu);Assert(sidebar.Visibility!=before,"View menu toggles sidebar");await Menu(3,toggleSidebarMenu);
                 bool toolbar=SettingsStore.Current.ShowToolbar;await Menu(3,toggleToolbarMenu);Assert(SettingsStore.Current.ShowToolbar!=toolbar,"View menu persists toolbar toggle");
                 double oldWidth=ActualWidth,oldHeight=ActualHeight;await DesktopInput.Resize(this,MinWidth,oldHeight);
-                var commands=new[]{quickLocalButton,quickSshButton,quickConnectButton,quickReconnectButton,sftpButton,codexButton,quickForwardButton};
+                var commands=new[]{quickLocalButton,quickSshButton,quickReconnectButton,sftpButton,codexButton,codexExecutionButton,quickForwardButton};
                 var toolbarBounds=new Rect(0,0,commandToolbar.ActualWidth,commandToolbar.ActualHeight);double right=0;
                 foreach(var button in commands){var bounds=new Rect(button.TranslatePoint(new Point(),commandToolbar),button.RenderSize);Assert(button.IsVisible&&toolbarBounds.Contains(bounds)&&bounds.Left>=right,"minimum-width toolbar command fits without overlap: "+button.Name+" "+state);right=bounds.Right;}
-                Assert(!quickConnectButton.IsEnabled&&!quickReconnectButton.IsEnabled&&!sftpButton.IsEnabled&&!quickForwardButton.IsEnabled,"SSH-only toolbar actions disabled without SSH target");
+                Assert(!quickReconnectButton.IsEnabled&&!sftpButton.IsEnabled&&!quickForwardButton.IsEnabled,"SSH-only toolbar actions disabled without SSH target");
                 if(theme==2&&language==1){
                     await DesktopInput.Click(quickLocalButton);await Wait(()=>tabs.Items.Count==3&&Current!.Pane.Running,"toolbar opens real local shell");
                     await DesktopInput.Click(quickSshButton);await Wait(()=>Application.Current.Windows.OfType<ProfileDialog>().Any(w=>w.IsVisible),"toolbar opens new SSH editor");await Dismiss(Application.Current.Windows.OfType<ProfileDialog>().Single(w=>w.IsVisible));
                     await DesktopInput.Click(codexButton);await Wait(()=>Application.Current.Windows.OfType<CodexConnectionWindow>().Any(w=>w.IsVisible),"toolbar opens Codex integration");await Dismiss(Application.Current.Windows.OfType<CodexConnectionWindow>().Single(w=>w.IsVisible));
+                    await DesktopInput.Click(codexExecutionButton);await Wait(()=>OwnedWindows.OfType<CodexExecutionWindow>().Any(w=>w.IsVisible),"toolbar opens execution authorization");await Dismiss(OwnedWindows.OfType<CodexExecutionWindow>().Single(w=>w.IsVisible));
                     await ConfirmClose(MessageBoxResult.Yes,2);
                 }
                 await DesktopInput.Resize(this,oldWidth,oldHeight);await Menu(3,toggleToolbarMenu);Assert(!commandToolbar.IsVisible,"toolbar hides after view toggle");
@@ -135,9 +137,9 @@ public sealed partial class MainWindow
             await ConfirmClose(MessageBoxResult.No,2);
             await ConfirmClose(MessageBoxResult.Yes,1);
             await ConfirmClose(MessageBoxResult.Yes,0);
-            File.AppendAllText(report,"NOT RUN in this suite: unrelated native file pickers (trzsz pickers run in isolated SSH suite), user clipboard, IME, DPI/GPU matrix, live SSH/SFTP/Codex workflows (separate isolated integration suite); physical-pointer driver unreliable in this RDP session, UI Automation mode is recorded explicitly.\n");
-            Closed+=(_,_)=>File.AppendAllText(report,"PASS interactive walkthrough complete; actual Session/Exit closed the window; no screenshots used\n");
-            await Menu(1,exitMenu);
+            File.AppendAllText(report,"NOT RUN in this suite: unrelated native file pickers (trzsz pickers run in isolated SSH suite), user clipboard, IME, DPI/GPU matrix, live SSH/SFTP/Codex workflows (separate isolated integration suite); most controls use UI Automation; group drag/drop uses actual SendInput pointer movement. UI Automation mode is recorded explicitly.\n");
+            Closed+=(_,_)=>File.AppendAllText(report,"PASS interactive walkthrough complete; actual Configuration/Exit MyTerm closed the window; no screenshots used\n");
+            await Menu(0,exitMenu);
         }catch(Exception e){File.AppendAllText(report,"FAIL "+e+"\n");SettingsStore.Save(SettingsStore.Current with{ConfirmClose=false});Application.Current.Shutdown(1);}
     }
 }

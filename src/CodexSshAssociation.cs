@@ -58,10 +58,11 @@ internal sealed class CodexSshAssociation : IDisposable
     {
         using(pipe)try{
             var request=await AuthWire.Read<McpBridgeRequest>(pipe,lifetime.Token);if(request.Token!=Token)return;
+            DiagnosticLog.Current.Record(DiagnosticEvent.McpRequest);
             McpBridgeReply reply;
             await serial.WaitAsync(lifetime.Token);
-            try{reply=new(await Call(request.Name,request.Arguments),null);}catch(Exception ex){reply=new(null,ex.Message);}finally{serial.Release();}
-            await AuthWire.Write(pipe,reply,lifetime.Token);
+            try{reply=new(await Call(request.Name,request.Arguments),null);}catch(Exception ex){DiagnosticLog.Current.Record(DiagnosticEvent.McpError);reply=new(null,ex.Message);}finally{serial.Release();}
+            await AuthWire.Write(pipe,reply,lifetime.Token);DiagnosticLog.Current.Record(DiagnosticEvent.McpReply);
         }catch(Exception ex)when(ex is IOException or OperationCanceledException or ObjectDisposedException or JsonException){ }
     }
     private async Task<object> Call(string name,JsonElement arguments)

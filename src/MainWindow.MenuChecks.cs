@@ -17,11 +17,11 @@ public sealed partial class MainWindow
         foreach(var top in mainMenu.Items.OfType<MenuItem>()){
             top.IsSubmenuOpen=true;await Task.Delay(25);L10n.Refresh();foreach(var item in top.Items.OfType<MenuItem>())lines.Add("STATE "+item.Name+" | "+item.Header+" | enabled="+item.IsEnabled);top.IsSubmenuOpen=false;
         }
-        foreach(var pair in new[]{(settingsButton,typeof(SettingsWindow)),(keysMenu,typeof(SshKeyWindow)),(credentialsMenu,typeof(CredentialWindow)),(jumpsMenu,typeof(JumpManagerWindow)),(codexSettingsMenu,typeof(CodexConnectionWindow)),(codexExecutionMenu,typeof(CodexExecutionWindow)),(newSshMenu,typeof(ProfileDialog)),(diagnosticsMenu,typeof(Window)),(aboutMenu,typeof(AboutWindow))})await Open(pair.Item1,pair.Item2);
+        foreach(var pair in new[]{(settingsButton,typeof(SettingsWindow)),(keysMenu,typeof(SshKeyWindow)),(credentialsMenu,typeof(CredentialWindow)),(jumpsMenu,typeof(JumpManagerWindow)),(codexSettingsMenu,typeof(CodexConnectionWindow)),(codexExecutionMenu,typeof(CodexExecutionWindow)),(newSshMenu,typeof(ProfileDialog)),(diagnosticsMenu,typeof(DiagnosticsWindow)),(aboutMenu,typeof(AboutWindow))})await Open(pair.Item1,pair.Item2);
         var selectedBefore=tabs.SelectedItem;var original=SettingsStore.Current;var fixture=new ServerProfile{Name="Synthetic menu fixture",Host="example.invalid"};
         try{
             profiles.Add(fixture);servers.SelectedItem=fixture;
-            await Open(editConnectionMenu,typeof(ProfileDialog));await Open(connectionTestMenu,typeof(SshConnectionTestWindow));await Open(sftpMenu,typeof(SftpWindow));
+            await Open(editConnectionMenu,typeof(ProfileDialog));await Open(connectionTestMenu,typeof(SshConnectionTestWindow));
             var context=servers.ContextMenu!;context.PlacementTarget=servers;context.IsOpen=true;await Task.Delay(25);L10n.Refresh();if(!context.Items.OfType<MenuItem>().Any(item=>item.Name=="duplicateConnectionContext"&&(string)item.Header==L10n.T("复制连接")))throw new Exception("Server context localization did not follow the interface language");lines.Add("PASS server context menu opens and localizes");context.IsOpen=false;
             var copy=context.Items.OfType<MenuItem>().Single(item=>item.Name=="duplicateConnectionContext");copy.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));if(profiles.Count!=2)throw new Exception("Server context duplicate did not create an isolated profile");
             var delete=context.Items.OfType<MenuItem>().Single(item=>item.Name=="deleteConnectionContext");await Open(delete,typeof(ThemedMessageWindow),MessageBoxResult.Yes);if(profiles.Count!=1)throw new Exception("Server context delete did not remove its synthetic copy");

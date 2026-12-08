@@ -9,13 +9,13 @@
 ```powershell
 ./native/build.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.2
-./build/package-v1.2.2.ps1 -Phase App
-Expand-Archive dist/MyTermWindows-v1.2.2-win-x64.zip "dist/Verified MyTerm 1.2.2"
-./build/validate-v1.2.2.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.2/MyTermWindows"
-./build/validate-v1.2.2.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.2/MyTermWindows" -Ssh
-./build/package-v1.2.2.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.2/MyTermWindows"
-./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.2/MyTermWindows"
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.3
+./build/package-v1.2.3.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v1.2.3-win-x64.zip "dist/Verified MyTerm 1.2.3"
+./build/validate-v1.2.3.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.3/MyTermWindows"
+./build/validate-v1.2.3.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.3/MyTermWindows" -Ssh
+./build/package-v1.2.3.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.3/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.3/MyTermWindows"
 ./run.ps1
 ```
 
@@ -91,8 +91,8 @@ MyTermWindows 是独立 Windows 项目。路线、配置/数据格式、发布�
 ## 发行顺序
 
 1. 执行 `build/check-native-boundary.ps1`、`build/check-docs.ps1` 与 `build/check-locales.ps1`，按锁文件恢复依赖，发布到干净的一次性目录。
-2. 执行 `build/validate-v1.2.2.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh` 运行隔离真实 SSH 集成。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
-3. 使用 `build/package-v1.2.2.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
+2. 执行 `build/validate-v1.2.3.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh` 运行隔离真实 SSH 集成。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
+3. 使用 `build/package-v1.2.3.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
 4. 用 `build/install-local.ps1 -SourceDirectory <解压程序目录>` 安装已验证的包，检查固定目录与快捷方式，再向 Windows 仓库发布匹配的源码、便携包、验证材料和 SHA256。
 
 `build.ps1 -Publish` 构建候选包，优先使用 `tools/dotnet/dotnet.exe`。最终解压包完成验收后，再执行 `build/install-local.ps1 -SourceDirectory <解压目录>` 更新本机；安装暂存文件并保留上一版，固定快捷方式指向 `dist/MyTermWindows/MyTerm.Windows.exe`。正在运行的 SSH 会话不会被自动结束；AppData 配置独立于程序更新。
@@ -116,3 +116,13 @@ WPF 宿主可能在子 HWND 收到消息前处理导航键。NativeTerminalInput
 GUI 驱动中止后须在 finally 中释放本次已注入的 Ctrl/Shift/Alt；新的按下/文字输入始终检查前台所有权。独立 MyTerm.UiaProbe 通过公开 CUIAutomation COM 接口读取真实可见文本；本机旧托管 GetVisibleRanges/GetText 路径会使客户端崩溃，这是测试客户端边界，不用截图替代验收。原生 SAFEARRAY 文本范围所有权同步采用上游平衡 COM 指针的方式。
 
 原生 UIA SetFocus 必须实际执行；固定版本原提供程序仅返回 S_OK。限定扩展把请求交给 HWND 所属线程，验证提供程序身份、可见/启用/前台窗口并返回真实结果；驱动每次原生 UIA 聚焦后核对 GetFocus 是否为目标 HWND。转发必须用 SendMessageW，ANSI 转换会损坏中文/emoji。按键接收器保留进程句柄，核对准确结束标记字节、实际退出码和随后执行的 Shell 回应，不能仅凭可能被刷新覆盖的进程结束提示行判断。
+
+## 内嵌 SFTP、分组拖放与诊断
+
+SFTP 使用独立右侧 Grid 列中的 UserControl，不嵌套或重设 Window 父级，也不覆盖原生 HWND 空域。按活动 SessionTab.Id 缓存面板，保留独立不可变 SSH 链路快照，由活动分屏/标签控制可见性。始终显示标题和端点，本地/Codex 标签显示提示。隐藏保留传输；关闭关联会话只取消/释放其面板。对话框及选择器以 Window.GetWindow(panel) 为 Owner。三级回环 SSH 验收同配置不同 OSC 7 目录、实际列表、切换、隐藏重开及分别关闭。
+
+分组移动通过真实 OLE 拖放，从连接行拖至组标题/组内成员或明确的移出区域；只接受本窗口私有格式和现有连接 ID。保留 ID、链路字段和凭据，使用已有存储保存。四种主题/语言组合均通过真实鼠标按下、移动、释放后核对保存结果，覆盖移入与移出。异常 finally 只释放自己注入的按下；不得向外部前台进程注入文字或新按下。保留键盘可达的分组管理。
+
+帮助只包含诊断、关于；文档随包提供，移除启动菜单。退出 MyTerm 放在配置中，不在会话里提供含糊的退出。工具栏独立提供 Codex 执行授权。
+
+诊断默认关闭，开始后最多 15 分钟、内存环形队列最新 5000 条，可标记问题时间、停止并通过真实保存对话框导出。关闭诊断窗口继续记录，退出程序清空。只允许强类型元数据：应用/系统/运行时/原生能力、匿名会话 ID/类型、尺寸/焦点/滚动、字节数及 MCP 请求/响应/错误事件。不采集命令、终端正文、令牌、主机名、路径、异常正文、用户文件或配置。仅导出 diagnostic.json 和中英文摘要，不自动上传或推定原因。验收停止/过期/淘汰/清除和真实 GUI 导出；执行合成私密标记并确认标记与用户路径未进入包。空记录或单次正常不能证明间歇故障已解决。

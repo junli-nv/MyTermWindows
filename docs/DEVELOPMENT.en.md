@@ -9,13 +9,13 @@ Use Windows x64, .NET SDK 10, Windows OpenSSH Client. Dependencies are pinned in
 ```powershell
 ./native/build.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.2
-./build/package-v1.2.2.ps1 -Phase App
-Expand-Archive dist/MyTermWindows-v1.2.2-win-x64.zip "dist/Verified MyTerm 1.2.2"
-./build/validate-v1.2.2.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.2/MyTermWindows"
-./build/validate-v1.2.2.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.2/MyTermWindows" -Ssh
-./build/package-v1.2.2.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.2/MyTermWindows"
-./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.2/MyTermWindows"
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.3
+./build/package-v1.2.3.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v1.2.3-win-x64.zip "dist/Verified MyTerm 1.2.3"
+./build/validate-v1.2.3.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.3/MyTermWindows"
+./build/validate-v1.2.3.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.3/MyTermWindows" -Ssh
+./build/package-v1.2.3.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.3/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.3/MyTermWindows"
 ./run.ps1
 ```
 
@@ -91,8 +91,8 @@ Follow [UI regression and acceptance requirements](UI-REGRESSION.en.md): record 
 ## Release sequence
 
 1. Run `build/check-native-boundary.ps1`, `build/check-docs.ps1` and `build/check-locales.ps1`; restore locked dependencies and publish to a clean disposable directory.
-2. Run `build/validate-v1.2.2.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` for isolated live SSH integration. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
-3. Package with `build/package-v1.2.2.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
+2. Run `build/validate-v1.2.3.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` for isolated live SSH integration. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
+3. Package with `build/package-v1.2.3.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
 4. Install the validated extracted folder with `build/install-local.ps1 -SourceDirectory <folder>`. Verify the fixed installation and shortcut, then publish matching source, portable archive, evidence and SHA256 checksums to the Windows repository.
 
 `build.ps1 -Publish` is a development convenience that publishes and installs immediately; it does **not** run acceptance or authorize skipping the release sequence. The GitHub workflow builds and uploads artifacts; it does **not** perform real desktop acceptance or automatically establish a verified GitHub Release. Update versioned script paths when advancing the version.
@@ -116,3 +116,13 @@ Microsoft's [message-loop interoperability documentation](https://learn.microsof
 The GUI driver must release only its own injected Ctrl/Shift/Alt key-downs in a finally block after an abort. New key-downs/text always require foreground ownership. The out-of-process MyTerm.UiaProbe uses the public CUIAutomation COM API for actual visible text; the legacy managed GetVisibleRanges/GetText path crashed the client on this OS. This is a test-client boundary, not a screenshot substitute. Native SAFEARRAY text-range ownership also follows the upstream balanced COM-pointer pattern.
 
 Native UIA SetFocus must perform the operation: the pinned provider originally returned S_OK without focusing. The bounded override dispatches to the HWND owner thread, validates the current provider identity and visible/enabled foreground owner, and reports the actual result. Native UIA actions in the driver assert GetFocus against the requested HWND after every focus operation. Message forwarding must use SendMessageW; ANSI thunking corrupts Chinese/emoji. The keyboard receiver retains its process handle and verifies exact sentinel bytes, real exit status and a subsequent executed shell response; a transient end-of-process console line alone is insufficient.
+
+## Docked SFTP, group dragging and diagnostics
+
+SFTP is a UserControl in its own right-hand grid column, never a reparented Window and never overlaid on the native HWND airspace. Cache panels by live SessionTab.Id, keep each immutable SSH route snapshot, and update visibility from the active split/tab. Always display title plus endpoint; a local/Codex tab must show a placeholder. Hide keeps transfers; disposing the linked session cancels/disposes only its panel. Dialogs and pickers use Window.GetWindow(panel). Test same-profile sessions with different OSC 7 paths, actual listings, switching, hide/reopen and closing one session over three-hop loopback SSH.
+
+Group moves use real OLE drag/drop from the connection row to a group header/member or the explicit ungroup target. Only this window's private data format and existing connection ID are accepted. Preserve IDs, route fields and credentials; save atomically through the existing store. In all four theme/language combinations, inject real pointer press/movement/release and verify the saved group after both directions. Release an injected mouse-down in finally after abort; never send text/new downs to an external foreground process. Keyboard-accessible group management remains available.
+
+Help contains Diagnostics and About; documentation stays in the package without a menu launcher. Exit MyTerm belongs under Configuration and must not appear as an ambiguous Session exit. The toolbar exposes Codex execution grants independently of access configuration.
+
+Diagnostics defaults off. Start a 15-minute in-memory 5,000-event ring, mark the issue time, stop and export through the actual Save dialog. A closed diagnostic window keeps recording; exiting clears it. Use only typed metadata: app/OS/runtime/native capability, anonymous session ID/kind, dimensions/focus/scroll state, byte counts and MCP request/reply/error events. Never collect commands, terminal text, tokens, hostnames, paths, exceptions, user files or configuration. Export only diagnostic.json and both language summaries. No automatic upload or automatic failure attribution. Test stop/expiry/overflow/clear and real GUI export; execute a synthetic private sentinel, then verify it and the user path are absent from the archive. An empty trace or a healthy sample is not proof an intermittent issue is fixed.

@@ -2,20 +2,20 @@
 
 [简体中文](BACKLOG.zh-CN.md) · [Developer guide](DEVELOPMENT.en.md)
 
-Windows maintains a WPF workspace, Microsoft's native terminal engine and independent SSH/SFTP/Codex modules. No browser fallback or separate VT/layout engine is maintained. Current source targets 1.2.2; an implementation is not a release acceptance result.
+Windows maintains a WPF workspace, Microsoft's native terminal engine and independent SSH/SFTP/Codex modules. No browser fallback or separate VT/layout engine is maintained. Current source targets 1.2.3; an implementation is not a release acceptance result.
 
 | Item | Current implementation | Acceptance / remaining work |
 | --- | --- | --- |
 | Workspace and tabs | Configuration/Session/Edit/View/Help, optional compact toolbar; tab drag and keyboard ordering, horizontal overflow list, rename/reconnect/close commands | Real workspace tests preserve HWND/output, select overflow targets and close only intended tabs. Physical drag still needs a reliable pointer environment. |
-| SSH/SFTP linkage | Independent SFTP window per actual SSH pane; profile/route snapshot and OSC 7 directory navigation | Fresh three-hop fixture verifies duplicate-profile windows, separate directories and closing only the corresponding window. Shells without OSC 7 use manual paths. |
+| SSH/SFTP linkage | Resizable right-side panel per actual SSH pane; explicit session title/endpoint, immutable route snapshot, OSC 7 navigation | Three-hop fixtures verify duplicate-profile directories, switching, hide/reopen, local-tab placeholder and per-session disposal. Shells without OSC 7 use manual paths. |
 | Splits and broadcast | Up to four independent panes per tab; resize dividers; explicit broadcast targets, persistent warning and immediate stop; Codex excluded | Actual keyboard commands execute in selected targets and do not reach an unselected session. Recheck final portable package. |
-| Connection navigation | Favorites, Recently used, search and group management (create/move/rename/dissolve), compatible profile fields | Real context action/filter and isolated-store group persistence use synthetic profiles. Empty groups are local; per-connection group fields export normally. |
+| Connection navigation | Double-click/Enter, group create/rename/dissolve and physical drag in/out; search/favorite/recent filters and extra Connect controls removed | Four theme/language combinations drag through actual mouse input and verify persisted IDs/credentials. Imported metadata is preserved. |
 | Codex workflow | Active SSH pane preselected; refreshed lists retain target; configuration, proxy, login and live execution grants remain in existing pages | Fixture verifies target selection. Real-account sign-in/model calls require separate account acceptance. No chat sidebar. |
 | Native search and colors | Upstream native search across physical wraps; previous/next/case/no-match; keyword rules, ANSI precedence and local/full-screen opt-ins | Real settings, Unicode/emoji Find/Copy and continued shell input verified; continue scroll, resize and full-screen stress on the final package. |
 | Native history and bold-bright | Runtime scrollback limit up to 32,700 lines; estimated shared budget; native intense-color mode | Real Save and old-content eviction verified. Shared-budget stress and final full-app performance report required. |
 | Input and rendering | Initial ConPTY size matches native viewport; redundant resizes avoided; bounded batched keyboard queue; shortcut suppression cleared across focus changes | Retained regressions cover background-tab corruption and rapid long commands. Full theme/language/menu regression must finish before release. |
 | Advanced native appearance | Selection foreground, cursor text colors and advanced selection/alternate-scroll settings retain old values but remain disabled | Not implemented. Extend maintained upstream APIs, then validate actual effects; do not imitate them by rewriting output. |
-| Field/environment coverage | Real UIA/keyboard runner and isolated loopback SSH suites | Physical drag, unrelated OS pickers, IME candidates, DPI/GPU matrix and actual WSL Linux sessions remain unverified on this machine. Do not label these passed. |
+| Field/environment coverage | Real UIA/keyboard runner and isolated loopback SSH suites | Physical tab/selection dragging, unrelated OS pickers, IME candidates, DPI/GPU matrix and actual WSL Linux sessions remain unverified on this machine. Do not label these passed. |
 
 Before publishing: pass all required suites on the final extracted archive, update both languages and local installation/shortcut, publish only to MyTermWindows, then remove superseded releases/tags. Keep failures and coverage gaps explicit. Follow [actual UI regression requirements](UI-REGRESSION.en.md).
 

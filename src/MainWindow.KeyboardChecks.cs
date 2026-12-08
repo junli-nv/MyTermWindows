@@ -19,7 +19,7 @@ public sealed partial class MainWindow
         async Task Output(TerminalPane pane,string marker){for(int i=0;i<100;i++){if((await pane.ReadScreen()).Split('\n').Any(l=>l.Trim()==marker)){check(true,label+" "+marker);return;}await Task.Delay(100);}throw new Exception(label+" missing executed output: "+marker);}
         DesktopInput.RequireDesktop();await DesktopInput.Activate(this);
         await Wait(()=>servers.ItemContainerGenerator.ContainerFromIndex(0) is FrameworkElement,"keyboard fixture sidebar ready");await DesktopInput.Click((FrameworkElement)servers.ItemContainerGenerator.ContainerFromIndex(0));
-        await DesktopInput.Click((MenuItem)mainMenu.Items[1]);await DesktopInput.Click(connectMenu);await Wait(()=>Current?.Authentication?.IsAuthenticated==true&&Current.Pane.Running,"keyboard route authenticated");
+        await DesktopInput.Keys(0x0D);await Wait(()=>Current?.Authentication?.IsAuthenticated==true&&Current.Pane.Running,"keyboard route authenticated");
         var pane=Current!.Pane;var tab=tabs.SelectedItem;await DesktopInput.Click(pane);
         var directory=Path.Combine(fixture,"key completion");Directory.CreateDirectory(directory);File.WriteAllText(Path.Combine(directory,"complete-target.txt"),"MYTERM_TAB_COMPLETION_OK\r\n");
         await DesktopInput.Text("cd /d \""+directory+"\"");await DesktopInput.Keys(0x0D);await Task.Delay(300);

@@ -63,6 +63,9 @@ public sealed class TerminalPane : Grid,IDisposable
     public bool Stopped=>stopped;
     public bool Running=>session.IsRunning;
     public string? InitializationError{get;private set;}
+    internal Guid DiagnosticId {get;}=Guid.NewGuid();
+    internal TerminalDiagnosticState DiagnosticSnapshot()=>new(ready,Running,stopped,IsVisible,hwnd!=IntPtr.Zero&&NativeTerminalInput.HasFocus(hwnd),columns,rows,ActualWidth,ActualHeight,scrollbar?.Value??0,scrollbar?.Maximum??0);
+    private void RecordDiagnostic(DiagnosticEvent kind,int? bytes=null){if(DiagnosticLog.Current.Recording)DiagnosticLog.Current.Record(kind,DiagnosticId,bytes,DiagnosticSnapshot());}
     internal string DiagnosticState=>$"native=true, initialized={initialized}, ready={ready}, stopped={stopped}, running={Running}, hwnd={hwnd!=0}, size={ActualWidth}x{ActualHeight}, cells={terminal.Columns}x{terminal.Rows}, connectionCells={columns}x{rows}";
     internal double ScrollPositionForCheck=>scrollbar?.Value??0;
     internal double ScrollMaximumForCheck=>scrollbar?.Maximum??0;
@@ -82,7 +85,7 @@ public sealed class TerminalPane : Grid,IDisposable
         RowDefinitions.Add(new(){Height=GridLength.Auto});RowDefinitions.Add(new(){Height=GridLength.Auto});RowDefinitions.Add(new(){Height=new GridLength(1,GridUnitType.Star)});
         BuildFindBar();SetRow(findBar,1);Children.Add(findBar);SetRow(terminal,2);Children.Add(terminal);ApplySurface();
         var paneRow=new DockPanel();paneHeader.Child=paneRow;var closePane=new Button{Content="×",Padding=new Thickness(5,0,5,0),MinHeight=22,ToolTip="关闭当前窗格"};DockPanel.SetDock(closePane,Dock.Right);paneRow.Children.Add(closePane);paneRow.Children.Add(paneTitle);L10n.Exclude(paneTitle);Children.Add(paneHeader);closePane.Click+=(_,_)=>{Activated?.Invoke();WindowActionRequested?.Invoke("closePane");};
-        connection=new(Start,text=>{bool accepted=QueueInput(text);if(accepted&&NativeTerminalInput.InUserInput)UserInputSubmitted?.Invoke(text,false);},(r,c)=>{rows=(int)r;columns=(int)c;if(ready&&!disposed&&r>0&&c>0)session.Resize(columns,rows);},()=>{});
+        connection=new(Start,text=>{bool accepted=QueueInput(text);if(accepted&&NativeTerminalInput.InUserInput)UserInputSubmitted?.Invoke(text,false);},(r,c)=>{rows=(int)r;columns=(int)c;if(ready&&!disposed&&r>0&&c>0){session.Resize(columns,rows);RecordDiagnostic(DiagnosticEvent.Resize);}},()=>{});
         UiTheme.Changed+=ApplySettings;
         Loaded+=(_,_)=>{if(initialized||disposed)return;initialized=true;try{hwnd=NativeTerminalAutomation.Handle(terminal);scrollbar=FindChild<ScrollBar>(terminal);nativeInput=new(hwnd,HandleNativeMessage,()=>openMenu?.IsOpen==true&&PresentationSource.FromVisual(openMenu) is System.Windows.Interop.HwndSource popup?popup.Handle:IntPtr.Zero,FocusTerminal);extensions=NativeTerminalExtensions.Attach(terminal);ready=true;ApplySettings();StartupSnapshot=(Palette()["background"],fontSize);terminal.Connection=connection;}catch(Exception e){FailInitialization(e);}};
         IsVisibleChanged+=(_,_)=>{if(IsVisible)FocusTerminal();};
@@ -94,7 +97,7 @@ public sealed class TerminalPane : Grid,IDisposable
     private void Start()
     {
         if(disposed||session.IsRunning||stopped)return;
-        try{ApplySettings();var launch=remote?TrzszSupport.Wrap(executable,arguments):(executable,arguments);session.Start(launch.Item1,launch.Item2,workingDirectory,environment,Math.Max(2,terminal.Columns),Math.Max(1,terminal.Rows));timer.Start();status("会话运行中 · 选中即复制 · 中键粘贴 · 右键菜单");Started?.Invoke();}
+        try{ApplySettings();var launch=remote?TrzszSupport.Wrap(executable,arguments):(executable,arguments);session.Start(launch.Item1,launch.Item2,workingDirectory,environment,Math.Max(2,terminal.Columns),Math.Max(1,terminal.Rows));timer.Start();status("会话运行中 · 选中即复制 · 中键粘贴 · 右键菜单");RecordDiagnostic(DiagnosticEvent.SessionStarted);Started?.Invoke();}
         catch(Exception e){FailInitialization(e);}
     }
     private void FailInitialization(Exception error){stopped=true;InitializationError=error.ToString();status("终端初始化失败："+error.Message);var note=new TextBlock{Text=L10n.T("终端初始化失败：")+error.Message,Margin=new Thickness(20),TextWrapping=TextWrapping.Wrap};note.SetResourceReference(TextBlock.ForegroundProperty,"TextBrush");SetRow(note,1);Children.Add(note);ProcessExited?.Invoke(-1);}
@@ -121,7 +124,7 @@ public sealed class TerminalPane : Grid,IDisposable
     {
         if(disposed||!ready)return;using var batch=new MemoryStream();while(batch.Length<65536&&pending.TryDequeue(out var bytes)){batch.Write(bytes);slots.Release();}
         if(batch.Length==0){extensions?.Refresh();FinishExit();return;}var data=batch.ToArray();history?.Append(data);var chars=new char[Encoding.UTF8.GetMaxCharCount(data.Length)];int count=decoder.GetChars(data,chars,false);string text=new(chars,0,count);
-        TrackModes(text);connection.Output(text);ObservedOutput?.Invoke(text);FinishExit();
+        RecordDiagnostic(DiagnosticEvent.Output,data.Length);TrackModes(text);connection.Output(text);ObservedOutput?.Invoke(text);FinishExit();
     }
     private void TrackModes(string text){string all=modeTail+text;
         foreach(Match location in Regex.Matches(all,@"\x1b\]7;([^\x07\x1b]{1,8192})(?:\x07|\x1b\\)")){
@@ -131,9 +134,9 @@ public sealed class TerminalPane : Grid,IDisposable
         }
 foreach(Match match in Regex.Matches(all,"\x1b\\[\\?([0-9;]+)([hl])"))foreach(string value in match.Groups[1].Value.Split(';'))if(int.TryParse(value,out int mode)){if(match.Groups[2].Value=="h")modes.Add(mode);else modes.Remove(mode);}modeTail=all.Length>16384?all[^16384..]:all;}
     private bool ApplicationMouse=>modes.Contains(1000)||modes.Contains(1002)||modes.Contains(1003);
-    private void FinishExit(){if(disposed||!pending.IsEmpty||pendingExit is not int code)return;pendingExit=null;stopped=true;timer.Stop();history?.Dispose();history=null;connection.Output("\r\n\x1b[90m"+L10n.T(code==0?"会话已结束。":"连接已断开（退出码 ")+ (code==0?"":code+"）。")+"\x1b[0m\r\n");status(code==0?"会话已结束，输出已保留":"连接已断开 · 退出码 "+code+" · 按 R 重新连接");ProcessExited?.Invoke(code);}
+    private void FinishExit(){if(disposed||!pending.IsEmpty||pendingExit is not int code)return;pendingExit=null;stopped=true;timer.Stop();history?.Dispose();history=null;connection.Output("\r\n\x1b[90m"+L10n.T(code==0?"会话已结束。":"连接已断开（退出码 ")+ (code==0?"":code+"）。")+"\x1b[0m\r\n");status(code==0?"会话已结束，输出已保留":"连接已断开 · 退出码 "+code+" · 按 R 重新连接");RecordDiagnostic(DiagnosticEvent.SessionExited);ProcessExited?.Invoke(code);}
     public void SetPaneChrome(string title,bool active,bool visible){paneTitle.Text=title;paneTitle.SetResourceReference(TextBlock.ForegroundProperty,active?"AccentBrush":"MutedBrush");paneHeader.SetResourceReference(Border.BorderBrushProperty,active?"AccentBrush":"BorderBrush");paneHeader.SetResourceReference(Border.BackgroundProperty,"PanelBrush");paneHeader.Visibility=visible?Visibility.Visible:Visibility.Collapsed;}
-    private bool QueueInput(string text){if(stopped){if(text is "r" or "R")ReconnectRequested?.Invoke();return false;}if(disposed||!session.IsRunning)return false;int characters=Interlocked.Add(ref queuedInputCharacters,text.Length);if(text.Length>8*1024*1024+64||characters>8*1024*1024+1024||!input.Writer.TryWrite(text)){Interlocked.Add(ref queuedInputCharacters,-text.Length);status("输入队列繁忙，请稍后重试。");return false;}if(SettingsStore.Current.ScrollOnInput)Scroll("bottom");return true;}
+    private bool QueueInput(string text){if(stopped){if(text is "r" or "R")ReconnectRequested?.Invoke();return false;}if(disposed||!session.IsRunning)return false;int characters=Interlocked.Add(ref queuedInputCharacters,text.Length);if(text.Length>8*1024*1024+64||characters>8*1024*1024+1024||!input.Writer.TryWrite(text)){Interlocked.Add(ref queuedInputCharacters,-text.Length);status("输入队列繁忙，请稍后重试。");return false;}if(SettingsStore.Current.ScrollOnInput)Scroll("bottom");RecordDiagnostic(DiagnosticEvent.Input,Encoding.UTF8.GetByteCount(text));return true;}
 
     public void SendInput(string text)=>QueueInput(text);
     private void SubmitUserControl(string text){if(QueueInput(text))UserInputSubmitted?.Invoke(text,false);}
@@ -168,7 +171,7 @@ foreach(Match match in Regex.Matches(all,"\x1b\\[\\?([0-9;]+)([hl])"))foreach(st
     }
     private bool HandleNativeMessage(uint message,IntPtr w,IntPtr l)
     {
-        if(disposed)return false;if(message==0x7)Activated?.Invoke();var settings=SettingsStore.Current;bool ctrl=NativeTerminalInput.Down(0x11),shift=NativeTerminalInput.Down(0x10),alt=NativeTerminalInput.Down(0x12);
+        if(disposed)return false;if(message is 0x7 or 0x8)RecordDiagnostic(message==0x7?DiagnosticEvent.Focus:DiagnosticEvent.Blur);if(message is 0x20A or 0x20E)RecordDiagnostic(DiagnosticEvent.Scroll);if(message==0x7)Activated?.Invoke();var settings=SettingsStore.Current;bool ctrl=NativeTerminalInput.Down(0x11),shift=NativeTerminalInput.Down(0x10),alt=NativeTerminalInput.Down(0x12);
         if(message is 0x100 or 0x104){string? action=KeyAction(w.ToInt32(),ctrl,shift,alt,settings);if(w.ToInt32()==0xBC)DesktopInput.Trace?.Invoke($"NATIVE COMMA ctrl={ctrl}, shift={shift}, alt={alt}, action={action}");if(action==null)return false;Dispatcher.BeginInvoke(()=>RunAction(action));return true;}
         if(message is 0x205 or 0x7B&&(!ApplicationMouse||shift)){Dispatcher.BeginInvoke(()=>{if(settings.RightClick==RightClickAction.Paste&&!shift)Paste();else if(settings.RightClick==RightClickAction.Enter&&!shift)QueueInput("\r");else ShowTerminalMenu();});return true;}
         if(message==0x208&&(!ApplicationMouse||shift)){Dispatcher.BeginInvoke(()=>{if(ctrl&&settings.ZoomMouse)Zoom(0);else if(shift)Copy();else if(settings.MiddleClickPaste)Paste();});return true;}
@@ -244,5 +247,5 @@ foreach(Match match in Regex.Matches(all,"\x1b\\[\\?([0-9;]+)([hl])"))foreach(st
             await session.WriteAsync(string.Join(' ',paths.Select(path=>"\""+path+"\""))+" ",cancellation.Token);
         }catch(Exception e){status(e.Message);}
     }
-    public void Dispose(){if(disposed)return;disposed=true;if(openMenu!=null)openMenu.IsOpen=false;timer.Stop();searchTimer.Stop();UiTheme.Changed-=ApplySettings;cancellation.Cancel();input.Writer.TryComplete();nativeInput?.Dispose();extensions?.Detach();connection.Detach();history?.Dispose();session.Dispose();}
+    public void Dispose(){if(disposed)return;RecordDiagnostic(DiagnosticEvent.SessionClosed);disposed=true;if(openMenu!=null)openMenu.IsOpen=false;timer.Stop();searchTimer.Stop();UiTheme.Changed-=ApplySettings;cancellation.Cancel();input.Writer.TryComplete();nativeInput?.Dispose();extensions?.Detach();connection.Detach();history?.Dispose();session.Dispose();}
 }

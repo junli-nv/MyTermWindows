@@ -4,11 +4,11 @@ $ProgressPreference='SilentlyContinue'
 $projectRoot=Split-Path $PSScriptRoot -Parent
 & (Join-Path $PSScriptRoot 'check-docs.ps1')
 & (Join-Path $PSScriptRoot 'check-native-boundary.ps1')
-$published=if($PublishedDirectory){[IO.Path]::GetFullPath($PublishedDirectory)}else{Join-Path $projectRoot 'dist\MyTermWindows-v1.2.2'}
-$staging=Join-Path $projectRoot 'dist\portable-v1.2.2\MyTermWindows'
-$evidence=Join-Path $projectRoot 'dist\validation-v1.2.2'
-$archive=Join-Path $projectRoot 'dist\MyTermWindows-v1.2.2-win-x64.zip'
-$validationArchive=Join-Path $projectRoot 'dist\MyTermWindows-v1.2.2-validation.zip'
+$published=if($PublishedDirectory){[IO.Path]::GetFullPath($PublishedDirectory)}else{Join-Path $projectRoot 'dist\MyTermWindows-v1.2.3'}
+$staging=Join-Path $projectRoot 'dist\portable-v1.2.3\MyTermWindows'
+$evidence=Join-Path $projectRoot 'dist\validation-v1.2.3'
+$archive=Join-Path $projectRoot 'dist\MyTermWindows-v1.2.3-win-x64.zip'
+$validationArchive=Join-Path $projectRoot 'dist\MyTermWindows-v1.2.3-validation.zip'
 if($Phase -ne 'Evidence'){
 if((Test-Path $archive) -or (Test-Path $staging)){throw 'Release staging/archive already exists; do not overwrite prepared artifacts'}
 New-Item -ItemType Directory -Path $staging,$evidence -Force|Out-Null
@@ -33,13 +33,13 @@ foreach($line in $manifest){$parts=$line -split '  ',2;$actual=Join-Path $report
 foreach($name in @('checks-result.txt','smoke-result.txt','desktop-details.txt','ssh-integration-result.txt','menu-coverage-result.txt','rendering-result.txt','tab-theme-result.txt','interactive-ui-result.txt','workspace-result.txt','native-extension-result.txt','performance-result.json','interop-result.txt','keyboard-result.txt')){Copy-Item -LiteralPath (Join-Path $reportSource $name) -Destination $evidence}
 $live=Join-Path $reportSource 'codex-mcp-live-result.json';if(Test-Path $live){Copy-Item -LiteralPath $live -Destination $evidence}
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'keyboard-before-v1.2.2.txt') -Destination $evidence
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'validation-v1.2.2.txt') -Destination $evidence
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'validation-v1.2.3.txt') -Destination $evidence
 Copy-Item -LiteralPath (Join-Path $projectRoot 'VALIDATION.md') -Destination $evidence
 Copy-Item -LiteralPath (Join-Path $projectRoot 'docs') -Destination (Join-Path $evidence 'docs') -Recurse
 
 Compress-Archive -Path (Join-Path $evidence '*') -DestinationPath $validationArchive -CompressionLevel Optimal
 }
 $checksums=foreach($path in @($archive,$validationArchive)){if(Test-Path -LiteralPath $path){(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLower()+'  '+[IO.Path]::GetFileName($path)}}
-[IO.File]::WriteAllLines((Join-Path $projectRoot 'dist\SHA256SUMS-windows-v1.2.2.txt'),$checksums,(New-Object Text.UTF8Encoding($false)))
+[IO.File]::WriteAllLines((Join-Path $projectRoot 'dist\SHA256SUMS-windows-v1.2.3.txt'),$checksums,(New-Object Text.UTF8Encoding($false)))
 Get-Item $archive,$validationArchive -ErrorAction SilentlyContinue|Select-Object Name,Length
 $checksums

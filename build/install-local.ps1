@@ -1,7 +1,7 @@
 param([string]$SourceDirectory)
 $ErrorActionPreference='Stop'
 $projectRoot=Split-Path $PSScriptRoot -Parent
-if(-not $SourceDirectory){$SourceDirectory=Join-Path $projectRoot 'dist\MyTermWindows-v1.2.2'}
+if(-not $SourceDirectory){$SourceDirectory=Join-Path $projectRoot 'dist\MyTermWindows-v1.2.3'}
 $SourceDirectory=[IO.Path]::GetFullPath($SourceDirectory)
 $distRoot=[IO.Path]::GetFullPath((Join-Path $projectRoot 'dist'))
 $target=Join-Path $distRoot 'MyTermWindows'

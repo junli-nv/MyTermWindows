@@ -1,0 +1,27 @@
+PASS ephemeral key generation
+PASS ephemeral key generation
+PASS isolated loopback sshd 0
+PASS isolated loopback sshd 1
+PASS isolated loopback sshd 2
+PASS isolated loopback sshd 3
+PASS direct keyboard fixture sidebar ready
+PASS direct keyboard route authenticated
+FAIL System.Exception: direct Tab remains in SSH terminal instead of navigating application controls
+   at MyTerm.Windows.SshIntegrationChecks.<>c__DisplayClass0_0.<Run>g__Check|0(Boolean ok, String name) in C:\Users\Administrator\source\MyTermWindows\src\SshIntegrationChecks.cs:line 16
+   at MyTerm.Windows.MainWindow.CheckSshKeyboardInteractions(ServerProfile profile, String fixture, Action`2 check, String label) in C:\Users\Administrator\source\MyTermWindows\src\MainWindow.KeyboardChecks.cs:line 27
+   at MyTerm.Windows.MainWindow.<>c__DisplayClass63_0.<<CheckSshKeyboard>b__1>d.MoveNext() in C:\Users\Administrator\source\MyTermWindows\src\MainWindow.KeyboardChecks.cs:line 13
+--- End of stack trace from previous location ---
+   at MyTerm.Windows.MainWindow.CheckSshKeyboard(ServerProfile route, String fixture, Action`2 check, String label) in C:\Users\Administrator\source\MyTermWindows\src\MainWindow.KeyboardChecks.cs:line 14
+   at MyTerm.Windows.SshIntegrationChecks.Run(String user) in C:\Users\Administrator\source\MyTermWindows\src\SshIntegrationChecks.cs:line 55
+SSHD diagnostic: kex_exchange_identification: read: Connection aborted
+kex_exchange_identification: read: Connection aborted
+
+SSHD diagnostic: kex_exchange_identification: read: Connection aborted
+kex_exchange_identification: read: Connection aborted
+
+SSHD diagnostic: kex_exchange_identification: read: Connection aborted
+kex_exchange_identification: read: Connection aborted
+
+SSHD diagnostic: kex_exchange_identification: read: Connection aborted
+kex_exchange_identification: read: Connection aborted
+

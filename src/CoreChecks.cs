@@ -12,6 +12,7 @@ public static class CoreChecks
         var report=new StringBuilder();
         void Check(bool value,string description){if(!value)throw new Exception(description);report.AppendLine("PASS "+description);}
         try{
+            var clock=DateTimeOffset.UtcNow;var log=new DiagnosticLog(3,()=>clock);log.Record(DiagnosticEvent.Marker);Check(log.Snapshot().Entries.Length==0,"diagnostics off by default");log.Start();for(int i=1;i<=5;i++)log.Record(DiagnosticEvent.Output,bytes:i);var trace=log.Snapshot();Check(trace.Entries.Select(e=>e.ByteCount).SequenceEqual(new int?[]{3,4,5})&&trace.Dropped==3,"diagnostics bounded ordered ring records loss");clock=clock.AddMinutes(16);log.Record(DiagnosticEvent.Marker);Check(!log.Recording&&log.Snapshot().Entries.Length==3,"diagnostics stop automatically after time limit");log.Clear();Check(log.Snapshot().Entries.Length==0&&log.Snapshot().Started==null,"diagnostics clear removes metadata");
             var nativeInfo=Path.Combine(AppContext.BaseDirectory,"native-engine-info.json");
             if(File.Exists(nativeInfo)){
                 using var info=System.Text.Json.JsonDocument.Parse(File.ReadAllText(nativeInfo));

@@ -87,7 +87,7 @@ public sealed partial class MainWindow
     }
     private void DisposePane(SessionTab info)
     {
-        if(sftpWindows.Remove(info.Id,out var files))files.Close();
+        if(sftpPanels.Remove(info.Id,out var files)){sftpHost.Children.Remove(files);files.Dispose();}
         info.Pane.Dispose();terminalHost.Children.Remove(info.Pane);info.CodexEnvironment?.Dispose();info.Authentication?.Dispose();info.Forwarding?.Dispose();info.Association?.Dispose();
         foreach(var association in codexAssociations.Where(a=>a.Target.Id==info.Id).ToArray())association.Dispose();
         broadcastTargets.Remove(info.Id);if(broadcastTargets.Count<2)StopBroadcast();

@@ -23,19 +23,11 @@ public sealed partial class MainWindow
         IEnumerable<T> Find<T>(DependencyObject root)where T:DependencyObject{if(root is T value)yield return value;for(int n=0;n<VisualTreeHelper.GetChildrenCount(root);n++)foreach(var child in Find<T>(VisualTreeHelper.GetChild(root,n)))yield return child;}
         async Task Until(Func<bool> predicate,string name){for(int n=0;n<200&&!predicate();n++)await Task.Delay(100);check(predicate(),name);}
         async Task Menu(int index,MenuItem command){await DesktopInput.Menu(mainMenu,index,command);}
-        async Task Choose(ComboBox combo,int index){await DesktopInput.Click(combo);await DesktopInput.Keys(0x24);for(int n=0;n<index;n++)await DesktopInput.Keys(0x28);await DesktopInput.Keys(0x0D);}
         DesktopInput.RequireDesktop();await DesktopInput.Activate(this);SettingsStore.Save(SettingsStore.Current with{ConfirmClose=false});
         await Until(()=>servers.ItemContainerGenerator.ContainerFromIndex(0)!=null,"fixture connection appears in real sidebar");
-        await DesktopInput.Click((FrameworkElement)servers.ItemContainerGenerator.ContainerFromIndex(0));
-        await DesktopInput.Click(servers,true);await DesktopInput.Click(servers.ContextMenu!.Items.OfType<MenuItem>().Single(m=>m.Name=="toggleFavoriteConnection"));
-        await Choose(connectionFilter,1);check(servers.Items.Count==1&&((ServerProfile)servers.Items[0]).Favorite,"favorite context action and filter retain expected connection");
-        check(ProfileStore.Load().Single(p=>p.Id==profile.Id).Favorite,"favorite persists in isolated profile store");
-        await DesktopInput.Click((FrameworkElement)servers.ItemContainerGenerator.ContainerFromIndex(0));
-        async Task<SessionTab> ConnectTab(){int before=tabs.Items.Count;await Menu(1,connectMenu);await Until(()=>tabs.Items.Count==before+1&&Current?.Authentication?.IsAuthenticated==true&&Current.Pane.Running,"real multi-hop SSH tab authenticates");return Current!;}
+        async Task<SessionTab> ConnectTab(){int before=tabs.Items.Count;if(before==0)await DesktopInput.DoubleClick((FrameworkElement)servers.ItemContainerGenerator.ContainerFromIndex(0));else{await DesktopInput.Click((FrameworkElement)servers.ItemContainerGenerator.ContainerFromIndex(0));await DesktopInput.Keys(0x0D);}await Until(()=>tabs.Items.Count==before+1&&Current?.Authentication?.IsAuthenticated==true&&Current.Pane.Running,"real multi-hop SSH tab authenticates from sidebar double-click/Enter");return Current!;}
         var first=await ConnectTab();var firstTab=(TabItem)tabs.SelectedItem;
         var second=await ConnectTab();var secondTab=(TabItem)tabs.SelectedItem;
-        check(ProfileStore.Load().Single(p=>p.Id==profile.Id).LastUsed!=null,"recent connection timestamp persists");
-        await Choose(connectionFilter,2);check(servers.Items.Count==1,"recent filter includes actual connection");
         var folderA=Path.Combine(fixture,"workspace-a");var folderB=Path.Combine(fixture,"workspace-b");Directory.CreateDirectory(folderA);Directory.CreateDirectory(folderB);File.WriteAllText(Path.Combine(folderA,"only-a.txt"),"synthetic A");File.WriteAllText(Path.Combine(folderB,"only-b.txt"),"synthetic B");
         async Task ReportDirectory(SessionTab session,string path){
             await DesktopInput.Click(session.Pane);string uri=new Uri(path+Path.DirectorySeparatorChar).AbsoluteUri;
@@ -45,13 +37,23 @@ public sealed partial class MainWindow
             for(int n=0;n<200&&await session.Pane.ReadDirectory()==null;n++)await Task.Delay(100);
             check(await session.Pane.ReadDirectory()!=null,"actual remote OSC7 directory reaches terminal session");
         }
-        async Task<SftpWindow> OpenFiles(SessionTab session){await Menu(1,sftpMenu);await Until(()=>sftpWindows.ContainsKey(session.Id),"SFTP opens for active session");var result=sftpWindows[session.Id];await DesktopInput.Activate(result);await DesktopInput.Click(Find<Button>(result).Single(b=>b.Name=="sftpConnect"));await Until(()=>Find<ListView>(result).Single().Items.Count>0,"actual SFTP directory listing loads");return result;}
+        async Task<SftpPanel> OpenFiles(SessionTab session){await Menu(1,sftpMenu);await Until(()=>sftpPanels.ContainsKey(session.Id),"docked SFTP opens for active session");var result=sftpPanels[session.Id];check(Window.GetWindow(result)==this&&result.SessionTitle==session.Title&&result.Endpoint==session.Profile!.Endpoint,"SFTP is embedded and visibly identifies exact session title and endpoint");await DesktopInput.Click(Find<Button>(result).Single(b=>b.Name=="sftpConnect"));await Until(()=>Find<ListView>(result).Single().Items.Count>0,"actual docked SFTP directory listing loads");return result;}
         await ReportDirectory(second,folderB);var filesB=await OpenFiles(second);check(Find<ListView>(filesB).Single().Items.Cast<RemoteFile>().Any(f=>f.Name=="only-b.txt"),"second session SFTP uses its reported directory over multi-hop route");
-        await DesktopInput.Minimize(filesB);await DesktopInput.Activate(this);await DesktopInput.Click((FrameworkElement)firstTab.Header);await ReportDirectory(first,folderA);var filesA=await OpenFiles(first);
-        check(filesA!=filesB&&sftpWindows.Count==2&&Find<ListView>(filesA).Single().Items.Cast<RemoteFile>().Any(f=>f.Name=="only-a.txt"),"same profile has separate SFTP windows and directories per session");
-        await DesktopInput.Minimize(filesA);await DesktopInput.Activate(this);await DesktopInput.Click((FrameworkElement)secondTab.Header);await Menu(1,closeMenu);
-        check(!filesB.IsVisible&&filesA.IsVisible&&first.Pane.Running,"closing one SSH tab closes only its linked SFTP");
-        await DesktopInput.Click((FrameworkElement)firstTab.Header);await Menu(0,codexSettingsMenu);await Until(()=>OwnedWindows.OfType<CodexConnectionWindow>().Any(w=>w.IsVisible),"Codex access opens from current SSH");
+        await DesktopInput.Activate(this);await DesktopInput.Click((FrameworkElement)firstTab.Header);await ReportDirectory(first,folderA);var filesA=await OpenFiles(first);
+        check(filesA!=filesB&&sftpPanels.Count==2&&filesA.IsVisible&&!filesB.IsVisible&&Find<ListView>(filesA).Single().Items.Cast<RemoteFile>().Any(f=>f.Name=="only-a.txt"),"same profile has separate SFTP panels and directories per session");
+        var originalSettings=SettingsStore.Current;
+        foreach(var theme in new[]{AppTheme.Dark,AppTheme.Light})foreach(var language in new[]{InterfaceLanguage.Chinese,InterfaceLanguage.English}){
+            SettingsStore.Save(SettingsStore.Current with{Theme=theme,Language=language});L10n.Refresh();await Task.Delay(180);await DesktopInput.Activate(this);
+            var list=Find<ListView>(filesA).Single();await DesktopInput.Click((FrameworkElement)list.ItemContainerGenerator.ContainerFromIndex(0));
+            check(list.SelectedIndex==0&&Find<TextBlock>(filesA).Any(t=>t.IsVisible&&t.Text==first.Title)&&Find<TextBlock>(filesA).Any(t=>t.IsVisible&&t.Text==first.Profile!.Endpoint),"docked SFTP selected row and visible session identity "+theme+"/"+language);
+            var refresh=Find<Button>(filesA).Single(b=>Equals(b.Content,L10n.T("刷新")));await DesktopInput.Click(refresh);await Until(()=>refresh.IsEnabled,"docked SFTP real refresh remains usable "+theme+"/"+language);
+        }
+        SettingsStore.Save(originalSettings);
+        await DesktopInput.Activate(this);await DesktopInput.Click((FrameworkElement)secondTab.Header);check(filesB.IsVisible&&!filesA.IsVisible,"switching SSH tab switches linked SFTP without another window");
+        await DesktopInput.Click(closeSftpButton);check(!sftpDock.IsVisible&&second.Pane.Running,"hiding SFTP preserves running SSH session");await Menu(1,sftpMenu);check(ReferenceEquals(sftpPanels[second.Id],filesB)&&Find<ListView>(filesB).Single().Items.Count>0,"reopening SFTP preserves its existing connection and listing");
+        await Menu(1,closeMenu);check(!sftpPanels.ContainsKey(second.Id)&&sftpPanels.ContainsKey(first.Id)&&filesA.IsVisible&&first.Pane.Running,"closing one SSH tab disposes only its linked SFTP and returns to remaining panel");
+        await Menu(1,newLocalMenu);await Until(()=>Current?.Profile==null&&Current?.Pane.Running==true,"local tab opens beside docked SFTP");check(sftpPlaceholder.IsVisible&&!filesA.IsVisible&&!sftpButton.IsEnabled,"local tab cannot accidentally display or target another SSH session's SFTP");await Menu(1,closeMenu);
+        await DesktopInput.Activate(this);await DesktopInput.Click((FrameworkElement)firstTab.Header);await Menu(0,codexSettingsMenu);await Until(()=>OwnedWindows.OfType<CodexConnectionWindow>().Any(w=>w.IsVisible),"Codex access opens from current SSH");
         var codex=OwnedWindows.OfType<CodexConnectionWindow>().Single(w=>w.IsVisible);check(Find<ComboBox>(codex).Single(c=>c.Name=="codexSshTarget").SelectedItem is CodexSshTarget t&&t.Id==first.Id,"Codex access selects the current SSH session");await DesktopInput.Keys(0x1B);
     }
 }

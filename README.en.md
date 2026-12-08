@@ -1,4 +1,4 @@
-# MyTerm Windows 1.2.2 user guide
+# MyTerm Windows 1.2.3 user guide
 
 [简体中文](README.zh-CN.md) · [Developer guide](docs/DEVELOPMENT.en.md) · [Backlog](docs/BACKLOG.en.md)
 
@@ -14,7 +14,7 @@ Close the application before replacing its complete program folder. Development 
 
 ## Menus and preferences
 
-Menus are **Configuration, Session, Edit, View, Help**. Configuration holds settings, keys, passwords, jumps, Codex configuration/grants and private-key permissions. Session holds new/connect/test, imports/exports, SFTP, Codex access and forwarding. Help opens documentation, diagnostics and About.
+Menus are **Configuration, Session, Edit, View, Help**. Configuration holds settings, SSH management, Codex configuration/grants and **Exit MyTerm**. Session holds new/edit/test/reconnect, imports/exports, SFTP, forwarding and Close current tab. Help contains Diagnostics and About.
 
 **Configuration → Settings → Language** selects System, Simplified Chinese or English. Language applies and saves immediately, including when you cancel the dialog. Other ordinary preferences require Save. User input, server names, filenames and terminal output remain unchanged.
 
@@ -23,7 +23,7 @@ New settings default to Dark, Nord and a hidden toolbar. **View → Toolbar** to
 The native control supports ANSI palettes, keyword highlighting (including ANSI precedence), configurable scrollback up to 32,700 lines, an estimated shared scrollback budget and bold-bright colors. Selection foreground/cursor text colors and advanced selection/alternate-scroll modes remain disabled; their saved values are preserved. See the [backlog](docs/BACKLOG.en.md).
 
 
-The optional toolbar uses compact vector icons with labels, grouped into new sessions, connection actions and session tools (SFTP/Codex/forwarding). Disabled actions follow the current selection. Show it with View → Toolbar.
+The optional toolbar provides new sessions, reconnect, SFTP, Codex access, **Execution grants** and forwarding. Show it with View → Toolbar; it remains hidden by default.
 
 ## Local terminals
 
@@ -45,7 +45,7 @@ For “private key permissions too open,” use **Configuration → SSH → SSH 
 
 ## SFTP and trzsz
 
-Select a server or SSH tab, open **Session → SFTP file transfer** (also available from toolbar/server context menu), then Connect SFTP. It opens an independent SSH subsystem connection using the same configuration/credentials; additional authentication may be required.
+Select an open SSH tab (or its active split pane), open **Session → SFTP file transfer** or the toolbar SFTP button, then Connect SFTP. Files appear in a resizable right sidebar, with the exact SSH title and endpoint always visible. Switching tabs switches the linked panel; local/Codex tabs show a placeholder. Sidebar selection alone never retargets SFTP. Each panel uses an independent SSH subsystem with the session’s saved route/credentials; additional authentication may be required. Hiding the panel keeps its connection/transfers; closing the SSH session disposes its panel.
 
 Browse directories; transfer files/trees in batches; create, rename and delete entries; inspect progress, stop and handle conflicts. Transfers use `.myterm-part-*` staging files plus metadata. Cancellation retains both; reconnect and select identical source/destination to resume. Do not change the source or remove staging/metadata. Existing bytes are validated. Upload commit prefers atomic replacement, with backup/rollback otherwise. Recursive transfers do not automatically follow links.
 
@@ -83,11 +83,11 @@ Author: Junli Zhang. Track issues and future work in this Windows repository. [U
 
 ## Workspace navigation
 
-Drag tabs to reorder, use Ctrl+Shift+PageUp/PageDown, or select any session from the overflow arrow. View offers horizontal/vertical splits (up to four panes per tab) and explicit broadcast targets. The broadcast warning remains visible until stopped; Codex terminals are excluded. Each pane retains its own shell, SSH route and linked SFTP window.
+Drag tabs to reorder, use Ctrl+Shift+PageUp/PageDown, or select any session from the overflow arrow. View offers horizontal/vertical splits (up to four panes per tab) and explicit broadcast targets. The broadcast warning remains visible until stopped; Codex terminals are excluded. Each pane retains its own shell, SSH route and linked SFTP panel.
 
-Favorites and Recently used filter the existing connection sidebar without changing connection IDs. Codex access preselects the active SSH pane; live execution limits remain available from Configuration. Native search supports previous/next, case sensitivity and Chinese/emoji matches across physical wraps. Escape closes the find bar.
+Double-click a connection or press Enter to connect. Drag it onto a group heading/member to move it into that group; drop on **Drop here to remove from group** to ungroup it. The group manager remains available for creating/renaming/dissolving groups. Search, Favorites/Recently used filters and the extra Connect button have been removed; imported metadata is preserved. Codex access preselects the active SSH pane; live execution grants are available from Configuration and the toolbar. Native search supports previous/next, case sensitivity and Unicode across physical wraps.
 
-SFTP is linked per running SSH session, including separate windows for duplicate connections. “Go to terminal directory” follows a valid OSC 7 file URI reported by the interactive shell; plain prompts are not parsed and no hidden pwd command is injected. Enable OSC 7 in the remote shell prompt or use the SFTP path bar. Reconnect retains the session’s profile snapshot, hops and proxy.
+SFTP is linked per running SSH session, including separate right-side panels for duplicate connections. “Go to terminal directory” follows a valid OSC 7 file URI reported by the interactive shell; plain prompts are not parsed and no hidden pwd command is injected. Enable OSC 7 in the remote shell prompt or use the SFTP path bar. Reconnect retains the session’s profile snapshot, hops and proxy.
 
 ## SSH groups and trzsz transfers
 
@@ -110,3 +110,7 @@ The Codex SSH access page has a fixed **Save Configuration / Start Codex Tab / C
 - Help: guide, diagnostics and About.
 
 With terminal focus, Tab/Shift+Tab, navigation/editing keys, function keys and ordinary Ctrl/Alt combinations go to Microsoft's native terminal. Explicit application shortcuts remain available. F10 and bare Alt do not switch the terminal into application menu mode. Menus and settings retain normal Windows Tab navigation and Escape behavior. Ctrl+Shift+P is the recommended Settings shortcut; the Ctrl+comma compatibility binding remains unverified on this desktop.
+
+## Reporting problems
+
+Open **Help → Diagnostics** and start a new recording before reproducing the issue. Mark the problem time, stop and export the ZIP; attach it with expected/actual behavior and steps to reproduce. The package includes JSON and Chinese/English summaries. Recording is off by default, lasts at most 15 minutes and keeps the latest 5,000 events in memory; older-event loss is reported. It records dimensions, focus, scrolling, byte counts and MCP request/reply state, never terminal text, credentials, hostnames, paths or configuration files. Closing the diagnostic window keeps recording; exiting MyTerm clears it. Nothing is uploaded automatically. An empty/passing report is not proof that an intermittent failure is absent.
