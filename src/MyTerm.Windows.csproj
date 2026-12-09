@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework>
-    <UseWPF>true</UseWPF><ApplicationIcon>Assets\\MyTerm.ico</ApplicationIcon><Version>2.0.1</Version><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF><ApplicationIcon>Assets\\MyTerm.ico</ApplicationIcon><Version>2.0.2</Version><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <MyTermNativeDirectory>$(MSBuildProjectDirectory)\..\tools\native-build\output</MyTermNativeDirectory>
     <ApplicationManifest>app.manifest</ApplicationManifest><AssemblyName>MyTerm.Windows</AssemblyName>

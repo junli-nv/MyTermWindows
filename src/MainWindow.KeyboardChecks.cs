@@ -20,7 +20,7 @@ public sealed partial class MainWindow
         DesktopInput.RequireDesktop();await DesktopInput.Activate(this);
         await Wait(()=>servers.ItemContainerGenerator.ContainerFromIndex(0) is FrameworkElement,"keyboard fixture sidebar ready");await DesktopInput.Click((FrameworkElement)servers.ItemContainerGenerator.ContainerFromIndex(0));
         await DesktopInput.Keys(0x0D);await Wait(()=>Current?.Authentication?.IsAuthenticated==true&&Current.Pane.Running,"keyboard route authenticated");
-        var pane=Current!.Pane;var tab=tabs.SelectedItem;await DesktopInput.Click(pane);
+        var pane=Current!.Pane;var tab=tabs.SelectedItem;await Wait(()=>NativeTerminalInput.HasFocus(pane.NativeHandleForCheck),"SSH launch focuses native terminal without clicking it");
         var directory=Path.Combine(fixture,"key completion");Directory.CreateDirectory(directory);File.WriteAllText(Path.Combine(directory,"complete-target.txt"),"MYTERM_TAB_COMPLETION_OK\r\n");
         await DesktopInput.Text("cd /d \""+directory+"\"");await DesktopInput.Keys(0x0D);await Task.Delay(300);
         await DesktopInput.Text("type complete-");await DesktopInput.Keys(0x09);
@@ -28,6 +28,8 @@ public sealed partial class MainWindow
         await DesktopInput.Keys(0x0D);await Output(pane,"MYTERM_TAB_COMPLETION_OK");
         await DesktopInput.Text("echo MYTERM_AFTER_TAB_OK");await DesktopInput.Keys(0x0D);await Output(pane,"MYTERM_AFTER_TAB_OK");
         await CheckTerminalKeyMatrix(pane,directory,check,label);
+        await DesktopInput.Text("exit");await DesktopInput.Keys(0x0D);await Wait(()=>pane.Stopped,"actual SSH shell exits before reconnect");await DesktopInput.Menu(mainMenu,1,reconnectMenu);await Wait(()=>Current?.Pane!=pane&&Current?.Authentication?.IsAuthenticated==true&&Current.Pane.Running,"actual reconnect replaces and authenticates terminal");var reconnected=Current!.Pane;await Wait(()=>NativeTerminalInput.HasFocus(reconnected.NativeHandleForCheck),"reconnected SSH terminal focuses without a terminal click");await DesktopInput.Text("echo MYTERM_RECONNECT_FOCUS_OK");await DesktopInput.Keys(0x0D);await Output(reconnected,"MYTERM_RECONNECT_FOCUS_OK");
+
     }
     private async Task CheckTerminalKeyMatrix(TerminalPane pane,string directory,Action<bool,string> check,string label)
     {

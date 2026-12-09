@@ -16,7 +16,7 @@ using System.Windows.Threading;
 using Microsoft.Terminal.Wpf;
 namespace MyTerm.Windows;
 
-public sealed class TerminalPane : Grid,IDisposable
+public sealed partial class TerminalPane : Grid,IDisposable
 {
     private CodexExecutionBar? codexBar;
     internal void AttachCodex(CodexSshAssociation association,Action settings){codexBar=new(association,settings,FocusTerminal);SetRow(codexBar,3);Children.Add(codexBar);}
@@ -97,8 +97,8 @@ public sealed class TerminalPane : Grid,IDisposable
         var paneRow=new DockPanel();paneHeader.Child=paneRow;var closePane=new Button{Content="×",Padding=new Thickness(5,0,5,0),MinHeight=22,ToolTip="关闭当前窗格"};DockPanel.SetDock(closePane,Dock.Right);paneRow.Children.Add(closePane);paneRow.Children.Add(paneTitle);L10n.Exclude(paneTitle);Children.Add(paneHeader);closePane.Click+=(_,_)=>{Activated?.Invoke();WindowActionRequested?.Invoke("closePane");};
         connection=new(Start,text=>{bool accepted=QueueInput(text,NativeTerminalInput.InUserInput);if(accepted&&NativeTerminalInput.InUserInput)UserInputSubmitted?.Invoke(text,false);},(r,c)=>{rows=(int)r;columns=(int)c;if(ready&&!disposed&&r>0&&c>0){session.Resize(columns,rows);RecordDiagnostic(DiagnosticEvent.Resize);}},()=>{});
         UiTheme.Changed+=ApplySettings;
-        Loaded+=(_,_)=>{if(initialized||disposed)return;initialized=true;try{hwnd=NativeTerminalAutomation.Handle(terminal);scrollbar=FindChild<ScrollBar>(terminal);nativeInput=new(hwnd,HandleNativeMessage,()=>openMenu?.IsOpen==true&&PresentationSource.FromVisual(openMenu) is System.Windows.Interop.HwndSource popup?popup.Handle:IntPtr.Zero,FocusTerminal);extensions=NativeTerminalExtensions.Attach(terminal);ready=true;if(remote)nativeDrop=new(hwnd,()=>IsVisible&&IsEnabled&&Running&&!disposed&&!stopped&&!uploadPending,paths=>Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,()=>UploadTrzszPaths(paths)));ApplySettings();StartupSnapshot=(Palette()["background"],fontSize);terminal.Connection=connection;}catch(Exception e){FailInitialization(e);}};
-        IsVisibleChanged+=(_,_)=>{if(IsVisible)FocusTerminal();};
+        Loaded+=(_,_)=>{if(initialized||disposed)return;initialized=true;try{hwnd=NativeTerminalAutomation.Handle(terminal);scrollbar=FindChild<ScrollBar>(terminal);nativeInput=new(hwnd,HandleNativeMessage,()=>openMenu?.IsOpen==true&&PresentationSource.FromVisual(openMenu) is System.Windows.Interop.HwndSource popup?popup.Handle:IntPtr.Zero,RestoreTerminalFocus);extensions=NativeTerminalExtensions.Attach(terminal);ready=true;if(remote)nativeDrop=new(hwnd,()=>IsVisible&&IsEnabled&&Running&&!disposed&&!stopped&&!uploadPending,paths=>Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,()=>UploadTrzszPaths(paths)));ApplySettings();StartupSnapshot=(Palette()["background"],fontSize);terminal.Connection=connection;InitializeFocus();}catch(Exception e){FailInitialization(e);}};
+        IsVisibleChanged+=(_,_)=>{if(IsVisible)QueueFocus(false);};
         session.Output+=bytes=>{try{slots.Wait(cancellation.Token);pending.Enqueue(bytes);WakeOutput();}catch(OperationCanceledException){}};
         session.Failed+=error=>Dispatcher.BeginInvoke(()=>{if(!disposed)status(L10n.T("终端初始化失败：")+error.Message);});
         session.Exited+=code=>{input.Writer.TryComplete();if(!disposed)Dispatcher.BeginInvoke(()=>{if(disposed)return;pendingExit=code;FinishExit();});};
@@ -108,7 +108,7 @@ public sealed class TerminalPane : Grid,IDisposable
     private void Start()
     {
         if(disposed||session.IsRunning||stopped)return;
-        try{ApplySettings();session.Start(executable,arguments,workingDirectory,environment,Math.Max(2,terminal.Columns),Math.Max(1,terminal.Rows),transferFilter:remote);status("会话运行中");RecordDiagnostic(DiagnosticEvent.SessionStarted);Started?.Invoke();}
+        try{ApplySettings();session.Start(executable,arguments,workingDirectory,environment,Math.Max(2,terminal.Columns),Math.Max(1,terminal.Rows),transferFilter:remote);status("会话运行中");RecordDiagnostic(DiagnosticEvent.SessionStarted);Started?.Invoke();QueueFocus(false);}
         catch(Exception e){FailInitialization(e);}
     }
     private void FailInitialization(Exception error){stopped=true;InitializationError=error.ToString();status("终端初始化失败："+error.Message);var note=new TextBlock{Text=L10n.T("终端初始化失败：")+error.Message,Margin=new Thickness(20),TextWrapping=TextWrapping.Wrap};note.SetResourceReference(TextBlock.ForegroundProperty,"TextBrush");SetRow(note,1);Children.Add(note);ProcessExited?.Invoke(-1);}
@@ -176,7 +176,6 @@ foreach(Match match in Regex.Matches(all,"\x1b\\[\\?([0-9;]+)([hl])"))foreach(st
 
     public void SendInput(string text)=>QueueInput(text);
     private void SubmitUserControl(string text){if(QueueInput(text))UserInputSubmitted?.Invoke(text,false);}
-    public void FocusTerminal(){if(ready&&!disposed&&IsVisible&&!SearchVisible&&Window.GetWindow(this)?.IsActive==true&&Mouse.Captured==null){terminal.Focus();NativeTerminalInput.Focus(hwnd);}}
     public async void Copy(){try{if(ready&&!disposed){string text=extensions?.SelectionText()??terminal.GetSelectedText();if(text.Length>0)await ClipboardAccess.SetText(text);}}catch(Exception e){status(e.Message);}}
     public async void Paste(){try{if(ready&&!disposed)await PasteText(await ClipboardAccess.GetText());}catch(Exception e){status("无法粘贴："+e.Message);}}
     public Task PasteText(string text)=>PasteCore(text,true);
@@ -278,7 +277,7 @@ foreach(Match match in Regex.Matches(all,"\x1b\\[\\?([0-9;]+)([hl])"))foreach(st
         Add("复制",Copy);Add("粘贴",Paste);Add("全选",()=>RunAction("selectAll"));Add("查找终端内容…",Find);
         if(remote){Add("trzsz 上传文件…",()=>UploadTrzsz());Add("trzsz 上传文件夹…",()=>UploadTrzsz(true));Add("trzsz 使用说明…",()=>ManagementActions.Text(Window.GetWindow(this),L10n.T("trzsz 使用说明"),L10n.T("远端须安装 trzsz：提供 trz 和 tsz 命令，并加入远端 PATH。\n\n上传：将本机文件或文件夹拖入 SSH 终端，确认空闲 Shell 后上传至当前目录；也可在远端输入 trz 选择文件，或使用右键上传。上传文件夹使用 trz -d。\n\n下载：在远端输入 tsz 文件名（目录用 tsz -d 目录），然后选择本机保存目录。\n\n取消文件选择不会传输文件；返回终端后可继续输入。MyTerm 自动启用 trzsz 客户端，多级 SSH 跳转同样适用。\n\nrz/sz 是另一种协议，当前 Windows 接入不支持。安装与排障：https://trzsz.github.io/"),760,540).ShowDialog());}
         Add("导出终端输出…",async()=>{try{var picker=new Microsoft.Win32.SaveFileDialog{Title=L10n.T("导出终端输出"),Filter="Text (*.txt)|*.txt",FileName="terminal-output.txt"};if(picker.ShowDialog(Window.GetWindow(this))==true)File.WriteAllText(picker.FileName,await ReadScreen(),new UTF8Encoding(false));}catch(Exception e){status(e.Message);}});
-        Add("设置…",()=>SettingsRequested?.Invoke());menu.AddHandler(Keyboard.PreviewKeyDownEvent,new KeyEventHandler((_,e)=>{if(e.Key==Key.Escape){e.Handled=true;menu.IsOpen=false;}}),true);menu.Closed+=(_,_)=>{Dispatcher.BeginInvoke(FocusTerminal);};menu.IsOpen=true;
+        Add("设置…",()=>SettingsRequested?.Invoke());menu.AddHandler(Keyboard.PreviewKeyDownEvent,new KeyEventHandler((_,e)=>{if(e.Key==Key.Escape){e.Handled=true;menu.IsOpen=false;}}),true);menu.Closed+=(_,_)=>QueueFocus(false);menu.IsOpen=true;
     }
     public void UploadTrzsz(bool directory=false)
     {
@@ -305,5 +304,5 @@ foreach(Match match in Regex.Matches(all,"\x1b\\[\\?([0-9;]+)([hl])"))foreach(st
         }catch(OperationCanceledException){}catch(Exception e){status(e.Message);}
         finally{uploadPending=false;if(!disposed)FocusTerminal();}
     }
-    public void Dispose(){if(disposed)return;codexBar?.Dispose();RecordDiagnostic(DiagnosticEvent.SessionClosed);disposed=true;if(openMenu!=null)openMenu.IsOpen=false;timer.Stop();searchTimer.Stop();UiTheme.Changed-=ApplySettings;cancellation.Cancel();input.Writer.TryComplete();nativeDrop?.Dispose();nativeInput?.Dispose();extensions?.Detach();connection.Detach();history?.Dispose();session.Dispose();FindChild<HwndHost>(terminal)?.Dispose();}
+    public void Dispose(){if(disposed)return;codexBar?.Dispose();RecordDiagnostic(DiagnosticEvent.SessionClosed);disposed=true;DisposeFocus();if(openMenu!=null)openMenu.IsOpen=false;timer.Stop();searchTimer.Stop();UiTheme.Changed-=ApplySettings;cancellation.Cancel();input.Writer.TryComplete();nativeDrop?.Dispose();nativeInput?.Dispose();extensions?.Detach();connection.Detach();history?.Dispose();session.Dispose();FindChild<HwndHost>(terminal)?.Dispose();}
 }

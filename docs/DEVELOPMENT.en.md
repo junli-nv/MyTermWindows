@@ -11,13 +11,13 @@ Use Windows x64 and .NET SDK 10. Run `build/prepare-openssh-client.ps1` for the 
 ./build/prepare-openssh-client.ps1
 ./build/build-transfer-bridge.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v2.0.1
-./build/package-v2.0.1.ps1 -Phase App
-Expand-Archive dist/MyTermWindows-v2.0.1-win-x64.zip "dist/Verified MyTerm 2.0.1"
-./build/validate-v2.0.1.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.1/MyTermWindows"
-./build/validate-v2.0.1.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.1/MyTermWindows" -Ssh
-./build/package-v2.0.1.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 2.0.1/MyTermWindows"
-./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 2.0.1/MyTermWindows"
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v2.0.2
+./build/package-v2.0.2.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v2.0.2-win-x64.zip "dist/Verified MyTerm 2.0.2"
+./build/validate-v2.0.2.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.2/MyTermWindows"
+./build/validate-v2.0.2.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.2/MyTermWindows" -Ssh
+./build/package-v2.0.2.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 2.0.2/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 2.0.2/MyTermWindows"
 ./run.ps1
 ```
 
@@ -93,8 +93,8 @@ Follow [UI regression and acceptance requirements](UI-REGRESSION.en.md): record 
 ## Release sequence
 
 1. Run `build/check-native-boundary.ps1`, `build/check-docs.ps1` and `build/check-locales.ps1`; restore locked dependencies and publish to a clean disposable directory.
-2. Run `build/validate-v2.0.1.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` (add `-LinuxFixtureProfile <private-fixture.json>` only for an explicitly authorized Linux run) for live SSH integration, including the dedicated Linux fixture explicitly authorized for that run. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
-3. Package with `build/package-v2.0.1.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
+2. Run `build/validate-v2.0.2.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` (add `-LinuxFixtureProfile <private-fixture.json>` only for an explicitly authorized Linux run) for live SSH integration, including the dedicated Linux fixture explicitly authorized for that run. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
+3. Package with `build/package-v2.0.2.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
 4. Install the validated extracted folder with `build/install-local.ps1 -SourceDirectory <folder>`. Verify the fixed installation and shortcut, then publish matching source, portable archive, evidence and SHA256 checksums to the Windows repository.
 
 `build.ps1 -Publish` is a development convenience that publishes and installs immediately; it does **not** run acceptance or authorize skipping the release sequence. The GitHub workflow builds and uploads artifacts; it does **not** perform real desktop acceptance or automatically establish a verified GitHub Release. Update versioned script paths when advancing the version.
@@ -222,3 +222,5 @@ The [status/backlog](BACKLOG.en.md) separates implemented behavior, deferred imp
 For documentation-only corrections, update both languages in place, run build/check-docs.ps1 and check synchronized file hashes. Update installed and portable documentation, and distribute a separately identified documentation update when preserving an already accepted release archive. Keep historical program/validation archives byte-for-byte unchanged, without claiming a new GUI run or silently changing published checksums. No application version bump or functional work is implied by a prose correction.
 
 Default release retention is unchanged. A user's fresh request to delete old releases authorizes that cleanup only; tags require their own explicit scope. Future publishing must not automatically delete releases/tags.
+
+Automatic terminal focus: new local/SSH/Codex panes, split creation, reconnect, tab switching/close and menu/settings/SFTP returns must accept actual keyboard input without a preparatory terminal click or UIA SetFocus on the terminal. Retain build/focus-before-v2.0.2.txt and focus-result.txt. Exercise all four themes/languages, same-input-batch Ctrl+T followed by text, rapid create/previous-tab/text, and background-tab close. Require independent shell output in the intended pane, not input echo. Initialize a real native terminal while a visible WPF editor is being typed into and verify continued exact editor input without focus theft. Selected-pane/readiness/owner/editor guards are rechecked on the queued request; explicit/ready requests use Loaded priority after layout, passive activation restoration waits for WPF focus restoration. No periodic forced-focus timer. Cancel queued work and detach owner events on disposal.

@@ -1,0 +1,41 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+
+namespace MyTerm.Windows;
+
+public sealed partial class MainWindow
+{
+    private async Task CheckFocusInteractions(Action<bool,string> check)
+    {
+        string report=Path.Combine(AppContext.BaseDirectory,"focus-result.txt");File.WriteAllText(report,"Actual launch/switch/return input without clicking terminal\n");var original=SettingsStore.Current;var initial=tabs.SelectedItem;int sequence=0;
+        void Verify(bool ok,string text){if(!ok)PointerOriginTrace.Current?.Dump();File.AppendAllText(report,(ok?"PASS ":"FAIL ")+text+"\n");check(ok,text);}
+        async Task Until(Func<bool> condition,string text){for(int n=0;n<100&&!condition();n++)await Task.Delay(50);Verify(condition(),text);}
+        async Task Echo(string phase){var pane=Current!.Pane;await Until(()=>pane.Running&&pane.NativeHandleForCheck!=IntPtr.Zero,"native pane ready "+phase);for(int n=0;n<100&&!NativeTerminalInput.HasFocus(pane.NativeHandleForCheck);n++)await Task.Delay(50);File.AppendAllText(report,"FOCUS "+phase+" native="+NativeTerminalInput.HasFocus(pane.NativeHandleForCheck)+" framework="+Keyboard.FocusedElement?.GetType().Name+"\n");Verify(NativeTerminalInput.HasFocus(pane.NativeHandleForCheck),"automatic native focus without terminal click "+phase);string marker="AUTOFOCUS_"+(++sequence);await DesktopInput.Text("echo "+marker);await DesktopInput.Keys(0x0D);bool output=false;for(int n=0;n<100&&!output;n++){output=(await pane.ReadScreen()).Split('\n').Any(line=>line.Trim()==marker);if(!output)await Task.Delay(50);}Verify(output,"real command executes without terminal click "+phase);}
+        Button CloseButton(TabItem tab)=>((StackPanel)tab.Header).Children.OfType<Button>().Single();
+        try{
+            foreach(var theme in new[]{AppTheme.Dark,AppTheme.Light})foreach(var language in new[]{InterfaceLanguage.Chinese,InterfaceLanguage.English}){
+                string state=theme+"/"+language;SettingsStore.Save(SettingsStore.Current with{Theme=theme,Language=language,LocalShell=LocalShell.CommandPrompt,ConfirmClose=false});int before=tabs.Items.Count;await DesktopInput.Activate(this);
+                if(before==0)await DesktopInput.Click(startLocalButton,physical:true);else await DesktopInput.Menu(mainMenu,1,newLocalMenu);
+                await Echo("new local "+state);var first=(TabItem)tabs.SelectedItem;
+                await DesktopInput.Keys(0x11,0x54);await Echo("Ctrl+T "+state);var second=(TabItem)tabs.SelectedItem;
+                await DesktopInput.Click((FrameworkElement)first.Header);await Echo("tab pointer switch "+state);
+                await DesktopInput.Keys(0x11,0x09);await Until(()=>tabs.SelectedItem==second,"keyboard selects second tab");await Echo("tab keyboard switch "+state);
+                await DesktopInput.Click(CloseButton(second));await Until(()=>tabs.SelectedItem==first,"close selects surviving tab");await Echo("close tab "+state);
+                string immediate="AUTOFOCUS_BURST_"+(++sequence);int burstBefore=tabs.Items.Count;await DesktopInput.NewLocalAndTypeImmediately("echo "+immediate);await Until(()=>tabs.Items.Count==burstBefore+1&&Current?.Pane.Running==true,"immediate Ctrl+T creates terminal");var burst=(TabItem)tabs.SelectedItem;var burstPane=Current!.Pane;bool immediateOutput=false;for(int n=0;n<100&&!immediateOutput;n++){immediateOutput=(await burstPane.ReadScreen()).Split('\n').Any(line=>line.Trim()==immediate);if(!immediateOutput)await Task.Delay(50);}Verify(immediateOutput,"immediate typing after Ctrl+T reaches the new terminal "+state);
+                string switched="AUTOFOCUS_SWITCH_"+(++sequence);await DesktopInput.NewLocalAndTypeImmediately("echo "+switched,true);await Until(()=>tabs.Items.Count==burstBefore+2&&tabs.SelectedItem==burst,"rapid new-tab/switch returns to intended tab");var background=(TabItem)tabs.Items[tabs.Items.Count-1];bool switchedOutput=false;for(int n=0;n<100&&!switchedOutput;n++){switchedOutput=(await burstPane.ReadScreen()).Split('\n').Any(line=>line.Trim()==switched);if(!switchedOutput)await Task.Delay(50);}Verify(switchedOutput,"queued initialization cannot redirect rapid-switch input "+state);await DesktopInput.Click(CloseButton(background));await Echo("background tab close "+state);await DesktopInput.Click(CloseButton(burst));await Until(()=>tabs.SelectedItem==first,"burst fixtures close without replacing original tab");
+                await DesktopInput.Menu(mainMenu,3,toggleStatusbarMenu);await Echo("view menu return "+state);await DesktopInput.Menu(mainMenu,3,toggleStatusbarMenu);await Echo("view menu restore "+state);
+                var originalPane=Current!.Pane;await DesktopInput.Menu(mainMenu,3,splitColumnsMenu);await Until(()=>Current?.Pane!=originalPane,"real split chooses a new pane");await Echo("new split "+state);
+                await DesktopInput.Menu(mainMenu,3,closePaneMenu);await Until(()=>Current?.Pane==originalPane,"close split returns to surviving pane");await Echo("close split "+state);
+                await DesktopInput.Menu(mainMenu,0,settingsButton);await Until(()=>OwnedWindows.OfType<SettingsWindow>().Any(w=>w.IsVisible),"settings opens from menu");var settings=OwnedWindows.OfType<SettingsWindow>().Single(w=>w.IsVisible);await DesktopInput.Activate(settings);var categories=(ListBox)settings.FindName("settingsCategories");await DesktopInput.Click((FrameworkElement)categories.ItemContainerGenerator.ContainerFromIndex(1));var size=(TextBox)settings.FindName("terminalSize");await DesktopInput.Click(size);await DesktopInput.Keys(0x11,0x41);await DesktopInput.Text("13");await Task.Delay(300);Verify(size.Text=="13"&&size.IsKeyboardFocused&&!NativeTerminalInput.HasFocus(originalPane.NativeHandleForCheck),"editing settings keeps focus outside terminal "+state);await DesktopInput.Keys(0x1B);await Until(()=>!settings.IsVisible,"Escape closes settings");await Echo("settings return "+state);
+                var editor=new TextBox{Margin=new Thickness(12)};var mount=new Grid();var layout=new DockPanel();DockPanel.SetDock(editor,Dock.Top);layout.Children.Add(editor);layout.Children.Add(mount);var auxiliary=new Window{Owner=this,Title="Synthetic delayed terminal/editor",Width=700,Height=400,WindowStartupLocation=WindowStartupLocation.CenterOwner,Content=layout};TerminalPane? delayed=null;bool editorOwnedAtLoad=false;
+                editor.TextChanged+=(_,_)=>{if(delayed!=null||editor.Text!="WPF_")return;delayed=new TerminalPane(Path.Combine(Environment.SystemDirectory,"cmd.exe"),["/d","/q"],_=>{},logging:SessionLogging.Never);delayed.Loaded+=(_,_)=>editorOwnedAtLoad=editor.IsKeyboardFocused;mount.Children.Add(delayed);};
+                try{auxiliary.Show();await DesktopInput.Activate(auxiliary);await DesktopInput.Click(editor);await DesktopInput.Text("WPF_");await Until(()=>delayed?.Running==true,"delayed native terminal starts while editing");await Task.Delay(150);await DesktopInput.Text("KEEP");Verify(editorOwnedAtLoad&&editor.Text=="WPF_KEEP"&&editor.IsKeyboardFocused&&!NativeTerminalInput.HasFocus(delayed!.NativeHandleForCheck),"background initialization cannot steal actual WPF typing "+state);await DesktopInput.Keys(0x12,0x73);await Until(()=>!auxiliary.IsVisible,"auxiliary editor closes through real shortcut");await Echo("auxiliary return "+state);}finally{delayed?.Dispose();if(auxiliary.IsVisible)auxiliary.Close();}
+                await DesktopInput.Keys(0x10,0x79);await Until(()=>originalPane.ContextMenuOpenForCheck,"keyboard context menu opens");await DesktopInput.Keys(0x1B);await Until(()=>!originalPane.ContextMenuOpenForCheck,"context menu closes");await Echo("context return "+state);
+                while(tabs.Items.Count>before)await DesktopInput.Click(CloseButton((TabItem)tabs.SelectedItem));Verify(tabs.Items.Count==before,"focus fixture closes only its own tabs");Verify(true,"focus walkthrough complete "+state);
+            }
+        }finally{SettingsStore.Save(original);if(initial is TabItem tab&&tabs.Items.Contains(tab))await DesktopInput.Click((FrameworkElement)tab.Header);}
+    }
+}

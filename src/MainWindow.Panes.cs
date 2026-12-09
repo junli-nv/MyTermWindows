@@ -58,7 +58,7 @@ public sealed partial class MainWindow
             var child=new SessionTab{Pane=null!,Title=source.Title+" · "+(root.Splits.Count+2),Profile=source.Profile is null?null:source.Profile with{},Dot=new(),Label=new(),Executable=executable,Arguments=arguments,WorkingDirectory=source.WorkingDirectory,LocalEnvironment=source.LocalEnvironment,Authentication=authentication,CodexEnvironment=environment,CodexAction=source.CodexAction};
             child.Pane=CreatePane(tab,executable,arguments,child);root.Splits.Add(child);root.ActiveSplit=child;root.SplitWeights=null;root.SplitColumns=columns;terminalHost.Children.Add(child.Pane);
             if(child.Profile!=null&&authentication!=null){child.Forwarding=new SshForwardManager(this,child.Profile);_=child.Forwarding.StartAfterLogin(authentication);}
-            ArrangePanes();UpdateWorkspace();_=Dispatcher.BeginInvoke(()=>child.Pane.FocusTerminal());
+            ArrangePanes();UpdateWorkspace();child.Pane.FocusTerminal();
         }catch(Exception ex){authentication?.Dispose();environment?.Dispose();AppDialog.Show(this,ex.Message,"无法创建窗格");}
     }
     private void ActivatePane(TabItem tab,SessionTab info)

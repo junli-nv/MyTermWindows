@@ -290,6 +290,14 @@ internal static class DesktopInput
         await Task.Delay(140);
     }
 
+    internal static async Task NewLocalAndTypeImmediately(string text,bool previousTab=false)
+    {
+        Input KeyEvent(ushort key,bool up)=>new(){type=1,payload=new Payload{key=new Key{vk=key,scan=(ushort)MapVirtualKey(key,0),flags=8u|(up?2u:0u)}}};
+        var events=new List<Input>{KeyEvent(0x11,false),KeyEvent(0x54,false),KeyEvent(0x54,true),KeyEvent(0x11,true)};
+        if(previousTab)events.AddRange([KeyEvent(0x11,false),KeyEvent(0x10,false),KeyEvent(0x09,false),KeyEvent(0x09,true),KeyEvent(0x10,true),KeyEvent(0x11,true)]);
+        events.AddRange(text.SelectMany(c=>new[]{new Input{type=1,payload=new Payload{key=new Key{scan=c,flags=4}}},new Input{type=1,payload=new Payload{key=new Key{scan=c,flags=6}}}}));events.AddRange([KeyEvent(0x0D,false),KeyEvent(0x0D,true)]);Send(events.ToArray());await Task.Delay(280);
+    }
+
     internal static async Task Resize(Window window,double width,double height)
     {
         Own(GetForegroundWindow());var hwnd=new WindowInteropHelper(window).Handle;

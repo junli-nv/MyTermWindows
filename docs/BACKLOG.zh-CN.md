@@ -2,7 +2,7 @@
 
 [English](BACKLOG.en.md) · [开发手册](DEVELOPMENT.zh-CN.md) · [验证范围](VALIDATION.zh-CN.md)
 
-Windows 独立维护 WPF 工作台、微软原生终端控件及 SSH/SFTP/Codex 模块。当前正式版为 2.0.1；该版最终解压包的核心、启动、真实界面、性能、鼠标、tmux、隔离 SSH 七项验收已通过。详细结果及覆盖边界见发行验证包和 [2.0.1 验证记录](https://github.com/junli-nv/MyTermWindows/releases/download/windows-v2.0.1/MyTermWindows-v2.0.1-validation.zip)。
+Windows 独立维护 WPF 工作台、微软原生终端控件及 SSH/SFTP/Codex 模块。当前源码目标为 2.0.2；已记录的 2.0.1 基线的核心、启动、真实界面、性能、鼠标、tmux、隔离 SSH 七项验收已通过。详细结果及覆盖边界见发行验证包和 [2.0.1 验证记录](https://github.com/junli-nv/MyTermWindows/releases/download/windows-v2.0.1/MyTermWindows-v2.0.1-validation.zip)。
 
 按用户当前安排，下列后续改进暂缓，没有开发排期。以后实际使用发现问题或用户明确提出需求时，再评估对应改动；现有功能的故障修复及必要回归照常进行。
 

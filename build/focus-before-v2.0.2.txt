@@ -1,0 +1,5 @@
+Actual original implementation; expected failure before any terminal click.
+Actual launch/switch/return input without clicking terminal
+PASS native pane ready new local Dark/Chinese
+FOCUS new local Dark/Chinese native=False framework=MainWindow
+FAIL automatic native focus without terminal click new local Dark/Chinese

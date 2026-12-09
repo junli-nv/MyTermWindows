@@ -31,7 +31,7 @@ public sealed partial class MainWindow
         var second=await ConnectTab();var secondTab=(TabItem)tabs.SelectedItem;
         var folderA=Path.Combine(fixture,"workspace-a");var folderB=Path.Combine(fixture,"workspace-b");Directory.CreateDirectory(folderA);Directory.CreateDirectory(folderB);File.WriteAllText(Path.Combine(folderA,"only-a.txt"),"synthetic A");File.WriteAllText(Path.Combine(folderB,"only-b.txt"),"synthetic B");
         async Task ReportDirectory(SessionTab session,string path){
-            await DesktopInput.Click(session.Pane);string uri=new Uri(path+Path.DirectorySeparatorChar).AbsoluteUri;
+            await Until(()=>NativeTerminalInput.HasFocus(session.Pane.NativeHandleForCheck),"selected SSH terminal focuses without click");string uri=new Uri(path+Path.DirectorySeparatorChar).AbsoluteUri;
             string script="[Console]::Write([char]27+']7;"+uri.Replace("'","''")+"'+[char]7)";
             string encoded=Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
             await DesktopInput.Text("powershell -NoProfile -EncodedCommand "+encoded);await DesktopInput.Keys(0x0D);
@@ -63,6 +63,7 @@ public sealed partial class MainWindow
         }finally{SftpClient.RequestDelayForCheck=delayBeforeClose;}
         try{await Until(()=>sftpProcesses.All(p=>p.HasExited),"confirmed SFTP close actually terminates both independent subsystem processes");}finally{foreach(var process in sftpProcesses)process.Dispose();}
         check(!sftpDock.IsVisible&&second.Pane.Running&&first.Pane.Running&&sftpPanels.Count==0&&filesA.IsDisposedForCheck&&filesB.IsDisposedForCheck,"closing SFTP disconnects every cached panel and preserves SSH sessions");
+        await Until(()=>NativeTerminalInput.HasFocus(second.Pane.NativeHandleForCheck),"SFTP close restores native SSH focus without terminal click");await DesktopInput.Text("echo MYTERM_SFTP_CLOSE_FOCUS_OK");await DesktopInput.Keys(0x0D);bool focusedOutput=false;for(int n=0;n<100&&!focusedOutput;n++){focusedOutput=(await second.Pane.ReadScreen()).Split('\n').Any(line=>line.Trim()=="MYTERM_SFTP_CLOSE_FOCUS_OK");if(!focusedOutput)await Task.Delay(50);}check(focusedOutput,"actual SSH input executes after closing SFTP without terminal click");
         await Menu(1,sftpMenu);var disconnected=sftpPanels[second.Id];check(!ReferenceEquals(disconnected,filesB)&&Find<ListView>(disconnected).Single().Items.Count==0,"reopening SFTP creates a disconnected panel instead of reusing a hidden connection");
         await DesktopInput.Click(Find<Button>(disconnected).Single(b=>b.Name=="sftpConnect"));await Until(()=>Find<ListView>(disconnected).Single().Items.Count>0,"explicit reconnect restores actual SFTP listing");filesB=disconnected;
         await DesktopInput.Activate(this);await DesktopInput.Click((FrameworkElement)firstTab.Header);filesA=await OpenFiles(first);await DesktopInput.Click((FrameworkElement)secondTab.Header);

@@ -1,0 +1,13 @@
+MyTerm Windows 2.0.2
+
+English
+- New terminals accept input automatically after native initialization. Opening local/SSH/Codex terminals, creating/closing splits, reconnecting, switching/closing tabs and returning from menus/settings/SFTP restore the intended input target.
+- Deferred focus is scoped to the current pane and active window; visible editors and foreground dialogs retain input. Background initialization cannot steal typing.
+- Cover immediate Ctrl+T typing and rapid create/switch/input with actual keyboard events. Remove preparatory terminal clicks from SSH launch/reconnect, Codex login/start and tab-close regressions.
+- Existing deferred features remain deferred. Keep existing GitHub releases and tags; the previous old-release cleanup was a one-time explicit request.
+
+中文
+- 修复原生终端初始化完成后未自动聚焦；覆盖新建本地/SSH/Codex、分屏创建关闭、重连、标签切换关闭及菜单/设置/SFTP 返回。
+- 排队聚焦限定当前窗格和活动窗口，保护正在输入的编辑框及前台对话框，后台初始化不抢输入。
+- 用真实按键覆盖 Ctrl+T 后立即打字和快速新建/切回/输入；移除 SSH 启动重连、Codex 登录启动及标签关闭回归中的预先点击终端。
+- 其余后续功能继续暂缓。保留已有 GitHub Release 和标签；上次旧 Release 清理仅对那次明确请求生效。
