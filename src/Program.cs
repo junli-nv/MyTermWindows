@@ -26,7 +26,6 @@ public static class Program
         if(args.Contains("--ssh-integration"))return SshIntegrationChecks.Run(args.Last());
         if(args.Contains("--self-test"))return CoreChecks.Run();
         if(args.Contains("--codex-mcp-live-test"))return CodexMcpLiveCheck.Run();
-        Environment.SetEnvironmentVariable("PATH",Path.Combine(Environment.SystemDirectory,"OpenSSH")+";"+Environment.GetEnvironmentVariable("PATH"));
         using var watchdog=args.Contains("--smoke-test")?new System.Threading.Timer(_=>{File.AppendAllText(Path.Combine(AppContext.BaseDirectory,args.Contains("--mouse-ui-test")?"mouse-ui-result.txt":args.Contains("--tmux-ui-test")?"tmux-ui-result.txt":interactive?"interactive-ui-result.txt":"smoke-result.txt"),"\nFAIL process watchdog expired");Environment.Exit(124);},null,interactive?((args.Contains("--mouse-ui-test")||args.Contains("--tmux-ui-test"))?1200000:480000):40000,Timeout.Infinite):null;
         var app=new Application {ShutdownMode=ShutdownMode.OnMainWindowClose};
         SettingsStore.Initialize(args.Contains("--smoke-test"));

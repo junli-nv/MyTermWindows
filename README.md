@@ -1,4 +1,4 @@
-# MyTerm Windows 1.2.8
+# MyTerm Windows 1.2.9
 
 Native Windows SSH terminal and SFTP client with Codex integration. WPF / C# / .NET 10 / Windows OpenSSH / ConPTY / Microsoft native terminal control.
 
@@ -13,7 +13,7 @@ This Windows project develops and releases independently. / Windows 版独立开
 
 Download the Windows x64 portable ZIP from [Releases](https://github.com/junli-nv/MyTermWindows/releases), extract the complete folder and run `MyTerm.Windows.exe`.
 
-从 Releases 下载 Windows x64 便携包，完整解压后运行 `MyTerm.Windows.exe`。包内包含 .NET 和微软原生终端组件；SSH/SFTP 需要 Windows OpenSSH Client，Codex 需要另行安装 CLI。
+从 Releases 下载 Windows x64 便携包，完整解压后运行 `MyTerm.Windows.exe`。包内包含 .NET 和微软原生终端组件；SSH/SFTP 已附带 OpenSSH 客户端，无需另装 Windows OpenSSH Client；Codex 需要另行安装 CLI。
 
 - [后续开发事项](docs/BACKLOG.zh-CN.md) · [Development backlog](docs/BACKLOG.en.md)
 - [真实界面回归要求](docs/UI-REGRESSION.zh-CN.md) · [Interactive UI requirements](docs/UI-REGRESSION.en.md)

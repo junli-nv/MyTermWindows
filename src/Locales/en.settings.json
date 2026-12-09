@@ -320,5 +320,6 @@
   "作者：{0}": "Author: {0}",
   "关闭窗口": "Close",
   "Windows 使用 Ctrl+加号、Ctrl+减号和 Ctrl+0 缩放字号。滚轮和触控板只滚动；旧鼠标缩放值保留但不生效。": "Windows uses Ctrl+plus, Ctrl+minus and Ctrl+0 to change the font size. Wheels and touchpads only scroll; the old mouse zoom setting is preserved but inactive.",
-  "右键、自动复制和中键设置立即应用并保存。": "Right-click, automatic copy and middle-click settings apply and save immediately."
+  "右键、自动复制和中键设置立即应用并保存。": "Right-click, automatic copy and middle-click settings apply and save immediately.",
+  "随包 OpenSSH 客户端不完整，请重新完整解压 MyTerm。": "The bundled OpenSSH client is incomplete. Extract the complete MyTerm package again."
 }

@@ -1,4 +1,4 @@
-# MyTerm Windows 1.2.8 使用说明
+# MyTerm Windows 1.2.9 使用说明
 
 [English](README.en.md) · [开发指南](docs/DEVELOPMENT.zh-CN.md) · [后续开发](docs/BACKLOG.zh-CN.md)
 
@@ -6,7 +6,9 @@ MyTerm Windows 是基于 WPF、微软原生终端控件、ConPTY 和 Windows Ope
 
 ## 安装与升级
 
-从 [Releases](https://github.com/junli-nv/MyTermWindows/releases) 下载 x64 便携包，完整解压后运行 `MyTerm.Windows.exe`。包内包含 .NET 和原生终端依赖；SSH/SFTP 需要 Windows OpenSSH Client，Codex CLI 需另行安装和登录。
+从 [Releases](https://github.com/junli-nv/MyTermWindows/releases) 下载 x64 便携包，完整解压后运行 `MyTerm.Windows.exe`。包内包含 .NET 和原生终端依赖；SSH/SFTP 已附带 OpenSSH 客户端，无需另装 Windows OpenSSH Client；Codex CLI 需另行安装和登录。
+
+`OpenSSH` 文件夹包含微软发布的 Windows 客户端、SFTP/SCP、密钥工具、加密 DLL、辅助程序与许可证。默认功能无需另装系统 OpenSSH 客户端、.NET 或 Visual C++ 运行库，请保留完整目录。SSH 配置、密钥和 known_hosts 默认仍在 `%USERPROFILE%/.ssh`，连接可指定独立配置；MyTerm 数据仍在 `%LOCALAPPDATA%/MyTermWindows`，不放在安装目录。不会安装 SSH 服务端或 agent 服务。MyTerm 仅为自己启动的终端子进程补充 OpenSSH 和 Transfer 搜索路径，可直接使用 ssh/sftp/scp/trz/tsz，不修改系统 PATH。Cygwin/WSL 是可选的外部终端环境，硬件密钥可能需要厂商组件；Codex 另行安装。
 
 目标系统为 Windows 10 22H2 / Windows 11 x64；当前验证环境为 Windows Server 2022 x64。版本为正式版，具体验证范围和限制见[验证说明](docs/VALIDATION.zh-CN.md)。
 

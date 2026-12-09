@@ -4,18 +4,20 @@
 
 ## Build and install
 
-Use Windows x64, .NET SDK 10, Windows OpenSSH Client. Dependencies are pinned in `src/packages.lock.json`.
+Use Windows x64 and .NET SDK 10. Run `build/prepare-openssh-client.ps1` for the pinned bundled client; Windows built-in sshd is a loopback regression prerequisite only. Dependencies are pinned in `src/packages.lock.json`.
 
 ```powershell
 ./native/build.ps1
+./build/prepare-openssh-client.ps1
+./build/build-transfer-bridge.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.8
-./build/package-v1.2.8.ps1 -Phase App
-Expand-Archive dist/MyTermWindows-v1.2.8-win-x64.zip "dist/Verified MyTerm 1.2.8"
-./build/validate-v1.2.8.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.8/MyTermWindows"
-./build/validate-v1.2.8.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.8/MyTermWindows" -Ssh -LinuxFixtureProfile "<private-fixture.json>"
-./build/package-v1.2.8.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.8/MyTermWindows"
-./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.8/MyTermWindows"
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.9
+./build/package-v1.2.9.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v1.2.9-win-x64.zip "dist/Verified MyTerm 1.2.9"
+./build/validate-v1.2.9.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.9/MyTermWindows"
+./build/validate-v1.2.9.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.9/MyTermWindows" -Ssh
+./build/package-v1.2.9.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.9/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.9/MyTermWindows"
 ./run.ps1
 ```
 
@@ -91,8 +93,8 @@ Follow [UI regression and acceptance requirements](UI-REGRESSION.en.md): record 
 ## Release sequence
 
 1. Run `build/check-native-boundary.ps1`, `build/check-docs.ps1` and `build/check-locales.ps1`; restore locked dependencies and publish to a clean disposable directory.
-2. Run `build/validate-v1.2.8.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh -LinuxFixtureProfile <private-fixture.json>` for live SSH integration, including the dedicated Linux fixture explicitly authorized for that run. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
-3. Package with `build/package-v1.2.8.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
+2. Run `build/validate-v1.2.9.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` (add `-LinuxFixtureProfile <private-fixture.json>` only for an explicitly authorized Linux run) for live SSH integration, including the dedicated Linux fixture explicitly authorized for that run. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
+3. Package with `build/package-v1.2.9.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
 4. Install the validated extracted folder with `build/install-local.ps1 -SourceDirectory <folder>`. Verify the fixed installation and shortcut, then publish matching source, portable archive, evidence and SHA256 checksums to the Windows repository.
 
 `build.ps1 -Publish` is a development convenience that publishes and installs immediately; it does **not** run acceptance or authorize skipping the release sequence. The GitHub workflow builds and uploads artifacts; it does **not** perform real desktop acceptance or automatically establish a verified GitHub Release. Update versioned script paths when advancing the version.
@@ -190,3 +192,11 @@ Respect tmux escape-time when canceling copy mode: send one real Escape, wait, r
 Transfer cancellation must also use actual Ctrl+C after a synthetic upload has written a nonempty partial destination. Require shell recovery and an incomplete preserved file over direct and three-hop Windows sshd routes. The filter sees Win32 input records before ConPTY decodes them; do not add a VT/key parser or another console to translate those records. Send an explicit cancel message on the current-user-only metadata pipe and invoke upstream StopTransferringFiles(false). Keep ordinary native key encoding and configured copy shortcuts intact. Retain trzsz-interrupt-before-v1.2.8.txt. Remove the exact tagged temporary Linux authorized key with build/cleanup-linux-fixture.ps1 after this run; its specification and key stay outside source/evidence.
 
 Viewport oracle queries use one separate, bounded, non-PTY SSH connection with explicitly redirected input, through the same authorized direct/jump route. Frame markers stay exclusively on that oracle pipe and must never reach the displayed terminal. Do not spawn a fresh multi-hop login for every row/state query or inherit a GUI process's null standard input. User input, transfer cancellation and viewport assertions still exercise the actual native terminal; no query retry can substitute for a failed operation.
+
+## Bundled OpenSSH client
+
+Run `build/prepare-openssh-client.ps1` before direct dotnet builds. `build/openssh-client.json` pins the official archive and individual SHA256 values; client-only output is under tools and copied to `OpenSSH` in build/publish/package/install. Keep libcrypto, PKCS#11/security-key helpers and upstream LICENSE/NOTICE. The official Windows ZIP is labeled 10.4.0.0p1-Preview; preserve that designation in provenance rather than calling the dependency stable. Microsoft-signed executables are redistributed unchanged. Do not run its service installers or ship sshd/agent services. `build/verify-openssh-client.ps1` gates accepted/extracted/installed packages.
+
+All production client consumers resolve absolute paths through SshTools, including jump helpers, SFTP, forwarding and Codex SSH association. No system/PATH fallback is maintained. TerminalEnvironment prepends bundled OpenSSH/Transfer directories only in terminal child environments; core acceptance launches a real cmd shell with no system OpenSSH in PATH and requires command-by-name SSH/SFTP/SCP output, preserving the parent PATH. SFTP's UI uses its existing bounded protocol implementation over bundled ssh; sftp/scp CLIs are also included. Default configuration stays in the user .ssh directory, per-profile -F overrides and private temporary jump configuration remain; no user data is copied into OpenSSH. Do not modify global PATH, .ssh/config, known_hosts or the Windows ssh service during installation. A system ssh-agent is optional for agent-based identities; direct key/password login needs no agent service.
+
+Core checks hash every component and launch SSH/SFTP/SCP with an isolated PATH. Final acceptance additionally exercises bundled clients through real isolated Windows sshd direct/multihop terminals, forwarding, SFTP operations/resume, trzsz and drag/drop, plus serial local/production-filter tmux regressions. The test machine still has the OS SSH component for its daemon: report that clean-machine behavior is checked by absolute-path resolution, dependency closure and child PATH isolation, not by claiming an uninstalled-OS VM test. Never remove/rename OS files for this check. Dedicated Linux acceptance is optional and requires fresh explicit authorization; no prior real host may be reused.

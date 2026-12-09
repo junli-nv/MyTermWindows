@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework>
-    <UseWPF>true</UseWPF><ApplicationIcon>Assets\\MyTerm.ico</ApplicationIcon><Version>1.2.8</Version><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF><ApplicationIcon>Assets\\MyTerm.ico</ApplicationIcon><Version>1.2.9</Version><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <MyTermNativeDirectory>$(MSBuildProjectDirectory)\..\tools\native-build\output</MyTermNativeDirectory>
     <ApplicationManifest>app.manifest</ApplicationManifest><AssemblyName>MyTerm.Windows</AssemblyName>
@@ -14,6 +14,10 @@
   <ItemGroup><PackageReference Include="CI.Microsoft.Terminal.Wpf" Version="1.25.260303002" /><PackageReference Include="Microsoft.Windows.Console.ConPTY" Version="1.25.261109001" /></ItemGroup>
   <ItemGroup><Content Include="Locales\**\*" CopyToOutputDirectory="PreserveNewest"/></ItemGroup>
   <ItemGroup><Content Include="Transfer\**\*" CopyToOutputDirectory="PreserveNewest"/></ItemGroup>
+  <ItemGroup><Content Include="..\tools\openssh-client\output\*" Link="OpenSSH\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/></ItemGroup>
+  <Target Name="RequireBundledSsh" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(MSBuildProjectDirectory)\..\tools\openssh-client\output\openssh-client-info.json')" Text="Run build/prepare-openssh-client.ps1 before building; bundled OpenSSH is required."/>
+  </Target>
   <ItemGroup>
     <None Include="..\README.md" Link="README.md" CopyToOutputDirectory="PreserveNewest"/>
     <None Include="..\README.zh-CN.md" Link="README.zh-CN.md" CopyToOutputDirectory="PreserveNewest"/>

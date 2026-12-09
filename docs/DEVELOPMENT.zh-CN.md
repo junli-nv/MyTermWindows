@@ -4,18 +4,20 @@
 
 ## 构建与替换
 
-使用 Windows x64、.NET SDK 10、Windows OpenSSH Client。依赖固定在 `src/packages.lock.json`。
+使用 Windows x64、.NET SDK 10；通过 `build/prepare-openssh-client.ps1` 准备固定版本的随包客户端。Windows 自带 sshd 仅为本机回环回归的前置条件。依赖固定在 `src/packages.lock.json`。
 
 ```powershell
 ./native/build.ps1
+./build/prepare-openssh-client.ps1
+./build/build-transfer-bridge.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.8
-./build/package-v1.2.8.ps1 -Phase App
-Expand-Archive dist/MyTermWindows-v1.2.8-win-x64.zip "dist/Verified MyTerm 1.2.8"
-./build/validate-v1.2.8.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.8/MyTermWindows"
-./build/validate-v1.2.8.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.8/MyTermWindows" -Ssh -LinuxFixtureProfile "<private-fixture.json>"
-./build/package-v1.2.8.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.8/MyTermWindows"
-./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.8/MyTermWindows"
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.9
+./build/package-v1.2.9.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v1.2.9-win-x64.zip "dist/Verified MyTerm 1.2.9"
+./build/validate-v1.2.9.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.9/MyTermWindows"
+./build/validate-v1.2.9.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.9/MyTermWindows" -Ssh
+./build/package-v1.2.9.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.9/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.9/MyTermWindows"
 ./run.ps1
 ```
 
@@ -91,8 +93,8 @@ MyTermWindows 是独立 Windows 项目。路线、配置/数据格式、发布�
 ## 发行顺序
 
 1. 执行 `build/check-native-boundary.ps1`、`build/check-docs.ps1` 与 `build/check-locales.ps1`，按锁文件恢复依赖，发布到干净的一次性目录。
-2. 执行 `build/validate-v1.2.8.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh -LinuxFixtureProfile <私有测试配置.json>` 运行真实 SSH 集成，包含本次明确授权的专用 Linux 测试环境。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
-3. 使用 `build/package-v1.2.8.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
+2. 执行 `build/validate-v1.2.9.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh` 运行本机隔离 SSH 集成；仅获得当次明确授权后，才可另外指定 `-LinuxFixtureProfile <私有测试配置.json>` 增加 Linux tmux 验收。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
+3. 使用 `build/package-v1.2.9.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
 4. 用 `build/install-local.ps1 -SourceDirectory <解压程序目录>` 安装已验证的包，检查固定目录与快捷方式，再向 Windows 仓库发布匹配的源码、便携包、验证材料和 SHA256。
 
 `build.ps1 -Publish` 构建候选包，优先使用 `tools/dotnet/dotnet.exe`。最终解压包完成验收后，再执行 `build/install-local.ps1 -SourceDirectory <解压目录>` 更新本机；安装暂存文件并保留上一版，固定快捷方式指向 `dist/MyTermWindows/MyTerm.Windows.exe`。正在运行的 SSH 会话不会被自动结束；AppData 配置独立于程序更新。
@@ -190,3 +192,11 @@ Windows 用 Ctrl+加号、Ctrl+减号和 Ctrl+0 调整字号。滚轮及按住 C
 传输取消还须在合成上传已写出非空目标分片后，实际按 Ctrl+C，核对 shell 恢复、文件仍未完整且保留已写部分，并覆盖 Windows sshd 直连/三级跳转。过滤器位于 ConPTY 解码之前，收到的是 Win32 按键记录；不得为此自写 VT/按键解析器或新增控制台。通过仅当前用户可访问的元数据管道发出明确取消命令，调用上游 StopTransferringFiles(false)，保留普通原生按键编码和用户配置的复制快捷键。保留 trzsz-interrupt-before-v1.2.8.txt。本次验收后用 build/cleanup-linux-fixture.ps1 只撤销完整匹配的临时 Linux 授权公钥；测试说明和密钥不进入源码或验收材料。
 
 视口核对使用独立、带超时、明确重定向输入的单条非 PTY SSH 查询连接，走同一本次授权的直连/跳板路线。帧标记只能留在独立查询管道，不能进入显示终端；不要每次查询状态都重新登录整条跳板链，也不要继承 GUI 进程的空标准输入。用户按键、传输取消和视口断言仍通过真实原生终端；不能用查询重试替代失败的实际操作。
+
+## 随包 OpenSSH 客户端
+
+直接调用 dotnet 构建前运行 `build/prepare-openssh-client.ps1`。`build/openssh-client.json` 固定官方 ZIP 及各文件 SHA256；工具目录的客户端输出复制到构建、发行、便携包和安装的 `OpenSSH` 子目录。保留 libcrypto、PKCS#11/安全密钥辅助程序和上游 LICENSE/NOTICE。官方 Windows ZIP 标为 10.4.0.0p1-Preview，来源信息如实保留，不将依赖伪称为稳定版。微软签名程序保持原样再分发；不运行服务安装器，不附带 sshd 或 agent 服务。`build/verify-openssh-client.ps1` 对验收、解压和安装的文件逐一校验。
+
+正式客户端统一通过 SshTools 解析绝对路径，包括跳板辅助程序、SFTP、端口转发和 Codex SSH 关联，不保留系统/PATH 后备。TerminalEnvironment 只为终端子进程添加随包 OpenSSH/Transfer 路径；核心验收在不含系统 OpenSSH 的 PATH 下启动真实 cmd，核对按名称执行 SSH/SFTP/SCP 的输出，父进程 PATH 不变。SFTP 界面继续在随包 ssh 上使用现有有界协议实现，同时附带 sftp/scp 命令行工具。默认配置继续使用用户 .ssh 目录，保留每连接 -F 覆盖及私有临时跳板配置；不向 OpenSSH 目录复制用户数据，不修改系统 PATH、用户配置/known_hosts 或 Windows SSH 服务。agent 身份可选用系统已有的 ssh-agent；直接密钥/密码登录不依赖 agent 服务。
+
+核心检查核对全部文件哈希，并在隔离 PATH 中启动 SSH/SFTP/SCP。最终验收还须通过真实隔离 Windows sshd 验证随包客户端直连/多跳终端、端口转发、SFTP 操作/续传、trzsz 与拖放，并串行验证本地及正式过滤路径 tmux。测试机为运行回环服务仍保留系统 SSH 组件；通过绝对路径、依赖闭包及子进程 PATH 隔离核查独立性，不冒称已在卸载系统组件的干净虚拟机验收。不得为此删除/改名系统文件。专用 Linux 额外验收须重新获得当次明确授权，不复用此前真实主机。

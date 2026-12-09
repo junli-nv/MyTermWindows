@@ -5,7 +5,15 @@ using System.Text.RegularExpressions;
 namespace MyTerm.Windows;
 public static class SshTools
 {
-    public static string Executable=>Path.Combine(Environment.SystemDirectory,@"OpenSSH\ssh.exe");
+    public static string ClientDirectory=>Path.Combine(AppContext.BaseDirectory,"OpenSSH");
+    public static string Executable=>ClientTool("ssh.exe");
+    public static string KeygenExecutable=>ClientTool("ssh-keygen.exe");
+    private static string ClientTool(string name)
+    {
+        var path=Path.Combine(ClientDirectory,name);
+        if(!File.Exists(path))throw new FileNotFoundException(L10n.T("随包 OpenSSH 客户端不完整，请重新完整解压 MyTerm。"),path);
+        return path;
+    }
     public static string DefaultConfig=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".ssh","config");
     public static async Task<(int Code,string Output,string Error)> Run(string executable,IEnumerable<string> arguments,int seconds=20)
     {

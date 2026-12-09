@@ -10,7 +10,7 @@ internal static class SshKeyPermissionChecks
     {
         var directory=Path.Combine(Path.GetTempPath(),"MyTermKeyPermissions-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(directory);
         try{
-            var path=Path.Combine(directory,"private key with spaces");var keygen=Path.Combine(Environment.SystemDirectory,"OpenSSH","ssh-keygen.exe");
+            var path=Path.Combine(directory,"private key with spaces");var keygen=SshTools.KeygenExecutable;
             var generated=SshTools.Run(keygen,["-q","-t","ed25519","-N","","-f",path]).GetAwaiter().GetResult();if(generated.Code!=0)throw new IOException(generated.Error);
             var original=File.ReadAllBytes(path);var sid=WindowsIdentity.GetCurrent().User!;var permissive=new FileSecurity();permissive.SetOwner(sid);permissive.SetAccessRuleProtection(true,false);permissive.AddAccessRule(new(sid,FileSystemRights.FullControl,AccessControlType.Allow));permissive.AddAccessRule(new(new SecurityIdentifier(WellKnownSidType.WorldSid,null),FileSystemRights.FullControl,AccessControlType.Allow));new FileInfo(path).SetAccessControl(permissive);
             var before=new FileInfo(path).GetAccessControl().GetSecurityDescriptorSddlForm(AccessControlSections.Access|AccessControlSections.Owner|AccessControlSections.Group);

@@ -19,3 +19,5 @@ MyTerm.Trzsz.exe is a project-built MIT-licensed stream bridge using upstream tr
 
 License texts for the Go modules identified in the distributed binaries, and the Go runtime license, are retained under Transfer/Licenses. The dependency version/license index is Transfer/Licenses/dependencies.json.
 
+
+- Bundled Microsoft Win32-OpenSSH client 10.4.0.0p1-Preview: https://github.com/PowerShell/Win32-OpenSSH/releases/tag/10.4.0.0p1-Preview . Unmodified Microsoft-signed client binaries, LibreSSL and auxiliary dependencies; upstream OpenSSH/LICENSE.txt and OpenSSH/NOTICE.txt accompany every portable package. Fixed archive/file hashes: build/openssh-client.json and OpenSSH/openssh-client-info.json. Client tools only; no server/service installer.

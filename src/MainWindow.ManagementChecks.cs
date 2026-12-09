@@ -18,7 +18,7 @@ public sealed partial class MainWindow
         var originalProfiles=profiles.ToArray();var originalGroups=connectionGroups;var fixture=new ServerProfile{Name="Synthetic grouped connection",Host="127.0.0.1",Group="",Favorite=true};
         string account="ui-fixture-"+Guid.NewGuid().ToString("N"),secret=Guid.NewGuid().ToString("N");
         var key=Path.Combine(ProfileStore.DirectoryPath,"Keys","UI synthetic key");Directory.CreateDirectory(Path.GetDirectoryName(key)!);
-        if(!File.Exists(key)){var generated=await SshTools.Run(Path.Combine(Environment.SystemDirectory,"OpenSSH","ssh-keygen.exe"),["-q","-t","ed25519","-N","","-f",key]);check(generated.Code==0,"synthetic management key generated");}
+        if(!File.Exists(key)){var generated=await SshTools.Run(SshTools.KeygenExecutable,["-q","-t","ed25519","-N","","-f",key]);check(generated.Code==0,"synthetic management key generated");}
         SshCredentialStore.Default.Save(account,fixture.Id,"Synthetic credential","127.0.0.1",secret);
         try{
             foreach(var menu in new[]{credentialsMenu,keysMenu}){

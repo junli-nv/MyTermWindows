@@ -9,6 +9,8 @@ internal static class TerminalEnvironment
         // Those flags do not describe this real ConPTY + native terminal session.
         values.Remove("NO_COLOR");
         if(overrides!=null)foreach(var pair in overrides)values[pair.Key]=pair.Value;
+        // Only this terminal child sees bundled commands; never change the user's/global PATH.
+        values["PATH"]=SshTools.ClientDirectory+";"+System.IO.Path.GetDirectoryName(TrzszSupport.Executable)+";"+values.GetValueOrDefault("PATH","");
         values["TERM"]="xterm-256color";values["COLORTERM"]="truecolor";values["TERM_PROGRAM"]="MyTerm";
         values["TERM_PROGRAM_VERSION"]=typeof(TerminalEnvironment).Assembly.GetName().Version!.ToString(3);
         return values;

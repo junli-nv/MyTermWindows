@@ -25,8 +25,12 @@ jobs:
         run: ./native/build.ps1
       - name: Build pinned trzsz stream filter
         run: ./build/build-transfer-bridge.ps1
+      - name: Prepare pinned OpenSSH client
+        run: ./build/prepare-openssh-client.ps1
       - name: Publish Windows x64 portable
         run: dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o publish/MyTermWindows
+      - name: Audit portable native dependencies
+        run: python ./build/check-portable-dependencies.py publish/MyTermWindows portable-dependencies.json
       - name: Package
         shell: pwsh
         run: |
@@ -38,3 +42,4 @@ jobs:
           path: |
             MyTermWindows-win-x64.zip
             SHA256SUMS.txt
+            portable-dependencies.json

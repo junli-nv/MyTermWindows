@@ -1,4 +1,4 @@
-# MyTerm Windows 1.2.8 user guide
+# MyTerm Windows 1.2.9 user guide
 
 [简体中文](README.zh-CN.md) · [Developer guide](docs/DEVELOPMENT.en.md) · [Backlog](docs/BACKLOG.en.md)
 
@@ -6,7 +6,9 @@ MyTerm Windows is an independent WPF application using Microsoft's native termin
 
 ## Install and update
 
-Download the x64 portable ZIP from [Releases](https://github.com/junli-nv/MyTermWindows/releases), extract the complete folder and run `MyTerm.Windows.exe`. .NET and native terminal dependencies are included. SSH/SFTP require Windows OpenSSH Client; install and sign in to Codex CLI separately.
+Download the x64 portable ZIP from [Releases](https://github.com/junli-nv/MyTermWindows/releases), extract the complete folder and run `MyTerm.Windows.exe`. .NET and native terminal dependencies are included. SSH/SFTP use the bundled OpenSSH client; no Windows OpenSSH Client installation is required; install and sign in to Codex CLI separately.
+
+The `OpenSSH` folder includes the Microsoft-published Windows client, SFTP/SCP tools, key tools, native crypto dependency, auxiliary executables and licenses. No system OpenSSH client, .NET or Visual C++ runtime installation is required for the default workflow. Keep the complete folder together. SSH configuration/keys/known_hosts stay in `%USERPROFILE%/.ssh` by default; per-connection configuration overrides remain available. MyTerm records stay in `%LOCALAPPDATA%/MyTermWindows`, outside the installation. No SSH server or agent service is installed. MyTerm terminal children prepend the bundled OpenSSH and Transfer directories to their own PATH, so ssh/sftp/scp/trz/tsz commands are available without changing system PATH. Cygwin/WSL are optional external terminal environments; hardware tokens may require vendor middleware. Codex remains a separate installation.
 
 Targets are Windows 10 22H2 / Windows 11 x64; current validation runs on Windows Server 2022 x64. This is a stable release; see [validation scope](docs/VALIDATION.en.md) for tested behavior and limits.
 

@@ -1,0 +1,17 @@
+Windows 1.2.9: bundled OpenSSH client
+
+- The portable package includes the Microsoft-published x64 SSH/SFTP/SCP clients, key tools, crypto library, security-key/PKCS#11 helpers and upstream licenses. No Windows OpenSSH Client installation is needed.
+- Terminal connections, jump helpers, SFTP, forwarding and Codex SSH association use the bundled absolute SSH path. Native rendering, a single private Microsoft ConPTY and the upstream trzsz stream filter remain unchanged.
+- MyTerm terminal children expose ssh/sftp/scp/trz/tsz commands without modifying the system PATH. .NET and native dependencies remain included; Codex, optional Cygwin/WSL and hardware-specific middleware are separate.
+- User configuration, keys and known_hosts retain their existing locations. No server/agent service is installed; no personal data is moved into the program folder.
+- Pin official archive and component hashes, preserve Microsoft signatures and verify portable native import dependencies. Upstream's Windows client designation is 10.4.0.0p1-Preview; it is recorded unchanged in the included provenance.
+- Chinese/English user and development documentation updated together. See the separate validation archive for actual tests and remaining gaps.
+
+Windows 1.2.9：自带 OpenSSH 客户端
+
+- 便携包包含微软发布的 x64 SSH/SFTP/SCP、密钥工具、加密 DLL、安全密钥/PKCS#11 辅助程序和上游许可证，无需另装 Windows OpenSSH Client。
+- 终端、跳板辅助程序、SFTP、端口转发和 Codex SSH 关联统一调用随包绝对路径；原生渲染、单个私有微软 ConPTY 和上游 trzsz 流过滤架构保持不变。
+- MyTerm 终端子进程可直接使用 ssh/sftp/scp/trz/tsz，不修改系统 PATH；.NET 与原生依赖继续自带。Codex、可选 Cygwin/WSL 及硬件专用组件另行安装。
+- 配置、密钥和 known_hosts 保持原位置，不安装服务端/agent 服务，不把个人数据搬到程序目录。
+- 固定官方 ZIP 和组件哈希，保留微软签名，并检查便携原生导入依赖。官方 Windows 客户端名称为 10.4.0.0p1-Preview，包内来源信息如实保留。
+- 中英文用户及开发文档同步更新；实际验收范围及未尽项见独立验证附件。

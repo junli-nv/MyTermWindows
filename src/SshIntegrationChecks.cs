@@ -23,7 +23,7 @@ public static class SshIntegrationChecks
             string bin=Path.Combine(Environment.SystemDirectory,"OpenSSH"),hostKey=Path.Combine(directory,"host"),key=Path.Combine(directory,"client"),authorized=Path.Combine(directory,"authorized_keys");
             static string Q(string value)=>"\""+value.Replace('\\','/')+"\"";
             foreach(var file in new[]{hostKey,key}){
-                var generated=SshTools.Run(Path.Combine(bin,"ssh-keygen.exe"),["-q","-t","ed25519","-N","","-f",file]).GetAwaiter().GetResult();
+                var generated=SshTools.Run(SshTools.KeygenExecutable,["-q","-t","ed25519","-N","","-f",file]).GetAwaiter().GetResult();
                 Check(generated.Code==0,"ephemeral key generation");
             }
             File.Copy(key+".pub",authorized);
@@ -72,6 +72,8 @@ public static class SshIntegrationChecks
             Echo(alias with{JumpHost="gate-a,gate-b"},"real two-level ProxyJump");
             Echo(alias with{JumpHost="gate-a,gate-b,gate-c"},"real three-level ProxyJump");
             Echo(alias,"real reconnect after completed session");
+            SshClientChecks.Transfer(alias,directory,Check,"direct").GetAwaiter().GetResult();
+            SshClientChecks.Transfer(alias with{JumpHost="gate-a,gate-b,gate-c"},directory,Check,"three-hop").GetAwaiter().GetResult();
             Echo(alias with{Host="inherited-target"},"real inherited ProxyJump with space-containing configuration path");
             var identity=SshIdentity.Resolve(alias).GetAwaiter().GetResult();
             void EchoAuthenticated(ServerProfile profile,string name){using var authentication=SshAuthentication.Create(profile,owner).GetAwaiter().GetResult();var start=new ProcessStartInfo(SshTools.Executable){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};foreach(var arg in authentication.OptionsFor(false).Concat(["--",profile.Host.Trim('[',']'),"echo MYTERM_ROUTE_OK"]))start.ArgumentList.Add(arg);foreach(var pair in authentication.Environment)start.Environment[pair.Key]=pair.Value;using var process=Process.Start(start)!;var stdout=process.StandardOutput.ReadToEndAsync();var stderr=process.StandardError.ReadToEndAsync();if(!process.WaitForExit(20000)){process.Kill(true);process.WaitForExit(3000);Task.WhenAll(stdout,stderr).Wait(2000);throw new Exception(name+" timed out: "+(stderr.IsCompletedSuccessfully?stderr.Result:"stderr still pending")+" output="+(stdout.IsCompletedSuccessfully?stdout.Result:"pending"));}Task.WhenAll(stdout,stderr).GetAwaiter().GetResult();if(process.ExitCode!=0)throw new Exception(name+": "+stderr.Result);Check(stdout.Result.Contains("MYTERM_ROUTE_OK"),name);}

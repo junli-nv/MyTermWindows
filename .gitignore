@@ -36,3 +36,5 @@ build/private-*/
 build/local-update-status.txt
 build/*.stdout.txt
 build/*.stderr.txt
+build/portable-dependencies-v*.json
+build/openssh-signatures-v*.json

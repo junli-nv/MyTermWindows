@@ -2,7 +2,7 @@
 
 [简体中文](VALIDATION.zh-CN.md) · [Interactive UI requirements](UI-REGRESSION.en.md)
 
-The maintained architecture uses Microsoft's native terminal control and ConPTY. Windows x64 and Windows OpenSSH Client are required; the portable package contains .NET and native dependencies. Codex CLI, Cygwin and WSL distributions are optional separate installations.
+The maintained architecture uses Microsoft's native terminal control and ConPTY. Windows x64 is required; the portable package contains .NET, native dependencies and the OpenSSH client. No separate SSH client installation is needed. Codex CLI, Cygwin and WSL distributions are optional separate installations.
 
 | Suite | Purpose and limits |
 | --- | --- |

@@ -2,7 +2,7 @@
 
 [English](VALIDATION.en.md) · [真实界面回归要求](UI-REGRESSION.zh-CN.md)
 
-当前架构使用微软原生终端控件和 ConPTY。运行环境为 Windows x64、Windows OpenSSH Client；便携包包含 .NET 运行时和原生依赖。Codex CLI、Cygwin 和 WSL 发行版按需另行安装。
+当前架构使用微软原生终端控件和 ConPTY。运行环境为 Windows x64；便携包包含 .NET 运行时、原生依赖及 OpenSSH 客户端，无需另装 SSH 客户端。Codex CLI、Cygwin 和 WSL 发行版按需另行安装。
 
 | 检查 | 用途与限制 |
 | --- | --- |

@@ -1,0 +1,55 @@
+MyTerm Windows 1.2.9 release acceptance / 发行验收
+2026-12-09
+
+All seven mandatory suites passed on final candidate 5, freshly extracted from the release portable ZIP. Earlier candidates were interrupted or rejected and are retained locally, not published as passing evidence.
+最终第五个候选由正式便携 ZIP 重新解压，七套强制验收全部通过。此前中止或失败的候选仅保留本地，不作为通过依据发布。
+
+Results / 结果
+--ssh-integration Administrator exit=0
+--self-test exit=0
+--smoke-test exit=0
+--smoke-test --interactive-ui --uia-input exit=0
+--smoke-test --interactive-ui --uia-input --performance-test exit=0
+--smoke-test --interactive-ui --uia-input --mouse-ui-test exit=0
+--smoke-test --interactive-ui --uia-input --tmux-ui-test exit=0
+
+Bundled dependency acceptance / 随包依赖验收
+- Official Microsoft Win32-OpenSSH 10.4.0.0p1-Preview x64 ZIP, archive SHA256 b67ff8becd203502190ec42ac7787c24c2cd3325ed7700485fe7a1c83d2a7957. Preserve upstream's Preview designation; it is not described as a stable upstream dependency.
+- Nine client binaries/DLLs have valid Microsoft Authenticode signatures. Individual file hashes, upstream LICENSE/NOTICE and fixed provenance accompany the package. No SSH daemon, agent service or service installer is included or installed.
+- SSH, SFTP/SCP, key tools, libcrypto and security-key/PKCS#11 helpers included. Core checks verify every hash and launch SSH/SFTP/SCP with no system OpenSSH directory in the child PATH.
+- A real local cmd/ConPTY session resolves and runs ssh/sftp/scp by name with isolated PATH; parent PATH remains unchanged. Terminal child environments expose bundled OpenSSH/Transfer commands without global PATH edits.
+- Static PE imports and delay imports audited for 259 shipped binaries against app-local dependencies and an explicit baseline Windows DLL/API-set allowlist. No installed VC/.NET/OpenSSH directories are consulted. This checks imports, not arbitrary dynamic LoadLibrary calls or every Windows SKU.
+- The published .NET runtime is self-contained. Source, staging and accepted extracted Chinese/English documentation hashes match.
+- Configuration/keys/known_hosts retain the user .ssh location and per-connection overrides. MyTerm data remains in LocalApplicationData outside installation. No saved user/customer connection is used for acceptance.
+
+微软官方 x64 OpenSSH 10.4.0.0p1-Preview 的 ZIP、各文件哈希及九个客户端程序/DLL 的微软签名均已校验；保留官方 Preview 标记与上游许可证。客户端及加密、密钥辅助工具随包，不包含或安装服务端、agent 服务与服务安装器。
+隔离 PATH 下分别启动 SSH/SFTP/SCP，并在真实本地 cmd/ConPTY 中按名称运行，父进程 PATH 不变。259 个二进制完成静态/延迟导入闭包检查；不借用机器上安装的 VC、.NET 或 OpenSSH 库目录，但这不等于验证了任意动态加载分支或所有 Windows 版本。.NET 自包含配置正确，中英文文档在源码、暂存和最终解压包一致。配置和密钥位置保持不变，不测试已保存的真实用户主机。
+
+Actual functional acceptance / 真实功能验收
+- Windows built-in sshd only: isolated loopback instances, ephemeral keys and synthetic payloads. Direct, one/two/three jumps, inherited/detailed routes, per-hop identities, quoted paths, first-hop HTTP/SOCKS proxies, reconnect, cancellation and owned process/socket cleanup.
+- Bundled SFTP CLI upload/download and SCP CLI download over direct and three-hop routes with exact payload equality.
+- Final native terminal/trzsz filter/private ConPTY/helper route input and output over single/multiple hops. Real native UI terminal reconnect and shell command response.
+- SFTP protocol operations, resume, forwarding bytes, bounded Codex SSH MCP grants/quotas and synthetic execution. Real docked SFTP navigation, session identity, tab switching, recursive deletion/cancellation and inline hop editor in both languages and themes.
+- Real trzsz upload/download pickers, cross-process file/folder drag/drop, binary hashes, actual active-upload Ctrl+C and usable shell recovery, direct and three-hop routes, four theme/language cancellation combinations.
+- Visible unlocked desktop, serial real mouse/keyboard SendInput and Windows UI Automation. No screenshot, pixel, offscreen or direct-handler acceptance. Real menus, selected/unfocused states, close prompts and native/WPF keyboard routing.
+- 1/5/10/20-tab measurements and native view/owned-child cleanup; raw timing/memory/CPU data retained without claiming optimal performance.
+- Mouse four-state matrix including actual physical category selection and postcondition checks, exact clipboard/receiver bytes, repeated paste, application mouse/Shift selection, wheel navigation and keyboard font scaling.
+- Isolated test-only Cygwin tmux 3.7b in local and production-filter routes: independent full physical rows before/after actual scrolling/selection, rapid pages/arrows, normal/precision Ctrl-wheel without zoom, clock/history separation, focus, detach/reattach, exact ordinary history/clipboard and split panes. Cygwin sshd is not used.
+
+真实 Windows 自带回环 sshd 完成直连和一至三级跳转、详细跳板、代理、重连、取消和清理；随包 SFTP/SCP 命令行直连及三级跳转传输接收字节一致。正式原生终端、trzsz、ConPTY 与辅助程序链路的实际输入输出通过，SFTP 续传、端口转发、合成 Codex SSH MCP、四组主题语言的跳板编辑及侧栏操作通过。真实文件选择器、拖放、传输中 Ctrl+C 和 shell 恢复均已验收。
+GUI 在可见未锁定桌面串行运行，通过真实输入和 Windows UI Automation 核对效果，不使用截图或直接调用处理函数。20 标签性能和清理、四组鼠标组合、本地及正式过滤路径 tmux 完整物理行/历史/剪贴板核对通过。
+
+Corrections during acceptance / 验收中修正
+The command-by-name regression originally used a cmd /c invocation unsuitable for its ConPTY input test; it now sends actual commands through interactive cmd and requires exact tool/version output. One intermediate developer build required an external SDK runtime; it was discarded in favor of the final self-contained ZIP. A candidate failed on a stale virtualized UIA settings category reference; selection now uses guarded real mouse input and asserts the actual selected category. No failed candidate report is reused.
+按名称运行命令的用例改为向交互 cmd 输入真实命令并核对工具及版本；一次开发输出依赖外部运行时，已弃用并改为最终自包含包验收。另一个候选因设置分类的 UIA 引用失效而失败，现通过真实鼠标及选中分类断言验证，未复用失败候选的报告。
+
+Limits / 未验证及保留差异
+A freshly installed Windows VM with the system OpenSSH component physically absent was not tested: the machine retains built-in sshd for loopback servers. Absolute-path resolution, isolated child PATH, self-contained runtime metadata and static/delay-import closure establish the tested dependency scope, not a universal clean-OS certificate. Dedicated Linux infrastructure was not reused and Linux tmux was not rerun for this release; no fresh authorization was requested or assumed.
+Actual touchpad hardware, audio-device bell, full IME/DPI/GPU/multi-monitor/RDP combinations, unavailable WSL, ARM64 emulation, real Codex account calls and vendor hardware-token middleware remain unverified. Existing pane-internal multi-row reconstruction, borderless same-style panes, full-width hard-line ambiguity and broader Unicode whitespace limitations remain documented. Agent-backed identities optionally use an already available system agent; direct key/password workflows do not install an agent.
+没有在物理卸载系统 OpenSSH 组件的全新 Windows 虚拟机实测；回环服务仍需本机 sshd。本次通过绝对路径、隔离子进程 PATH、自包含运行时和导入依赖闭包核查独立性，不冒称所有干净系统都已实测。未复用之前的 Linux 主机授权，本版未重跑真实 Linux tmux。
+实际触控板、响铃设备、完整输入法/DPI/GPU/多屏/RDP、未安装 WSL、ARM64 模拟、真实 Codex 账号及硬件密钥厂商组件未验收。已记录的窗格跨行逻辑恢复、同样式无边框窗格、满行硬换行及更多 Unicode 空白差异继续保留。agent 身份可选用已有系统服务，直接密钥/密码工作流不安装 agent。
+
+Provenance / 制品来源
+Native API 2; Microsoft Terminal revision 9ae724aa5b080aafbeea2bbf88db630b182cc802. Native components unchanged from 1.2.8.
+Pinned trzsz-go 1.2.1 / Go 1.27.4 stream filter; no nested legacy ConPTY.
+Exact portable hashes: portable-file-manifest.sha256. Archive hashes: SHA256SUMS-windows-v1.2.9.txt. Source fingerprint: source-files.sha256. OpenSSH pin: build/openssh-client.json and OpenSSH/openssh-client-info.json. Signatures and import audit are included separately.
