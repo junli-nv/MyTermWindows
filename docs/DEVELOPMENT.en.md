@@ -214,3 +214,11 @@ Use `--smoke-test --interactive-ui --uia-input --tab-close-ui-test` before the f
 Physical button tests wait for acknowledgement of the same mouse-down within a bounded interval before releasing; do not issue retry clicks or claim success from SendInput alone. Keep foreground/physical-position guards and assert the actual refreshed ItemsSource, not an unchanged nonempty list.
 
 Runtime localization must be synchronous for loaded captions and labels. Observe relevant dependency properties, preserve bindings/user exclusions and detach descriptors on Unloaded. Do not restore a periodic full-window translation pass: a reveal/hide caption changed from Chinese to longer English during a real press and shifted Refresh outside the pointer. Retain build/runtime-localization-before-v2.0.0.txt and the original physical manager refresh with actual ItemsSource change. Input provenance records coordinates/source only; key traces omit actual key names. Codex configuration health/registration/login controls must also run in all four theme/language states and await a new health timestamp, not a stale success.
+
+## Documentation maintenance and deferred work
+
+The [status/backlog](BACKLOG.en.md) separates implemented behavior, deferred improvements and untested environments. Deferred features have no schedule under the user's current instruction; reassess them on a concrete problem or explicit request. This does not remove regression gates or permit a known defect in supported behavior to be called complete.
+
+For documentation-only corrections, update both languages in place, run build/check-docs.ps1 and check synchronized file hashes. Update installed and portable documentation, and distribute a separately identified documentation update when preserving an already accepted release archive. Keep historical program/validation archives byte-for-byte unchanged, without claiming a new GUI run or silently changing published checksums. No application version bump or functional work is implied by a prose correction.
+
+Default release retention is unchanged. A user's fresh request to delete old releases authorizes that cleanup only; tags require their own explicit scope. Future publishing must not automatically delete releases/tags.
