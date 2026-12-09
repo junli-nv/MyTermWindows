@@ -185,8 +185,7 @@ public sealed partial class MainWindow : Window
     private void ShowDiagnostics()=>new DiagnosticsWindow(CaptureDiagnostics){Owner=this}.Show();
     internal IEnumerable<ServerProfile> OpenProfiles=>AllSessions.Where(info=>!info.PaneClosed&&info.Profile!=null).Select(info=>info.Profile! with{}).ToArray();
     internal void OpenCodexExecution(Window? owner=null)=>new CodexExecutionWindow(()=>codexAssociations.ToArray(),Current?.Association){Owner=owner??this}.ShowDialog();
-    private void OpenCodexSettings()=>new CodexConnectionWindow(action=>OpenCodex(action),()=>AllSessions.Where(info=>!info.PaneClosed&&info.Profile!=null&&info.Pane.Running).Select(info=>new CodexSshTarget(info.Id,info.Title,info.Profile!.Endpoint)).ToArray(),OpenSshCodex,RevokeCodex,RenewCodex,Current?.Profile!=null?Current.Id:Current?.Association?.Target.Id){Owner=this}.ShowDialog();
-    private void RenewCodex(Guid id){var association=Current?.Association;if(association==null||association.Target.Id!=id||association.Revoked)throw new InvalidOperationException("请先切换到需要续期的 Codex SSH 标签，再打开此配置。");association.Renew(SettingsStore.Current.CodexExecution);}
+    private void OpenCodexSettings()=>new CodexConnectionWindow(action=>OpenCodex(action),()=>AllSessions.Where(info=>!info.PaneClosed&&info.Profile!=null&&info.Pane.Running).Select(info=>new CodexSshTarget(info.Id,info.Title,info.Profile!.Endpoint)).ToArray(),OpenSshCodex,initialTarget:Current?.Profile!=null?Current.Id:Current?.Association?.Target.Id){Owner=this}.ShowDialog();
     private void RevokeCodex(){foreach(var association in codexAssociations)association.Dispose();codexAssociations.Clear();}
     private async Task<bool> OpenSshCodex(Guid id,bool history,bool execution)
     {

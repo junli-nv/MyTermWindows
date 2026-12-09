@@ -42,7 +42,14 @@ internal static class L10n
     public static void SetUserText(TextBlock block,string template,params object[] arguments){var state=states.GetValue(block,_=>new());state.Template=template;state.Arguments=arguments;state.Formatted=string.Format(T(template),arguments);block.Text=state.Formatted;}
     public static void Initialize(Application app)
     {
-        EventManager.RegisterClassHandler(typeof(FrameworkElement),FrameworkElement.LoadedEvent,new RoutedEventHandler((sender,_)=>{if(sender is DependencyObject element)Apply(element);}));
+        EventManager.RegisterClassHandler(typeof(FrameworkElement),FrameworkElement.LoadedEvent,new RoutedEventHandler((sender,_)=>{
+            if(sender is not DependencyObject element)return;
+            Apply(element);
+            // Translate logical descendants before the first input can reach a
+            // newly shown window. Waiting for the periodic refresh can replace
+            // a string ItemsSource in the middle of a real mouse press.
+            if(element is Window)Visit(element);
+        }),true);
         SettingsStore.Changed+=Refresh;
         timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(400)};timer.Tick+=(_,_)=>Refresh();timer.Start();Refresh();
     }

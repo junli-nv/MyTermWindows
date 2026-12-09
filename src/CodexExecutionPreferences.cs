@@ -2,8 +2,8 @@ namespace MyTerm.Windows;
 
 public sealed record CodexExecutionPreferences
 {
-    public int Minutes{get;init;}=15;
-    public int Commands{get;init;}=20;
+    public int Minutes{get;init;}=60;
+    public int Commands{get;init;}=300;
     public int CommandBytes{get;init;}=4096;
     public int TimeoutSeconds{get;init;}=60;
     public int OutputMiB{get;init;}=1;

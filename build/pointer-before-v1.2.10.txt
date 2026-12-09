@@ -1,0 +1,11 @@
+Reproduced isolated real-pointer regression before correction; no screenshots.
+Expected drag source 358,344; destination 355,821; virtual desktop 0,0,1728,1084.
+The absolute SendInput move reported success but physical cursor remained at the previous point 524,1032.
+FAIL Drag pointer did not reach its intended physical source before button down.
+No button was pressed after this failed precondition.
+An intermediate pool-thread SetCursorPos path still encountered a guarded pre-press drift during a repeated cross-process drop.
+Correction: a dedicated per-monitor-DPI-aware input thread, SetPhysicalCursorPos, immediate GetPhysicalCursorPos verification before down, and synchronized SendInput move/down/up events. A physical-cursor-only intermediate path reached the source but OLE returned None; the final guard verifies actual drop results as well as both pointer endpoints. Preserve foreground/process ownership guards and real drop/persistence assertions.
+
+A unified real click holds the button across a stationary move; this exposed a native failure: double-click no longer copied the full soft-wrapped logical record. HwndTerminal::_MoveSelection always changed the selection end even below its drag threshold. The native patch now returns without changing selection until actual drag movement crosses that threshold. The original held stationary move remains in the four-state mouse test.
+
+With the user explicitly leaving the connected remote desktop idle, the original full mouse case reproduced a separate application race in Light/English. During the real press, localization replaced settingsCategories.ItemsSource and disconnected the clicked ListBoxItem. After release: target-over=False, loaded=False, source=False, selected=False. All earlier category clicks had loaded=True and source=True. Correction: translate the window logical tree synchronously during Loaded, before the periodic timer/input race. Retain the immediate physical click, without increasing its settling delay. The diagnostic four-state mouse suite then completed with exit 0.

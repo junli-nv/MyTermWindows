@@ -11,13 +11,13 @@ Use Windows x64 and .NET SDK 10. Run `build/prepare-openssh-client.ps1` for the 
 ./build/prepare-openssh-client.ps1
 ./build/build-transfer-bridge.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.9
-./build/package-v1.2.9.ps1 -Phase App
-Expand-Archive dist/MyTermWindows-v1.2.9-win-x64.zip "dist/Verified MyTerm 1.2.9"
-./build/validate-v1.2.9.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.9/MyTermWindows"
-./build/validate-v1.2.9.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.9/MyTermWindows" -Ssh
-./build/package-v1.2.9.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.9/MyTermWindows"
-./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.9/MyTermWindows"
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.10
+./build/package-v1.2.10.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v1.2.10-win-x64.zip "dist/Verified MyTerm 1.2.10"
+./build/validate-v1.2.10.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.10/MyTermWindows"
+./build/validate-v1.2.10.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.10/MyTermWindows" -Ssh
+./build/package-v1.2.10.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.10/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.10/MyTermWindows"
 ./run.ps1
 ```
 
@@ -46,7 +46,7 @@ ProxyCommand must contain an actual quoted helper path: OpenSSH does not expand 
 
 Never commit or package passwords, PATs, key contents or Codex authentication. Never put secrets in arguments or diagnostics. Password records are scoped to profile/account/route, with DPAPI CurrentUser and restricted ACLs. OTPs/passphrases are not reusable passwords. Preserve native host-key checking.
 
-MCP uses random capabilities and CurrentUserOnly pipes. Each association exposes one selected SSH tab. History and execution require separate consent. Closing either tab revokes access. Each command requires confirmation; no persistent always-allow mode exists. Commands use independent SSH processes and do not share interactive terminal state. Defaults: 15 minutes, 20 commands, 4096 command bytes, 60 seconds, 1 MiB output. Jobs are serialized; fully delivered completed jobs may be reclaimed on the next execution. Cancellation cannot guarantee stopping detached remote processes.
+MCP uses random capabilities and CurrentUserOnly pipes. Each association exposes one selected SSH tab. History and execution require separate consent. Closing either tab revokes access. Each command requires confirmation; no persistent always-allow mode exists. Commands use independent SSH processes and do not share interactive terminal state. Defaults: 60 minutes, 300 commands, 4096 command bytes, 60 seconds, 1 MiB output. Jobs are serialized; fully delivered completed jobs may be reclaimed on the next execution. Cancellation cannot guarantee stopping detached remote processes.
 
 Preserve SFTP temporary staging, atomic replacement capability checks, protocol bounds, traversal protection and refusal to follow links recursively. Logs may contain sensitive terminal output despite encrypted credential storage.
 
@@ -74,7 +74,7 @@ MyTermWindows is a standalone Windows project. Its roadmap, configuration/data f
 Stable releases begin with 1.0.0. Use major.minor.patch, with minor and patch each in 0..12. After 1.0.12 use 1.1.0; after 1.12.12 use 2.0.0. The project rejects out-of-range minor/patch values during build. Do not infer this project's version from any other platform.
 
 Local terminal defaults, Cygwin root and optional WSL distribution live in AppSettings. Preserve child-only Cygwin environment settings when duplicating a session. Use installed Cygwin for real rendered-shell regression when available. WSL argument/config tests are not proof of Linux-session support; record actual availability and do not automatically install distributions or change system defaults.
-Theme regression covers real light/dark dialogs, jump editors, popups, lists, scrollbars, checkboxes and menu actions. Offscreen-rendering switches are confined to noninteractive component checks and disabled for actual UI and SSH desktop acceptance. Interactive terminal identity belongs in TerminalEnvironment; leave redirected probes alone. Live grant edits must retain consumed commands and revalidate authorization after pending approval.
+Theme regression covers real light/dark dialogs, jump editors, popups, lists, scrollbars, checkboxes and menu actions. Offscreen-rendering switches are confined to noninteractive component checks and disabled for actual UI and SSH desktop acceptance. Interactive terminal identity belongs in TerminalEnvironment; leave redirected probes alone. The public grant editor only renews/reset counts; revalidate authorization after pending approval. Legacy complete 15-minute/20-command defaults migrate to 60 minutes/300 commands once; customized limits and explicitly saved old-sized limits remain unchanged.
 
 ## Current native architecture
 
@@ -93,8 +93,8 @@ Follow [UI regression and acceptance requirements](UI-REGRESSION.en.md): record 
 ## Release sequence
 
 1. Run `build/check-native-boundary.ps1`, `build/check-docs.ps1` and `build/check-locales.ps1`; restore locked dependencies and publish to a clean disposable directory.
-2. Run `build/validate-v1.2.9.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` (add `-LinuxFixtureProfile <private-fixture.json>` only for an explicitly authorized Linux run) for live SSH integration, including the dedicated Linux fixture explicitly authorized for that run. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
-3. Package with `build/package-v1.2.9.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
+2. Run `build/validate-v1.2.10.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` (add `-LinuxFixtureProfile <private-fixture.json>` only for an explicitly authorized Linux run) for live SSH integration, including the dedicated Linux fixture explicitly authorized for that run. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
+3. Package with `build/package-v1.2.10.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
 4. Install the validated extracted folder with `build/install-local.ps1 -SourceDirectory <folder>`. Verify the fixed installation and shortcut, then publish matching source, portable archive, evidence and SHA256 checksums to the Windows repository.
 
 `build.ps1 -Publish` is a development convenience that publishes and installs immediately; it does **not** run acceptance or authorize skipping the release sequence. The GitHub workflow builds and uploads artifacts; it does **not** perform real desktop acceptance or automatically establish a verified GitHub Release. Update versioned script paths when advancing the version.

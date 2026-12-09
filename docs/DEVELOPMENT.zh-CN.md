@@ -11,13 +11,13 @@
 ./build/prepare-openssh-client.ps1
 ./build/build-transfer-bridge.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.9
-./build/package-v1.2.9.ps1 -Phase App
-Expand-Archive dist/MyTermWindows-v1.2.9-win-x64.zip "dist/Verified MyTerm 1.2.9"
-./build/validate-v1.2.9.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.9/MyTermWindows"
-./build/validate-v1.2.9.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.9/MyTermWindows" -Ssh
-./build/package-v1.2.9.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.9/MyTermWindows"
-./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.9/MyTermWindows"
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.10
+./build/package-v1.2.10.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v1.2.10-win-x64.zip "dist/Verified MyTerm 1.2.10"
+./build/validate-v1.2.10.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.10/MyTermWindows"
+./build/validate-v1.2.10.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.10/MyTermWindows" -Ssh
+./build/package-v1.2.10.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.10/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.10/MyTermWindows"
 ./run.ps1
 ```
 
@@ -46,7 +46,7 @@ ProxyCommand 要使用真实且正确引用的辅助路径；OpenSSH 不在这�
 
 密码、PAT、私钥内容、Codex 登录资料不能进入源码和发行包，也不能放入参数或诊断。密码按连接/账户/路由区分，采用 DPAPI CurrentUser 和受限 ACL。验证码与私钥口令不复用；保留原生主机指纹验证。
 
-MCP 使用随机凭据和 CurrentUserOnly 管道，每次仅暴露一个所选 SSH 标签。历史与执行分别授权，关闭任一关联标签撤销。命令逐条确认，没有永久自动允许。命令使用独立 SSH 进程，不共享交互终端状态。默认 15 分钟、20 条命令、4096 字节命令、60 秒超时、1 MiB 输出。队列串行；已读完的完成任务可能在下次执行时回收。取消无法保证停止远端已脱离的进程。
+MCP 使用随机凭据和 CurrentUserOnly 管道，每次仅暴露一个所选 SSH 标签。历史与执行分别授权，关闭任一关联标签撤销。命令逐条确认，没有永久自动允许。命令使用独立 SSH 进程，不共享交互终端状态。默认 60 分钟、300 条命令、4096 字节命令、60 秒超时、1 MiB 输出。队列串行；已读完的完成任务可能在下次执行时回收。取消无法保证停止远端已脱离的进程。
 
 保留 SFTP 暂存、原子替换能力检查、协议边界、路径检查和递归不跟随链接。日志仍可能包含敏感终端输出，密码加密不代表日志也加密。
 
@@ -74,7 +74,7 @@ MyTermWindows 是独立 Windows 项目。路线、配置/数据格式、发布�
 正式版从 1.0.0 开始，采用“主版本.小版本.补丁版本”，小版本号与补丁号均为 0..12。1.0.12 后为 1.1.0，1.12.12 后为 2.0.0。构建会拒绝超出范围的版本；版本号不跟随任何其他平台。
 
 默认本地 Shell、Cygwin 安装目录和可选 WSL 发行版保存在 AppSettings。复制会话须保留仅对子进程生效的 Cygwin 环境。存在 Cygwin 时用真实内嵌 Shell 回归。WSL 参数/配置测试不代表 Linux 会话已验证；须记录实际可用性，不自动安装发行版或修改系统默认设置。
-主题回归须覆盖真实深浅色弹窗、跳板编辑、下拉/列表/滚动条/复选框及菜单操作。离屏渲染开关仅限非交互组件检查，真实界面与 SSH 桌面验收禁用此开关。交互终端标识在 TerminalEnvironment 统一处理，不改重定向探测；实时授权调整保留已用次数，审批返回后必须重新检查授权。
+主题回归须覆盖真实深浅色弹窗、跳板编辑、下拉/列表/滚动条/复选框及菜单操作。离屏渲染开关仅限非交互组件检查，真实界面与 SSH 桌面验收禁用此开关。交互终端标识在 TerminalEnvironment 统一处理，不改重定向探测；授权界面仅提供续期并清零，审批返回后必须重新检查授权。旧版完整 15 分钟/20 条默认组合一次迁移为 60 分钟/300 条；自定义设置和迁移后明确保存的旧值保留。
 
 ## 当前原生架构
 
@@ -93,8 +93,8 @@ MyTermWindows 是独立 Windows 项目。路线、配置/数据格式、发布�
 ## 发行顺序
 
 1. 执行 `build/check-native-boundary.ps1`、`build/check-docs.ps1` 与 `build/check-locales.ps1`，按锁文件恢复依赖，发布到干净的一次性目录。
-2. 执行 `build/validate-v1.2.9.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh` 运行本机隔离 SSH 集成；仅获得当次明确授权后，才可另外指定 `-LinuxFixtureProfile <私有测试配置.json>` 增加 Linux tmux 验收。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
-3. 使用 `build/package-v1.2.9.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
+2. 执行 `build/validate-v1.2.10.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh` 运行本机隔离 SSH 集成；仅获得当次明确授权后，才可另外指定 `-LinuxFixtureProfile <私有测试配置.json>` 增加 Linux tmux 验收。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
+3. 使用 `build/package-v1.2.10.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
 4. 用 `build/install-local.ps1 -SourceDirectory <解压程序目录>` 安装已验证的包，检查固定目录与快捷方式，再向 Windows 仓库发布匹配的源码、便携包、验证材料和 SHA256。
 
 `build.ps1 -Publish` 构建候选包，优先使用 `tools/dotnet/dotnet.exe`。最终解压包完成验收后，再执行 `build/install-local.ps1 -SourceDirectory <解压目录>` 更新本机；安装暂存文件并保留上一版，固定快捷方式指向 `dist/MyTermWindows/MyTerm.Windows.exe`。正在运行的 SSH 会话不会被自动结束；AppData 配置独立于程序更新。

@@ -1,10 +1,10 @@
-param([string]$OutputDirectory,[switch]$Ssh,[string]$LinuxFixtureProfile)
+param([string]$OutputDirectory,[switch]$Ssh,[string]$LinuxFixtureProfile,[Alias("Suite")][ValidateSet("All","Core","Smoke","UI","Performance","Mouse","Tmux")][string]$SuiteName="All")
 $ErrorActionPreference='Stop'
 $projectRoot=Split-Path $PSScriptRoot -Parent
-if(-not $OutputDirectory){$OutputDirectory=Join-Path $projectRoot 'dist\MyTermWindows-v1.2.9'}
+if(-not $OutputDirectory){$OutputDirectory=Join-Path $projectRoot 'dist\MyTermWindows-v1.2.10'}
 $binary=Join-Path ([IO.Path]::GetFullPath($OutputDirectory)) 'MyTerm.Windows.exe'
 $assembly=Get-Item -LiteralPath (Join-Path $OutputDirectory 'MyTerm.Windows.dll')
-if((Get-Item -LiteralPath $binary).VersionInfo.FileVersion -ne '1.2.9.0'){throw 'Unexpected executable version'}
+if((Get-Item -LiteralPath $binary).VersionInfo.FileVersion -ne '1.2.10.0'){throw 'Unexpected executable version'}
 $sourceRoot=[IO.Path]::GetFullPath((Join-Path $projectRoot 'src'))
 foreach($line in Get-Content -LiteralPath (Join-Path $OutputDirectory 'source-files.sha256')){
     if(-not $line){continue};$parts=$line -split '  ',2;$source=[IO.Path]::GetFullPath((Join-Path $sourceRoot $parts[1]))
@@ -18,6 +18,10 @@ $filter=Get-Content -LiteralPath (Join-Path $OutputDirectory 'Transfer\transfer-
 if($filter.sha256 -ne (Get-FileHash -LiteralPath (Join-Path $OutputDirectory 'Transfer\MyTerm.Trzsz.exe')).Hash.ToLower() -or $filter.sourceSha256 -ne (Get-FileHash -LiteralPath (Join-Path $projectRoot 'transfer-bridge\main.go')).Hash.ToLower() -or $filter.moduleLockSha256 -ne (Get-FileHash -LiteralPath (Join-Path $projectRoot 'transfer-bridge\go.sum')).Hash.ToLower()){throw 'Transfer filter provenance/hash mismatch'}
 if($LinuxFixtureProfile -and -not(Test-Path -LiteralPath $LinuxFixtureProfile)){throw 'Authorized Linux fixture specification does not exist'}
 $suites=if($Ssh){[pscustomobject]@{Arguments=@('--ssh-integration')+$(if($LinuxFixtureProfile){@('--linux-tmux-profile',$LinuxFixtureProfile)}else{@()})+@([Environment]::UserName)}}else{[pscustomobject]@{Arguments=@('--self-test')};[pscustomobject]@{Arguments=@('--smoke-test')};[pscustomobject]@{Arguments=@('--smoke-test','--interactive-ui','--uia-input')};[pscustomobject]@{Arguments=@('--smoke-test','--interactive-ui','--uia-input','--performance-test')};[pscustomobject]@{Arguments=@('--smoke-test','--interactive-ui','--uia-input','--mouse-ui-test')};[pscustomobject]@{Arguments=@('--smoke-test','--interactive-ui','--uia-input','--tmux-ui-test')}}
+if(-not $Ssh -and $SuiteName -ne 'All'){
+ $index=@{Core=0;Smoke=1;UI=2;Performance=3;Mouse=4;Tmux=5}[$SuiteName]
+ $suites=@($suites)[$index]
+}
 foreach($suite in $suites){
     $arguments=@($suite.Arguments)
     $windowStyle=if($arguments[0] -eq '--self-test'){'Hidden'}else{'Normal'}

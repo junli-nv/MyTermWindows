@@ -2,7 +2,7 @@
 
 [简体中文](BACKLOG.zh-CN.md) · [Developer guide](DEVELOPMENT.en.md)
 
-Windows maintains a WPF workspace, Microsoft's native terminal engine and independent SSH/SFTP/Codex modules. No browser fallback or separate VT/layout engine is maintained. Current source targets 1.2.9; an implementation is not a release acceptance result.
+Windows maintains a WPF workspace, Microsoft's native terminal engine and independent SSH/SFTP/Codex modules. No browser fallback or separate VT/layout engine is maintained. Current source targets 1.2.10; an implementation is not a release acceptance result.
 
 | Item | Current implementation | Acceptance / remaining work |
 | --- | --- | --- |

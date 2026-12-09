@@ -8,6 +8,13 @@ internal static class SettingsChecks
         Directory.CreateDirectory(dir);var path=Path.Combine(dir,"settings.json");
         try{
             var defaults=SettingsStore.LoadFrom(path);
+            check(defaults.CodexExecution.Minutes==60&&defaults.CodexExecution.Commands==300,"Codex defaults are 60 minutes and 300 commands");
+            File.WriteAllText(path,"{\"CodexExecution\":{\"Minutes\":15,\"Commands\":20}}");
+            check(SettingsStore.LoadFrom(path).CodexExecution==new CodexExecutionPreferences(),"legacy complete default combination migrates to new limits");
+            File.WriteAllText(path,"{\"CodexExecution\":{\"Minutes\":15,\"Commands\":20,\"TimeoutSeconds\":120}}");
+            check(SettingsStore.LoadFrom(path).CodexExecution.TimeoutSeconds==120&&SettingsStore.LoadFrom(path).CodexExecution.Commands==20,"legacy custom limits are preserved");
+            SettingsStore.SaveTo(new AppSettings{CodexExecution=new(){Minutes=15,Commands=20}},path);
+            check(SettingsStore.LoadFrom(path).CodexExecution.Commands==20,"explicit legacy-sized limits remain configurable after migration");
             check(defaults.Theme==AppTheme.Dark&&defaults.Appearance.Preset=="nord"&&!defaults.ShowToolbar,"new profiles default to dark, Nord and hidden toolbar");
             check(defaults.CopyOnSelect&&defaults.MiddleClickPaste&&defaults.ClipboardShortcuts&&!defaults.CtrlShiftShortcuts&&!defaults.WindowsClipboardShortcuts&&defaults.Scrollback==10000,"mintty interaction defaults");
             var value=defaults with{FontSize=18,FontFamily="Consolas",Scrollback=16000,Theme=AppTheme.Dark,TerminalTheme=TerminalTheme.Light,CursorBlink=false,CursorStyle=TerminalCursor.Bar,LocalShell=LocalShell.CommandPrompt,LocalDirectory=dir,CopyOnSelect=false,RightClick=RightClickAction.Paste,WindowsClipboardShortcuts=true};

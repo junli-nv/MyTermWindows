@@ -66,6 +66,7 @@ end = cpp.index('    this->_renderer->TriggerSelection();', start)
 cpp = cpp[:start] + "    _myTermSelectionStarted(cursorPosition / fontSize, clickCount);\n    if (clickCount == 1)\n    {\n        _terminal->ClearSelection();\n    }\n    _singleClickTouchdownPos = cursorPosition;\n    _lastMouseClickTimestamp = std::chrono::steady_clock::now();\n    _lastMouseClickPos = cursorPosition;\n" + cpp[end:]
 cpp += '\n#include "MyTermKeywords.inc"\n'
 cpp += '\n#include "MyTermMouse.inc"\n'
+cpp = replace(cpp, '        if (distanceSquared >= maxDistanceSquared)\n', '        if (distanceSquared < std::max(1, maxDistanceSquared)) return S_OK; // Preserve click/line selection until an actual drag begins.\n\n        if (distanceSquared >= maxDistanceSquared)\n')
 core = originals['src/cascadia/TerminalCore/Terminal.hpp']
 core = replace(core, 'public:\n    struct TestDummyMarker', 'public:\n    bool MyTermIsAlternate() const noexcept { return _inAltBuffer(); }\n    struct TestDummyMarker')
 core = replace(core, '    bool MyTermIsAlternate() const noexcept { return _inAltBuffer(); }', '    bool MyTermIsAlternate() const noexcept { return _inAltBuffer(); }\n    HRESULT MyTermSetHistory(int lines) noexcept { _scrollbackLines = std::clamp(lines, 0, 32700); if (_inAltBuffer()) { _deferredResize = _altBufferSize; return S_FALSE; } return UserResize(_mutableViewport.Dimensions()); }')

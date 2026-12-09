@@ -20,6 +20,9 @@ internal static class DesktopInput
     [DllImport("user32.dll")] private static extern uint MapVirtualKey(uint code,uint mapType);
     [DllImport("user32.dll")] private static extern bool SetCursorPos(int x,int y);
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out Point point);
+    [DllImport("user32.dll")] private static extern bool GetPhysicalCursorPos(out Point point);
+    [DllImport("user32.dll")] private static extern bool SetPhysicalCursorPos(int x,int y);
+    [DllImport("user32.dll")] private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
     [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hwnd);
@@ -61,6 +64,7 @@ internal static class DesktopInput
     internal static void AllowTransferHelper(int pid){var p=System.Diagnostics.Process.GetProcessById(pid);if(!string.Equals(p.MainModule?.FileName,TrzszSupport.Executable,StringComparison.OrdinalIgnoreCase))throw new Exception("Unexpected transfer helper");transferProcess?.Dispose();transferProcess=p;}
     internal static void ClearTransferHelper(){transferProcess?.Dispose();transferProcess=null;}
     internal static bool OwnsForeground{get{GetWindowThreadProcessId(GetForegroundWindow(),out uint pid);return pid==(uint)Environment.ProcessId;}}
+    internal static bool ForegroundIs(Window window)=>GetForegroundWindow()==new WindowInteropHelper(window).Handle;
     private static void Own(IntPtr hwnd){GetWindowThreadProcessId(hwnd,out uint pid);if(pid!=(uint)Environment.ProcessId&&!(transferProcess!=null&&!transferProcess.HasExited&&pid==(uint)transferProcess.Id)&&!(fileDragProcess!=null&&!fileDragProcess.HasExited&&pid==(uint)fileDragProcess.Id))throw new Exception("Input aborted: window is not owned by isolated test process; actual PID="+pid+", expected PID="+Environment.ProcessId);}
     private delegate bool WindowVisitor(IntPtr hwnd,IntPtr parameter);
     [DllImport("user32.dll")] private static extern bool EnumWindows(WindowVisitor visitor,IntPtr parameter);
@@ -86,6 +90,38 @@ internal static class DesktopInput
         await Keys(0x11,0x41);await Text(path);await Keys(0x0D);if(folderConfirm!=null){await Task.Delay(200);await Task.Run(()=>folderConfirm.SetFocus());await Keys(0x20);}Trace?.Invoke("native picker confirmed through real keyboard");return true;
     }
     private static void Send(params Input[] input){Own(GetForegroundWindow());if(SendInput((uint)input.Length,input,Marshal.SizeOf<Input>())!=input.Length)throw new Win32Exception(Marshal.GetLastWin32Error(),"Windows input injection failed");}
+    private static Task PhysicalThread(Action action)=>Task.Factory.StartNew(()=>{
+        var previous=SetThreadDpiAwarenessContext(new IntPtr(-4));if(previous==IntPtr.Zero)throw new Exception("Cannot establish physical input coordinates");
+        try{action();}finally{SetThreadDpiAwarenessContext(previous);}
+    },CancellationToken.None,TaskCreationOptions.LongRunning,TaskScheduler.Default);
+    private static Input PointerMove(System.Windows.Point p)=>new(){payload=new Payload{mouse=new Mouse{
+        x=(int)Math.Round((p.X-GetSystemMetrics(76))*65535/Math.Max(1,GetSystemMetrics(78)-1)),
+        y=(int)Math.Round((p.Y-GetSystemMetrics(77))*65535/Math.Max(1,GetSystemMetrics(79)-1)),flags=0xC001}}};
+    private static void PositionPointer(System.Windows.Point p)
+    {
+        Own(GetForegroundWindow());Own(WindowFromPoint(new Point{x=(int)p.X,y=(int)p.Y}));
+        if(!SetPhysicalCursorPos((int)p.X,(int)p.Y))throw new Exception("Physical cursor positioning failed");
+        GetPhysicalCursorPos(out var positioned);var move=PointerMove(p);
+        Trace?.Invoke($"POINTER requested={p} set={positioned.x},{positioned.y} metrics={GetSystemMetrics(76)},{GetSystemMetrics(77)},{GetSystemMetrics(78)},{GetSystemMetrics(79)} normalized={move.payload.mouse.x},{move.payload.mouse.y}");
+        Send(move);Thread.Sleep(40);
+        if(!GetPhysicalCursorPos(out var actual)||Math.Abs(actual.x-p.X)>3||Math.Abs(actual.y-p.Y)>3)throw new Exception($"Physical pointer failed to reach intended input target: expected={p} actual={actual.x},{actual.y}");
+    }
+    private static Task PointerClick(System.Windows.Point p,uint down,uint up,int count=1,Func<bool>? pressed=null,IntPtr owner=default)=>PhysicalThread(()=>{
+        PositionPointer(p);
+        for(int i=0;i<count;i++){
+            if(owner!=IntPtr.Zero&&GetForegroundWindow()!=owner)throw new Exception("Expected click window lost foreground before press");
+            bool held=false;
+            try{
+                Send(PointerMove(p),new Input{payload=new Payload{mouse=new Mouse{flags=down}}});held=true;
+                Thread.Sleep(60); // Let the actual control capture its down before sending up.
+                if(pressed!=null&&!pressed())throw new Exception("Visible button did not acknowledge physical mouse down");
+                PositionPointer(p);
+                if(owner!=IntPtr.Zero&&GetForegroundWindow()!=owner)throw new Exception("Expected click window lost foreground before release");
+                Send(PointerMove(p),new Input{payload=new Payload{mouse=new Mouse{flags=up}}});held=false;
+            }finally{if(held){var release=new[]{new Input{payload=new Payload{mouse=new Mouse{flags=up}}}};SendInput(1,release,Marshal.SizeOf<Input>());}}
+            if(i+1<count)Thread.Sleep(70);
+        }
+    });
     internal static async Task Click(FrameworkElement target,bool right=false,bool physical=false)
     {
         await target.Dispatcher.InvokeAsync(()=>{},System.Windows.Threading.DispatcherPriority.Render);
@@ -120,18 +156,12 @@ internal static class DesktopInput
         }
         p=target.PointToScreen(new System.Windows.Point(Math.Min(target.ActualWidth/2,70),target.ActualHeight/2));
         Trace?.Invoke($"CLICK {target.GetType().Name}/{target.Name} right={right} at {p.X},{p.Y}");
-        Own(GetForegroundWindow());Own(WindowFromPoint(new Point{x=(int)p.X,y=(int)p.Y}));
-        if(!SetCursorPos((int)p.X,(int)p.Y))throw new Exception("Cursor positioning failed");
-        await Task.Delay(80); // Let real pointer-enter/focus messages run before the physical press.
-        Own(GetForegroundWindow());Own(WindowFromPoint(new Point{x=(int)p.X,y=(int)p.Y}));
-        var hit=WindowFromPoint(new Point{x=(int)p.X,y=(int)p.Y});var name=new System.Text.StringBuilder(256);GetClassName(hit,name,256);GetCursorPos(out var cursor);Trace?.Invoke($"HIT {name} target-enabled={target.IsEnabled} cursor={cursor.x},{cursor.y} captured={System.Windows.Input.Mouse.Captured?.GetType().Name} mouse-target={System.Windows.Input.Mouse.GetPosition(target)}");
-        // Include an absolute MOVE in the same atomic input batch. RDP can retain a
-        // different injected-pointer position from SetCursorPos's visible cursor.
-        int x=(int)Math.Round((p.X-GetSystemMetrics(76))*65535/Math.Max(1,GetSystemMetrics(78)-1));
-        int y=(int)Math.Round((p.Y-GetSystemMetrics(77))*65535/Math.Max(1,GetSystemMetrics(79)-1));
-        Send(new Input{payload=new Payload{mouse=new Mouse{x=x,y=y,flags=0xC001}}},new Input{payload=new Payload{mouse=new Mouse{flags=right?8u:2u}}},new Input{payload=new Payload{mouse=new Mouse{flags=right?16u:4u}}});
+        var owner=Window.GetWindow(target);var physicalOwnerHandle=owner==null?IntPtr.Zero:new WindowInteropHelper(owner).Handle;
+        var button=!right?target as System.Windows.Controls.Primitives.ButtonBase:null;
+        Func<bool>? pressed=button?.ClickMode==System.Windows.Controls.ClickMode.Release?()=>button.Dispatcher.Invoke(()=>button.IsPressed):null;
+        await PointerClick(p,right?8u:2u,right?16u:4u,pressed:pressed,owner:pressed==null?IntPtr.Zero:physicalOwnerHandle);
         await Task.Delay(140);
-        GetCursorPos(out var after);Trace?.Invoke($"RELEASE cursor={after.x},{after.y} captured={System.Windows.Input.Mouse.Captured?.GetType().Name} target-over={target.IsMouseOver}");
+        GetPhysicalCursorPos(out var after);Trace?.Invoke($"RELEASE physical={after.x},{after.y} captured={System.Windows.Input.Mouse.Captured?.GetType().Name} target-over={target.IsMouseOver} loaded={target.IsLoaded} source={PresentationSource.FromVisual(target)!=null} selected={(target is System.Windows.Controls.ListBoxItem row?row.IsSelected:null)}");
     }
     internal static async Task Menu(System.Windows.Controls.Menu menu,int top,System.Windows.Controls.MenuItem command)
     {
@@ -150,8 +180,7 @@ internal static class DesktopInput
     {
         var rects=await NativeTerminalAutomation.Run(()=>{var pattern=(TextPattern)AutomationElement.FromHandle(pane.NativeHandleForCheck).GetCurrentPattern(TextPattern.Pattern);var range=pattern.DocumentRange.FindText(text,false,false)??throw new Exception("Native click text missing");if(characterOffset is int offset){range.MoveEndpointByUnit(TextPatternRangeEndpoint.End,TextUnit.Character,offset+1-text.Length);range.MoveEndpointByUnit(TextPatternRangeEndpoint.Start,TextUnit.Character,offset);}return range.GetBoundingRectangles();});
         if(rects.Length==0)throw new Exception("Native click text is not visible");var rect=rects[0];double px=rect.Left+rect.Width/(characterOffset.HasValue?4:2),py=rect.Top+rect.Height/2;Own(GetForegroundWindow());Own(WindowFromPoint(new Point{x=(int)px,y=(int)py}));
-        int x=(int)Math.Round((px-GetSystemMetrics(76))*65535/Math.Max(1,GetSystemMetrics(78)-1)),y=(int)Math.Round((py-GetSystemMetrics(77))*65535/Math.Max(1,GetSystemMetrics(79)-1));
-        for(int i=0;i<count;i++){Send(new Input{payload=new Payload{mouse=new Mouse{x=x,y=y,flags=0xC001}}},new Input{payload=new Payload{mouse=new Mouse{flags=2}}},new Input{payload=new Payload{mouse=new Mouse{flags=4}}});await Task.Delay(65);}await Task.Delay(160);
+        await PointerClick(new System.Windows.Point(px,py),2,4,count);await Task.Delay(160);
     }
     internal static async Task SelectNativeText(TerminalPane pane,string text,int preClicks=0)
     {
@@ -169,23 +198,32 @@ internal static class DesktopInput
     internal static async Task MiddleClick(FrameworkElement target)
     {
         var p=target.PointToScreen(new System.Windows.Point(Math.Min(70,target.ActualWidth/2),target.ActualHeight/2));Own(GetForegroundWindow());Own(WindowFromPoint(new Point{x=(int)p.X,y=(int)p.Y}));
-        int x=(int)Math.Round((p.X-GetSystemMetrics(76))*65535/Math.Max(1,GetSystemMetrics(78)-1)),y=(int)Math.Round((p.Y-GetSystemMetrics(77))*65535/Math.Max(1,GetSystemMetrics(79)-1));
-        Send(new Input{payload=new Payload{mouse=new Mouse{x=x,y=y,flags=0xC001}}},new Input{payload=new Payload{mouse=new Mouse{flags=0x20}}},new Input{payload=new Payload{mouse=new Mouse{flags=0x40}}});await Task.Delay(140);
+        await PointerClick(p,0x20,0x40);await Task.Delay(140);
     }
     private static async Task DragPoints(System.Windows.Point from,System.Windows.Point to,int preClicks=0)
     {
         int left=GetSystemMetrics(76),top=GetSystemMetrics(77),width=GetSystemMetrics(78),height=GetSystemMetrics(79);
+        Trace?.Invoke($"DRAG from={from} to={to} virtual={left},{top},{width},{height}");
         Input Move(double x,double y)=>new(){payload=new Payload{mouse=new Mouse{x=(int)Math.Round((x-left)*65535/Math.Max(1,width-1)),y=(int)Math.Round((y-top)*65535/Math.Max(1,height-1)),flags=0xC001}}};
+        void Position(double x,double y){Own(GetForegroundWindow());Own(WindowFromPoint(new Point{x=(int)x,y=(int)y}));if(!SetPhysicalCursorPos((int)x,(int)y))throw new Exception("Drag physical cursor positioning failed");}
         Own(GetForegroundWindow());Own(WindowFromPoint(new Point{x=(int)from.X,y=(int)from.Y}));Own(WindowFromPoint(new Point{x=(int)to.X,y=(int)to.Y}));
-        await Task.Run(async()=>{
+        await Task.Factory.StartNew(()=>{
+            // Do not inherit a UIA pool thread's DPI context or change threads mid-gesture.
+            var previousDpi=SetThreadDpiAwarenessContext(new IntPtr(-4));
+            if(previousDpi==IntPtr.Zero)throw new Exception("Cannot establish physical-coordinate input thread");
             bool down=false;
             try{
-                for(int n=0;n<preClicks;n++){Send(Move(from.X,from.Y),new Input{payload=new Payload{mouse=new Mouse{flags=2}}},new Input{payload=new Payload{mouse=new Mouse{flags=4}}});await Task.Delay(65);}
-                Send(Move(from.X,from.Y));await Task.Delay(100);Send(Move(from.X,from.Y),new Input{payload=new Payload{mouse=new Mouse{flags=2}}});down=true;
-                for(int i=1;i<=24;i++){await Task.Delay(25);Send(Move(from.X+(to.X-from.X)*i/24,from.Y+(to.Y-from.Y)*i/24));}
-                await Task.Delay(400);Send(Move(to.X,to.Y),new Input{payload=new Payload{mouse=new Mouse{flags=4}}});down=false;
-            }finally{if(down){var release=new[]{new Input{payload=new Payload{mouse=new Mouse{flags=4}}}};SendInput(1,release,Marshal.SizeOf<Input>());}}
-        });
+                Position(from.X,from.Y);
+                for(int n=0;n<preClicks;n++){Send(Move(from.X,from.Y),new Input{payload=new Payload{mouse=new Mouse{flags=2}}},new Input{payload=new Payload{mouse=new Mouse{flags=4}}});Thread.Sleep(65);}
+                Thread.Sleep(100);Position(from.X,from.Y);Send(Move(from.X,from.Y));Thread.Sleep(40);GetCursorPos(out var logical);GetPhysicalCursorPos(out var physical);Trace?.Invoke($"DRAG positioned logical={logical.x},{logical.y} physical={physical.x},{physical.y}");
+                if(Math.Abs(physical.x-from.X)>3||Math.Abs(physical.y-from.Y)>3)throw new Exception("Drag pointer did not reach its intended physical source before button down");
+                Send(Move(from.X,from.Y),new Input{payload=new Payload{mouse=new Mouse{flags=2}}});down=true;
+                for(int i=1;i<=24;i++){Thread.Sleep(25);double x=from.X+(to.X-from.X)*i/24,y=from.Y+(to.Y-from.Y)*i/24;Position(x,y);Send(Move(x,y));}
+                Thread.Sleep(400);Position(to.X,to.Y);Send(Move(to.X,to.Y));Thread.Sleep(40);GetPhysicalCursorPos(out var end);Trace?.Invoke($"DRAG release physical={end.x},{end.y} expected={to}");
+                if(Math.Abs(end.x-to.X)>3||Math.Abs(end.y-to.Y)>3)throw new Exception("Drag pointer left its intended destination before release");
+                Send(Move(to.X,to.Y),new Input{payload=new Payload{mouse=new Mouse{flags=4}}});down=false;
+            }finally{if(down){var release=new[]{new Input{payload=new Payload{mouse=new Mouse{flags=4}}}};SendInput(1,release,Marshal.SizeOf<Input>());}SetThreadDpiAwarenessContext(previousDpi);}
+        },CancellationToken.None,TaskCreationOptions.LongRunning,TaskScheduler.Default);
         await Task.Delay(200);
     }
     internal static async Task DragFiles(System.Diagnostics.Process source,FrameworkElement target,IntPtr window,string traceFile)
@@ -198,10 +236,7 @@ internal static class DesktopInput
             // not prove that an RDP input desktop delivered a physical press.
             await Task.Delay(150);GetWindowThreadProcessId(WindowFromPoint(new Point{x=(int)from.X,y=(int)from.Y}),out uint hit);
             if(hit!=(uint)source.Id)throw new Exception("Drag source is occluded by a different process");
-            if(!SetCursorPos((int)from.X,(int)from.Y))throw new Exception("Cannot position source pointer");
-            int left=GetSystemMetrics(76),top=GetSystemMetrics(77),width=GetSystemMetrics(78),height=GetSystemMetrics(79);
-            var move=new Input{payload=new Payload{mouse=new Mouse{x=(int)Math.Round((from.X-left)*65535/Math.Max(1,width-1)),y=(int)Math.Round((from.Y-top)*65535/Math.Max(1,height-1)),flags=0xC001}}};
-            Send(move,new Input{payload=new Payload{mouse=new Mouse{flags=2}}},new Input{payload=new Payload{mouse=new Mouse{flags=4}}});
+            await PointerClick(from,2,4);
             for(int n=0;n<60&&!System.IO.File.Exists(traceFile);n++)await Task.Delay(50);
             if(!System.IO.File.Exists(traceFile)||!System.IO.File.ReadAllText(traceFile).Contains("down"))throw new Exception("Source did not acknowledge actual pointer selection");
             var to=target.PointToScreen(new System.Windows.Point(Math.Min(65,target.ActualWidth/2),target.ActualHeight/2));await DragPoints(from,to);
@@ -211,10 +246,7 @@ internal static class DesktopInput
     {
         var p=target.PointToScreen(new System.Windows.Point(Math.Min(65,target.ActualWidth/2),target.ActualHeight/2));
         Own(GetForegroundWindow());Own(WindowFromPoint(new Point{x=(int)p.X,y=(int)p.Y}));
-        int x=(int)Math.Round((p.X-GetSystemMetrics(76))*65535/Math.Max(1,GetSystemMetrics(78)-1)),y=(int)Math.Round((p.Y-GetSystemMetrics(77))*65535/Math.Max(1,GetSystemMetrics(79)-1));
-        Send(new Input{payload=new Payload{mouse=new Mouse{x=x,y=y,flags=0xC001}}});
-        for(int i=0;i<2;i++){Send(new Input{payload=new Payload{mouse=new Mouse{flags=2}}},new Input{payload=new Payload{mouse=new Mouse{flags=4}}});await Task.Delay(70);}
-        await Task.Delay(200);
+        await PointerClick(p,2,4,2);await Task.Delay(200);
     }
     [StructLayout(LayoutKind.Sequential)] private struct GuiThread{public int size;public uint flags;public IntPtr active,focus,capture,menu,move,caret;public int left,top,right,bottom;}
     [DllImport("user32.dll")]private static extern bool GetGUIThreadInfo(uint thread,ref GuiThread info);
@@ -224,9 +256,7 @@ internal static class DesktopInput
     internal static async Task Wheel(FrameworkElement target,int delta)
     {
         var p=target.PointToScreen(new System.Windows.Point(target.ActualWidth/2,target.ActualHeight/2));Own(GetForegroundWindow());
-        if(!SetCursorPos((int)p.X,(int)p.Y))throw new Exception("Wheel cursor positioning failed");Own(WindowFromPoint(new Point{x=(int)p.X,y=(int)p.Y}));
-        int x=(int)Math.Round((p.X-GetSystemMetrics(76))*65535/Math.Max(1,GetSystemMetrics(78)-1)),y=(int)Math.Round((p.Y-GetSystemMetrics(77))*65535/Math.Max(1,GetSystemMetrics(79)-1));
-        Send(new Input{payload=new Payload{mouse=new Mouse{x=x,y=y,flags=0xC001}}},new Input{payload=new Payload{mouse=new Mouse{data=unchecked((uint)delta),flags=0x800}}});await Task.Delay(200);
+        await PhysicalThread(()=>{PositionPointer(p);Send(PointerMove(p),new Input{payload=new Payload{mouse=new Mouse{data=unchecked((uint)delta),flags=0x800}}});});await Task.Delay(200);
     }
     internal static async Task Keys(params ushort[] keys)
     {

@@ -49,6 +49,7 @@ public static class SshIntegrationChecks
             File.AppendAllText(clientConfig,"\nHost gate-c\n HostName 127.0.0.1\n Port "+ports[3]+"\n");
             var alias=new ServerProfile{Host="test-target",ConfigFile=clientConfig,Authentication=AuthenticationMode.Key};
             var direct=alias with{Host="127.0.0.1",User=user,Port=ports[2],KeyFile=key};
+            if(Environment.GetCommandLineArgs().Contains("--ssh-grants-test")){MainWindow.CheckCodexGrantWorkspace(alias with{JumpHost="gate-a,gate-b,gate-c"},Check);Check(true,"focused Codex grants footer regression complete");return 0;}
             if(Environment.GetCommandLineArgs().Contains("--ssh-workspace-test")){
                 var workspaceRoute=alias with{JumpHost="gate-a,gate-b,gate-c"};SshTerminalDesktopCheck.Run(workspaceRoute,Check,"workspace fixture route");MainWindow.CheckSftpWorkspace(workspaceRoute,directory,Check);return 0;
             }
@@ -162,6 +163,7 @@ public static class SshIntegrationChecks
                 MainWindow.CheckSshKeyboard(alias,directory,Check,"direct");
                 MainWindow.CheckSshKeyboard(desktopRoute,directory,Check,"three-hop");
                 MainWindow.CheckSftpWorkspace(desktopRoute,directory,Check);
+                MainWindow.CheckCodexGrantWorkspace(desktopRoute,Check);
             }else report.AppendLine("SKIP rendered SSH terminal requires an interactive user session");
             report.AppendLine("ALL LIVE SSH CHECKS PASSED");
             return 0;

@@ -15,7 +15,7 @@ internal sealed class CodexConnectionWindow : Window
     private readonly List<ScrollViewer> pages=[];
     private bool clearPassword;
     private readonly TextBox grantMinutes=new(),grantCommands=new(),commandBytes=new(),commandTimeout=new(),commandOutput=new();
-    public CodexConnectionWindow(Func<string,bool> launch,Func<IReadOnlyList<CodexSshTarget>>? targets=null,Func<Guid,bool,bool,Task<bool>>? launchSsh=null,Action? revoke=null,Action<Guid>? renew=null,Guid? initialTarget=null)
+    public CodexConnectionWindow(Func<string,bool> launch,Func<IReadOnlyList<CodexSshTarget>>? targets=null,Func<Guid,bool,bool,Task<bool>>? launchSsh=null,Guid? initialTarget=null)
     {
         Title=L10n.T("Codex 接入");Width=960;Height=730;MinHeight=620;MinWidth=860;WindowStartupLocation=WindowStartupLocation.CenterOwner;
         NameScope.SetNameScope(this,new NameScope());navigation.Name="codexCategories";RegisterName("codexCategories",navigation);
@@ -45,14 +45,13 @@ internal sealed class CodexConnectionWindow : Window
         var refresh=Button("刷新会话列表",RefreshTargets);binding.Children.Add(refresh);
         var history=new CheckBox{Content="允许回溯当前终端已保留的历史输出",Margin=new Thickness(0,16,0,6)};binding.Children.Add(history);
         var execute=new CheckBox{Content="允许 SSH 命令执行，每条命令由我确认",IsChecked=true};binding.Children.Add(execute);
-        binding.Children.Add(Note("执行额度与时限在下方配置，每条命令仍需确认。独立通道不共享终端目录、环境变量或 tmux 状态；关闭标签或停止接入会撤销权限。"));
+        binding.Children.Add(Note("执行额度与时限在下方配置，每条命令仍需确认。独立通道不共享终端目录、环境变量或 tmux 状态；关闭对应 SSH 或 Codex 标签会撤销该接入权限。"));
         startSsh.Click+=async(_,_)=>{if(target.SelectedItem is not CodexSshTarget selected){status.Text="请先打开并选择一个 SSH 标签。";return;}if(!Save()||launchSsh==null)return;startSsh.IsEnabled=false;try{if(await launchSsh(selected.Id,history.IsChecked==true,execute.IsChecked==true))Close();}catch(Exception ex){status.Text=ex.Message;}finally{startSsh.IsEnabled=true;}};
         var executionLimits=Card(ssh,"执行授权配置");executionLimits.Children.Add(Button("实时调整已接入会话…",()=>{if(Owner is MainWindow main){main.OpenCodexExecution(this);LoadExecution(SettingsStore.Current.CodexExecution);}}));
         var limitsGrid=new Grid();limitsGrid.ColumnDefinitions.Add(new ColumnDefinition());limitsGrid.ColumnDefinitions.Add(new ColumnDefinition());executionLimits.Children.Add(limitsGrid);
         int index=0;foreach(var item in new[]{("授权时长（分钟）",grantMinutes),("每次授权命令额度",grantCommands),("单条执行超时（秒）",commandTimeout),("单条输出容量（MiB）",commandOutput),("单条命令长度（UTF-8 字节）",commandBytes)}){int row=index/2,col=index%2;if(col==0)limitsGrid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});var panel=new StackPanel{Margin=new Thickness(0,0,col==0?12:0,6)};Field(panel,item.Item1,item.Item2);Grid.SetRow(panel,row);Grid.SetColumn(panel,col);limitsGrid.Children.Add(panel);index++;}
-        executionLimits.Children.Add(Note("保存仅改变新标签的默认值。继续授权可为原来的 Codex 标签重置额度；每条命令始终需要确认。"));
-        executionLimits.Children.Add(Button("继续授权当前 Codex 标签",()=>{if(target.SelectedItem is not CodexSshTarget selected){status.Text="请先选择 SSH 会话。";return;}if(!Save())return;renew?.Invoke(selected.Id);status.Text="已为当前 Codex 标签续期，执行仍需逐条确认。";}));
-        var sharing=Card(ssh,"访问控制");sharing.Children.Add(Note("只开放上面选择的 SSH 标签，不提供密码或私钥访问。已有输出仅在勾选历史回溯后开放。启动 Codex 后先核对当前 SSH 目标，再开始任务。"));sharing.Children.Add(Button("停止全部 Codex SSH 接入",()=>{revoke?.Invoke();status.Text="已撤销全部 Codex SSH 接入，终端保持运行。";}));
+        executionLimits.Children.Add(Note("这里的设置用于首次接入。已接入会话请打开“执行授权”，续期会应用设置并重置已用次数。"));
+        var sharing=Card(ssh,"访问控制");sharing.Children.Add(Note("只开放上面选择的 SSH 标签，不提供密码或私钥访问。已有输出仅在勾选历史回溯后开放。启动 Codex 后先核对当前 SSH 目标，再开始任务。"));
         var local=Page("本地工作","复用 Codex 配置中的登录和代理，直接启动独立的本地 Codex。");var workspace=Card(local,"工作目录");Field(workspace,"项目目录（留空使用本地终端起始目录）",directory);workspace.Children.Add(Button("选择目录…",()=>{var picker=new OpenFolderDialog();if(picker.ShowDialog(this)==true)directory.Text=picker.FolderName;}));workspace.Children.Add(Note("本地文件修改使用 Codex 自身的 workspace-write 沙盒和 on-request 审批。不需要关联 SSH 标签。"));var localActions=new WrapPanel{Margin=new Thickness(0,10,0,0)};workspace.Children.Add(localActions);localActions.Children.Add(Button("启动本地 Codex",()=>{if(Save()&&launch("new"))Close();},true));var resume=Button("恢复已有对话",()=>{if(Save()&&launch("resume"))Close();});resume.Margin=new Thickness(8,0,0,0);localActions.Children.Add(resume);
         target.SelectionChanged+=(_,_)=>startSsh.IsEnabled=target.SelectedItem is CodexSshTarget&&launchSsh!=null;
         navigation.SelectionChanged+=(_,_)=>{startSsh.Visibility=navigation.SelectedIndex==1?Visibility.Visible:Visibility.Collapsed;for(int i=0;i<pages.Count;i++)pages[i].Visibility=i==navigation.SelectedIndex?Visibility.Visible:Visibility.Collapsed;};navigation.SelectedIndex=0;

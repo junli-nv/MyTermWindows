@@ -38,6 +38,7 @@ public sealed record AppSettings
     public string CodexProxyUsername {get;init;}="";
     public string CodexProxyPasswordProtected {get;init;}="";
     public CodexExecutionPreferences CodexExecution{get;init;}=new();
+    public int CodexExecutionDefaultsVersion{get;init;}=1;
     public bool ConfirmClose {get;init;}=true;
     public bool CloseOnExit {get;init;}=false;
     public bool CopyOnSelect {get;init;}=true;
@@ -100,7 +101,11 @@ public static class SettingsStore
     {
         if(!File.Exists(path))return new();
         if(new FileInfo(path).Length>65536)throw new InvalidDataException("设置文件过大。");
-        var value=JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path,Encoding.UTF8),json)??throw new InvalidDataException("设置文件为空。");
+        var text=File.ReadAllText(path,Encoding.UTF8);
+        var value=JsonSerializer.Deserialize<AppSettings>(text,json)??throw new InvalidDataException("设置文件为空。");
+        using var document=JsonDocument.Parse(text);
+        if(!document.RootElement.TryGetProperty(nameof(AppSettings.CodexExecutionDefaultsVersion),out _)&&value.CodexExecution==new CodexExecutionPreferences{Minutes=15,Commands=20})
+            value=value with{CodexExecution=new()};
         value.Validate();return value;
     }
     public static void SaveTo(AppSettings value,string path)

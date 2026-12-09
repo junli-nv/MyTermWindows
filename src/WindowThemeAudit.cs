@@ -38,9 +38,6 @@ internal static class WindowThemeAudit
                     var affirmative=buttons is MessageBoxButton.YesNo or MessageBoxButton.YesNoCancel?MessageBoxResult.Yes:MessageBoxResult.OK;var accept=new ThemedMessageWindow("Synthetic confirmation","MyTerm",buttons,MessageBoxImage.None){Owner=owner};accept.Loaded+=(_,_)=>Descendants(accept).OfType<Button>().Single(button=>Equals(button.Tag,affirmative)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));accept.ShowDialog();check(accept.Result==affirmative,"themed dialog affirmative button result: "+buttons+" "+mode);
                 }
             }
-            using var association=new CodexSshAssociation(owner,profile,new(Guid.NewGuid(),"Synthetic quota",profile.Endpoint),()=>Task.FromResult(""),()=>true,"",false,true);
-            var execution=new CodexExecutionWindow(()=>[association],association){Owner=owner};Exception? quotaFailure=null;
-            execution.Loaded+=(_,_)=>{try{((TextBox)execution.FindName("executionCommands")).Text="42";((Button)execution.FindName("applyExecution")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));check(association.ExecutionState.Preferences.Commands==42&&association.ExecutionState.Used==0,"execution quota editor updates the existing association immediately");check(SettingsStore.Current.CodexExecution==original.CodexExecution,"live quota edit preserves new-session defaults unless requested");}catch(Exception ex){quotaFailure=ex;}finally{execution.Close();}};execution.ShowDialog();if(quotaFailure!=null)throw quotaFailure;
         }finally{SettingsStore.Save(original);JumpLibrary.Save(originalJumps);File.Delete(key);}
     }
 }
