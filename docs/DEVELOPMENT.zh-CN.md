@@ -11,13 +11,13 @@
 ./build/prepare-openssh-client.ps1
 ./build/build-transfer-bridge.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.10
-./build/package-v1.2.10.ps1 -Phase App
-Expand-Archive dist/MyTermWindows-v1.2.10-win-x64.zip "dist/Verified MyTerm 1.2.10"
-./build/validate-v1.2.10.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.10/MyTermWindows"
-./build/validate-v1.2.10.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.10/MyTermWindows" -Ssh
-./build/package-v1.2.10.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.10/MyTermWindows"
-./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.10/MyTermWindows"
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v2.0.0
+./build/package-v2.0.0.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v2.0.0-win-x64.zip "dist/Verified MyTerm 2.0.0"
+./build/validate-v2.0.0.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.0/MyTermWindows"
+./build/validate-v2.0.0.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.0/MyTermWindows" -Ssh
+./build/package-v2.0.0.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 2.0.0/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 2.0.0/MyTermWindows"
 ./run.ps1
 ```
 
@@ -46,7 +46,7 @@ ProxyCommand 要使用真实且正确引用的辅助路径；OpenSSH 不在这�
 
 密码、PAT、私钥内容、Codex 登录资料不能进入源码和发行包，也不能放入参数或诊断。密码按连接/账户/路由区分，采用 DPAPI CurrentUser 和受限 ACL。验证码与私钥口令不复用；保留原生主机指纹验证。
 
-MCP 使用随机凭据和 CurrentUserOnly 管道，每次仅暴露一个所选 SSH 标签。历史与执行分别授权，关闭任一关联标签撤销。命令逐条确认，没有永久自动允许。命令使用独立 SSH 进程，不共享交互终端状态。默认 60 分钟、300 条命令、4096 字节命令、60 秒超时、1 MiB 输出。队列串行；已读完的完成任务可能在下次执行时回收。取消无法保证停止远端已脱离的进程。
+SSH MCP 使用每次接入独立的随机凭据及同用户管道。支持逐条审批或本次接入始终允许，均受额度和到期限制；文件传输始终单独审批。首次历史回看可选，后续可按明确任务请求历史。详见 [Codex 工作流](CODEX.zh-CN.md)。Windows OpenSSH 使用独立连接，不复用原终端连接或目录；同一 SSH 目标统一排队。
 
 保留 SFTP 暂存、原子替换能力检查、协议边界、路径检查和递归不跟随链接。日志仍可能包含敏感终端输出，密码加密不代表日志也加密。
 
@@ -93,8 +93,8 @@ MyTermWindows 是独立 Windows 项目。路线、配置/数据格式、发布�
 ## 发行顺序
 
 1. 执行 `build/check-native-boundary.ps1`、`build/check-docs.ps1` 与 `build/check-locales.ps1`，按锁文件恢复依赖，发布到干净的一次性目录。
-2. 执行 `build/validate-v1.2.10.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh` 运行本机隔离 SSH 集成；仅获得当次明确授权后，才可另外指定 `-LinuxFixtureProfile <私有测试配置.json>` 增加 Linux tmux 验收。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
-3. 使用 `build/package-v1.2.10.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
+2. 执行 `build/validate-v2.0.0.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh` 运行本机隔离 SSH 集成；仅获得当次明确授权后，才可另外指定 `-LinuxFixtureProfile <私有测试配置.json>` 增加 Linux tmux 验收。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
+3. 使用 `build/package-v2.0.0.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
 4. 用 `build/install-local.ps1 -SourceDirectory <解压程序目录>` 安装已验证的包，检查固定目录与快捷方式，再向 Windows 仓库发布匹配的源码、便携包、验证材料和 SHA256。
 
 `build.ps1 -Publish` 构建候选包，优先使用 `tools/dotnet/dotnet.exe`。最终解压包完成验收后，再执行 `build/install-local.ps1 -SourceDirectory <解压目录>` 更新本机；安装暂存文件并保留上一版，固定快捷方式指向 `dist/MyTermWindows/MyTerm.Windows.exe`。正在运行的 SSH 会话不会被自动结束；AppData 配置独立于程序更新。
@@ -200,3 +200,17 @@ Windows 用 Ctrl+加号、Ctrl+减号和 Ctrl+0 调整字号。滚轮及按住 C
 正式客户端统一通过 SshTools 解析绝对路径，包括跳板辅助程序、SFTP、端口转发和 Codex SSH 关联，不保留系统/PATH 后备。TerminalEnvironment 只为终端子进程添加随包 OpenSSH/Transfer 路径；核心验收在不含系统 OpenSSH 的 PATH 下启动真实 cmd，核对按名称执行 SSH/SFTP/SCP 的输出，父进程 PATH 不变。SFTP 界面继续在随包 ssh 上使用现有有界协议实现，同时附带 sftp/scp 命令行工具。默认配置继续使用用户 .ssh 目录，保留每连接 -F 覆盖及私有临时跳板配置；不向 OpenSSH 目录复制用户数据，不修改系统 PATH、用户配置/known_hosts 或 Windows SSH 服务。agent 身份可选用系统已有的 ssh-agent；直接密钥/密码登录不依赖 agent 服务。
 
 核心检查核对全部文件哈希，并在隔离 PATH 中启动 SSH/SFTP/SCP。最终验收还须通过真实隔离 Windows sshd 验证随包客户端直连/多跳终端、端口转发、SFTP 操作/续传、trzsz 与拖放，并串行验证本地及正式过滤路径 tmux。测试机为运行回环服务仍保留系统 SSH 组件；通过绝对路径、依赖闭包及子进程 PATH 隔离核查独立性，不冒称已在卸载系统组件的干净虚拟机验收。不得为此删除/改名系统文件。专用 Linux 额外验收须重新获得当次明确授权，不复用此前真实主机。
+
+## Codex 2 验收
+
+完整最终包验收前，先跑 `--ssh-integration --ssh-codex2-test <WindowsUser>` 和 `--ssh-integration --ssh-codex2-ui-test <WindowsUser>`。均使用 Windows 自带 sshd 隔离链路，不连接已保存主机或真实 Codex 账号；元数据/登录 CLI 夹具不得发起模型轮次。核对真实 SSH 全部输出、拒绝跳页、不完整结果阻止继续、同目标排队与独立授权、续期取消及剩余有效期、文件单独审批、递归 Unicode/二进制内容与重试。可见界面须在深浅色及中英文四组实际操作菜单、登录终端、对话创建/改名/恢复、单次/始终/拒绝、模式切换、详情、取消、设置及传输确认。最终证据包括 codex2-ui-result.txt，不得直接调用处理函数或只核对属性。
+
+发布源码和新资产时保留此前 GitHub Release 和标签；只有用户再次明确要求删除时才清理。
+
+## 关闭标签不得露出欢迎界面
+
+完整矩阵前先跑 `--smoke-test --interactive-ui --uia-input --tab-close-ui-test`。关闭当前标签须先显示并布局接替原生 HWND，再销毁旧 HWND；先显示目标窗格再隐藏其他窗格，关闭后台标签不重建或隐藏当前视口。关闭分屏须先扩展保留窗格再释放旧窗口。已用真实输入复现旧顺序中旧 HWND 先销毁、接替窗口后 SHOW，保留 build/tab-close-before-v2.0.0.txt。四组主题语言回归核对真实 Windows SHOW/HIDE/DESTROY 顺序、标题按钮和快捷键关闭、保留 HWND、独立生成的实际可见终端文本及继续输入。不得使用截图或只核对背景属性；最终材料包括 tab-close-result.txt。
+
+物理按钮测试在有界时间内等待同一次鼠标按下的回执再释放，不重复点击碰运气，不以 SendInput 成功当通过。保留前台及物理位置保护，并检查刷新实际替换了 ItemsSource，而非只检查未变化的非空列表。
+
+已加载文字须在相关依赖属性变化时同步翻译，保留绑定及用户文字排除，Unloaded 注销观察。不得恢复定时遍历翻译：显示/隐藏密码的中文标题延迟变成较长英文，使真实按下时刷新按钮移到光标外。保留 build/runtime-localization-before-v2.0.0.txt、原物理点击和 ItemsSource 实际变化断言。输入来源观察只记坐标及来源，按键日志不记具体键名。Codex 配置页接口/注册/登录按钮也须覆盖四种主题语言，并等到新的健康检查时间，不可用旧成功状态冒充本次通过。

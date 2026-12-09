@@ -18,6 +18,8 @@ namespace MyTerm.Windows;
 
 public sealed class TerminalPane : Grid,IDisposable
 {
+    private CodexExecutionBar? codexBar;
+    internal void AttachCodex(CodexSshAssociation association,Action settings){codexBar=new(association,settings);SetRow(codexBar,2);Children.Add(codexBar);}
     private readonly TerminalControl terminal=new();
     private readonly ConPtySession session=new();
     private readonly ConcurrentQueue<byte[]> pending=new();
@@ -90,8 +92,8 @@ public sealed class TerminalPane : Grid,IDisposable
     public TerminalPane(string executable,string[] arguments,Action<string> status,string? workingDirectory=null,IReadOnlyDictionary<string,string>? environment=null,bool remote=false,bool codex=false,SessionLogging logging=SessionLogging.FollowGlobal,ServerProfile? appearanceProfile=null)
     {
         this.executable=executable;this.arguments=arguments;this.status=status;this.workingDirectory=workingDirectory??Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);this.environment=environment;this.remote=remote;this.codex=codex;this.logging=logging;this.appearanceProfile=appearanceProfile;
-        RowDefinitions.Add(new(){Height=GridLength.Auto});RowDefinitions.Add(new(){Height=GridLength.Auto});RowDefinitions.Add(new(){Height=new GridLength(1,GridUnitType.Star)});
-        BuildFindBar();SetRow(findBar,1);Children.Add(findBar);SetRow(terminal,2);Children.Add(terminal);ApplySurface();
+        RowDefinitions.Add(new(){Height=GridLength.Auto});RowDefinitions.Add(new(){Height=GridLength.Auto});RowDefinitions.Add(new(){Height=GridLength.Auto});RowDefinitions.Add(new(){Height=new GridLength(1,GridUnitType.Star)});
+        BuildFindBar();SetRow(findBar,1);Children.Add(findBar);SetRow(terminal,3);Children.Add(terminal);ApplySurface();
         var paneRow=new DockPanel();paneHeader.Child=paneRow;var closePane=new Button{Content="×",Padding=new Thickness(5,0,5,0),MinHeight=22,ToolTip="关闭当前窗格"};DockPanel.SetDock(closePane,Dock.Right);paneRow.Children.Add(closePane);paneRow.Children.Add(paneTitle);L10n.Exclude(paneTitle);Children.Add(paneHeader);closePane.Click+=(_,_)=>{Activated?.Invoke();WindowActionRequested?.Invoke("closePane");};
         connection=new(Start,text=>{bool accepted=QueueInput(text,NativeTerminalInput.InUserInput);if(accepted&&NativeTerminalInput.InUserInput)UserInputSubmitted?.Invoke(text,false);},(r,c)=>{rows=(int)r;columns=(int)c;if(ready&&!disposed&&r>0&&c>0){session.Resize(columns,rows);RecordDiagnostic(DiagnosticEvent.Resize);}},()=>{});
         UiTheme.Changed+=ApplySettings;
@@ -303,5 +305,5 @@ foreach(Match match in Regex.Matches(all,"\x1b\\[\\?([0-9;]+)([hl])"))foreach(st
         }catch(OperationCanceledException){}catch(Exception e){status(e.Message);}
         finally{uploadPending=false;if(!disposed)FocusTerminal();}
     }
-    public void Dispose(){if(disposed)return;RecordDiagnostic(DiagnosticEvent.SessionClosed);disposed=true;if(openMenu!=null)openMenu.IsOpen=false;timer.Stop();searchTimer.Stop();UiTheme.Changed-=ApplySettings;cancellation.Cancel();input.Writer.TryComplete();nativeDrop?.Dispose();nativeInput?.Dispose();extensions?.Detach();connection.Detach();history?.Dispose();session.Dispose();FindChild<HwndHost>(terminal)?.Dispose();}
+    public void Dispose(){if(disposed)return;codexBar?.Dispose();RecordDiagnostic(DiagnosticEvent.SessionClosed);disposed=true;if(openMenu!=null)openMenu.IsOpen=false;timer.Stop();searchTimer.Stop();UiTheme.Changed-=ApplySettings;cancellation.Cancel();input.Writer.TryComplete();nativeDrop?.Dispose();nativeInput?.Dispose();extensions?.Detach();connection.Detach();history?.Dispose();session.Dispose();FindChild<HwndHost>(terminal)?.Dispose();}
 }

@@ -1,0 +1,9 @@
+Offline protocol compatibility / 离线协议核对
+Installed Codex CLI / 本机 CLI: 0.174.0
+app-server --stdio is present in the CLI help.
+Generated local JSON schema includes thread/start, thread/read and thread/name/set.
+Verified parameters: initialize.clientInfo; thread/start.cwd,sandbox,approvalPolicy; thread/read.threadId,includeTurns; thread/name/set.threadId,name.
+No account authentication, model turn or SSH host was used by this help/schema check.
+帮助与离线生成的协议定义确认 stdio 及上述三个元数据接口和参数存在；未使用账号认证、模型轮次或 SSH 主机。
+This does not substitute for real-account/model acceptance.
+此核对不代替真实账号/模型验收。

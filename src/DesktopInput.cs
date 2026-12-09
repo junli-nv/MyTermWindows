@@ -89,7 +89,7 @@ internal static class DesktopInput
         if(path==null){await Keys(0x1B);return true;}
         await Keys(0x11,0x41);await Text(path);await Keys(0x0D);if(folderConfirm!=null){await Task.Delay(200);await Task.Run(()=>folderConfirm.SetFocus());await Keys(0x20);}Trace?.Invoke("native picker confirmed through real keyboard");return true;
     }
-    private static void Send(params Input[] input){Own(GetForegroundWindow());if(SendInput((uint)input.Length,input,Marshal.SizeOf<Input>())!=input.Length)throw new Win32Exception(Marshal.GetLastWin32Error(),"Windows input injection failed");}
+    private static void Send(params Input[] input){Own(GetForegroundWindow());for(int i=0;i<input.Length;i++){if(input[i].type==0)input[i].payload.mouse.extra=new UIntPtr(PointerOriginTrace.Marker);else if(input[i].type==1)input[i].payload.key.extra=new UIntPtr(PointerOriginTrace.Marker);}if(SendInput((uint)input.Length,input,Marshal.SizeOf<Input>())!=input.Length)throw new Win32Exception(Marshal.GetLastWin32Error(),"Windows input injection failed");}
     private static Task PhysicalThread(Action action)=>Task.Factory.StartNew(()=>{
         var previous=SetThreadDpiAwarenessContext(new IntPtr(-4));if(previous==IntPtr.Zero)throw new Exception("Cannot establish physical input coordinates");
         try{action();}finally{SetThreadDpiAwarenessContext(previous);}
@@ -102,9 +102,9 @@ internal static class DesktopInput
         Own(GetForegroundWindow());Own(WindowFromPoint(new Point{x=(int)p.X,y=(int)p.Y}));
         if(!SetPhysicalCursorPos((int)p.X,(int)p.Y))throw new Exception("Physical cursor positioning failed");
         GetPhysicalCursorPos(out var positioned);var move=PointerMove(p);
-        Trace?.Invoke($"POINTER requested={p} set={positioned.x},{positioned.y} metrics={GetSystemMetrics(76)},{GetSystemMetrics(77)},{GetSystemMetrics(78)},{GetSystemMetrics(79)} normalized={move.payload.mouse.x},{move.payload.mouse.y}");
+        Trace?.Invoke($"POINTER requested={p} set={positioned.x},{positioned.y} metrics={GetSystemMetrics(76)},{GetSystemMetrics(77)},{GetSystemMetrics(78)},{GetSystemMetrics(79)} packet=absolute-synchronized");
         Send(move);Thread.Sleep(40);
-        if(!GetPhysicalCursorPos(out var actual)||Math.Abs(actual.x-p.X)>3||Math.Abs(actual.y-p.Y)>3)throw new Exception($"Physical pointer failed to reach intended input target: expected={p} actual={actual.x},{actual.y}");
+        if(!GetPhysicalCursorPos(out var actual)||Math.Abs(actual.x-p.X)>3||Math.Abs(actual.y-p.Y)>3){PointerOriginTrace.Current?.Dump();throw new Exception($"Physical pointer failed to reach intended input target: expected={p} actual={actual.x},{actual.y}");}
     }
     private static Task PointerClick(System.Windows.Point p,uint down,uint up,int count=1,Func<bool>? pressed=null,IntPtr owner=default)=>PhysicalThread(()=>{
         PositionPointer(p);
@@ -114,7 +114,7 @@ internal static class DesktopInput
             try{
                 Send(PointerMove(p),new Input{payload=new Payload{mouse=new Mouse{flags=down}}});held=true;
                 Thread.Sleep(60); // Let the actual control capture its down before sending up.
-                if(pressed!=null&&!pressed())throw new Exception("Visible button did not acknowledge physical mouse down");
+                if(pressed!=null){bool acknowledged=pressed();for(int attempt=0;!acknowledged&&attempt<40;attempt++){Thread.Sleep(20);acknowledged=pressed();}if(!acknowledged){PointerOriginTrace.Current?.Dump();throw new Exception("Visible button did not acknowledge physical mouse down");}}
                 PositionPointer(p);
                 if(owner!=IntPtr.Zero&&GetForegroundWindow()!=owner)throw new Exception("Expected click window lost foreground before release");
                 Send(PointerMove(p),new Input{payload=new Payload{mouse=new Mouse{flags=up}}});held=false;
@@ -158,7 +158,7 @@ internal static class DesktopInput
         Trace?.Invoke($"CLICK {target.GetType().Name}/{target.Name} right={right} at {p.X},{p.Y}");
         var owner=Window.GetWindow(target);var physicalOwnerHandle=owner==null?IntPtr.Zero:new WindowInteropHelper(owner).Handle;
         var button=!right?target as System.Windows.Controls.Primitives.ButtonBase:null;
-        Func<bool>? pressed=button?.ClickMode==System.Windows.Controls.ClickMode.Release?()=>button.Dispatcher.Invoke(()=>button.IsPressed):null;
+        Func<bool>? pressed=button?.ClickMode==System.Windows.Controls.ClickMode.Release?()=>button.Dispatcher.Invoke(()=>{bool value=button.IsPressed;if(!value)Trace?.Invoke($"BUTTON-DOWN pending name={button.Name} loaded={button.IsLoaded} enabled={button.IsEnabled} over={button.IsMouseOver} captured={button.IsMouseCaptured} left={System.Windows.Input.Mouse.LeftButton} relative={System.Windows.Input.Mouse.GetPosition(button)} bounds={button.PointToScreen(new System.Windows.Point())}/{button.ActualWidth}x{button.ActualHeight}");return value;}):null;
         await PointerClick(p,right?8u:2u,right?16u:4u,pressed:pressed,owner:pressed==null?IntPtr.Zero:physicalOwnerHandle);
         await Task.Delay(140);
         GetPhysicalCursorPos(out var after);Trace?.Invoke($"RELEASE physical={after.x},{after.y} captured={System.Windows.Input.Mouse.Captured?.GetType().Name} target-over={target.IsMouseOver} loaded={target.IsLoaded} source={PresentationSource.FromVisual(target)!=null} selected={(target is System.Windows.Controls.ListBoxItem row?row.IsSelected:null)}");
@@ -176,10 +176,23 @@ internal static class DesktopInput
         var to=destination.PointToScreen(new System.Windows.Point(Math.Min(65,destination.ActualWidth/2),destination.ActualHeight/2));
         await DragPoints(from,to);
     }
+    private delegate IntPtr StressSubclass(IntPtr hwnd,uint message,IntPtr w,IntPtr l,UIntPtr id,UIntPtr data);
+    [DllImport("comctl32.dll")]private static extern bool SetWindowSubclass(IntPtr hwnd,StressSubclass callback,UIntPtr id,UIntPtr data);
+    [DllImport("comctl32.dll")]private static extern bool RemoveWindowSubclass(IntPtr hwnd,StressSubclass callback,UIntPtr id);
+    [DllImport("comctl32.dll")]private static extern IntPtr DefSubclassProc(IntPtr hwnd,uint message,IntPtr w,IntPtr l);
+    internal static async Task DelayedDoubleClickNativeText(TerminalPane pane,string text)
+    {
+        var bounds=await NativeTerminalAutomation.Run(()=>{var pattern=(TextPattern)AutomationElement.FromHandle(pane.NativeHandleForCheck).GetCurrentPattern(TextPattern.Pattern);return pattern.DocumentRange.FindText(text,false,false)!.GetBoundingRectangles()[0];});
+        var point=new System.Windows.Point(bounds.Left+bounds.Width/2,bounds.Top+bounds.Height/2);bool delayed=false;const uint id=0x4d5444;
+        StressSubclass callback=(hwnd,message,w,l,_,_)=>{var result=DefSubclassProc(hwnd,message,w,l);if(message==0x202&&!delayed){delayed=true;Thread.Sleep(800);}return result;};
+        if(!SetWindowSubclass(pane.NativeHandleForCheck,callback,(UIntPtr)id,UIntPtr.Zero))throw new Exception("Cannot install isolated UI-delay fixture");
+        try{await PhysicalThread(()=>{PositionPointer(point);Send(new Input{payload=new Payload{mouse=new Mouse{flags=2}}},new Input{payload=new Payload{mouse=new Mouse{flags=4}}},new Input{payload=new Payload{mouse=new Mouse{flags=2}}},new Input{payload=new Payload{mouse=new Mouse{flags=4}}});});await Task.Delay(1200);if(!delayed)throw new Exception("Controlled real mouse-up delay did not occur");}
+        finally{RemoveWindowSubclass(pane.NativeHandleForCheck,callback,(UIntPtr)id);GC.KeepAlive(callback);}
+    }
     internal static async Task ClickNativeText(TerminalPane pane,string text,int count=1,int? characterOffset=null)
     {
         var rects=await NativeTerminalAutomation.Run(()=>{var pattern=(TextPattern)AutomationElement.FromHandle(pane.NativeHandleForCheck).GetCurrentPattern(TextPattern.Pattern);var range=pattern.DocumentRange.FindText(text,false,false)??throw new Exception("Native click text missing");if(characterOffset is int offset){range.MoveEndpointByUnit(TextPatternRangeEndpoint.End,TextUnit.Character,offset+1-text.Length);range.MoveEndpointByUnit(TextPatternRangeEndpoint.Start,TextUnit.Character,offset);}return range.GetBoundingRectangles();});
-        if(rects.Length==0)throw new Exception("Native click text is not visible");var rect=rects[0];double px=rect.Left+rect.Width/(characterOffset.HasValue?4:2),py=rect.Top+rect.Height/2;Own(GetForegroundWindow());Own(WindowFromPoint(new Point{x=(int)px,y=(int)py}));
+        if(rects.Length==0)throw new Exception("Native click text is not visible");var rect=rects[0];double px=rect.Left+rect.Width/(characterOffset.HasValue?4:2),py=rect.Top+rect.Height/2;Trace?.Invoke($"NATIVE-TARGET point={px},{py} visible-bounds={rect}");Own(GetForegroundWindow());Own(WindowFromPoint(new Point{x=(int)px,y=(int)py}));
         await PointerClick(new System.Windows.Point(px,py),2,4,count);await Task.Delay(160);
     }
     internal static async Task SelectNativeText(TerminalPane pane,string text,int preClicks=0)
@@ -204,7 +217,7 @@ internal static class DesktopInput
     {
         int left=GetSystemMetrics(76),top=GetSystemMetrics(77),width=GetSystemMetrics(78),height=GetSystemMetrics(79);
         Trace?.Invoke($"DRAG from={from} to={to} virtual={left},{top},{width},{height}");
-        Input Move(double x,double y)=>new(){payload=new Payload{mouse=new Mouse{x=(int)Math.Round((x-left)*65535/Math.Max(1,width-1)),y=(int)Math.Round((y-top)*65535/Math.Max(1,height-1)),flags=0xC001}}};
+        Input Move(double x,double y)=>PointerMove(new System.Windows.Point(x,y));
         void Position(double x,double y){Own(GetForegroundWindow());Own(WindowFromPoint(new Point{x=(int)x,y=(int)y}));if(!SetPhysicalCursorPos((int)x,(int)y))throw new Exception("Drag physical cursor positioning failed");}
         Own(GetForegroundWindow());Own(WindowFromPoint(new Point{x=(int)from.X,y=(int)from.Y}));Own(WindowFromPoint(new Point{x=(int)to.X,y=(int)to.Y}));
         await Task.Factory.StartNew(()=>{

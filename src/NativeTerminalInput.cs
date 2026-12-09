@@ -76,8 +76,10 @@ internal sealed class NativeTerminalInput : IDisposable
         SendMessage(hwnd,(uint)message.message,message.wParam,message.lParam);
         handled=true;
     }
+    [DllImport("user32.dll")]private static extern int GetMessageTime();
     private IntPtr WndProc(IntPtr hwnd,uint message,IntPtr w,IntPtr l,UIntPtr id,UIntPtr data)
     {
+        if(message is 0x201 or 0x202)DesktopInput.Trace?.Invoke($"NATIVE-MOUSE message={message:X} event={GetMessageTime()} handled={Environment.TickCount} position={l.ToInt64():X}");
         if(message==0x87)return (IntPtr)0x87; // DLGC_WANTARROWS | WANTTAB | WANTALLKEYS | WANTCHARS.
         if(message==0x112&&(w.ToInt64()&0xfff0)==0xf100)return IntPtr.Zero; // Terminal Alt/F10 must not activate the application menu.
         // A shortcut can move focus to a menu/find box before its key-up is

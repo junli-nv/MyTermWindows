@@ -1,0 +1,12 @@
+Reproduced old DestroyWindow-first close through actual UI input.
+Expected regression exit=1; fixed source restored before this run.
+Real close input, native window events and surviving terminal corpus
+PASS new close fixture shell starts
+PASS independent surviving corpus is actually produced
+PASS new close fixture shell starts
+PASS independent surviving corpus is actually produced
+PASS new close fixture shell starts
+PASS independent surviving corpus is actually produced
+PASS real close selects expected survivor Dark/Chinese
+HANDOFF next-show=8 old-destroy=4 events=9
+FAIL native survivor is shown before old HWND destruction Dark/Chinese

@@ -11,13 +11,13 @@ Use Windows x64 and .NET SDK 10. Run `build/prepare-openssh-client.ps1` for the 
 ./build/prepare-openssh-client.ps1
 ./build/build-transfer-bridge.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v1.2.10
-./build/package-v1.2.10.ps1 -Phase App
-Expand-Archive dist/MyTermWindows-v1.2.10-win-x64.zip "dist/Verified MyTerm 1.2.10"
-./build/validate-v1.2.10.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.10/MyTermWindows"
-./build/validate-v1.2.10.ps1 -OutputDirectory "dist/Verified MyTerm 1.2.10/MyTermWindows" -Ssh
-./build/package-v1.2.10.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 1.2.10/MyTermWindows"
-./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 1.2.10/MyTermWindows"
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v2.0.0
+./build/package-v2.0.0.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v2.0.0-win-x64.zip "dist/Verified MyTerm 2.0.0"
+./build/validate-v2.0.0.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.0/MyTermWindows"
+./build/validate-v2.0.0.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.0/MyTermWindows" -Ssh
+./build/package-v2.0.0.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 2.0.0/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 2.0.0/MyTermWindows"
 ./run.ps1
 ```
 
@@ -46,7 +46,7 @@ ProxyCommand must contain an actual quoted helper path: OpenSSH does not expand 
 
 Never commit or package passwords, PATs, key contents or Codex authentication. Never put secrets in arguments or diagnostics. Password records are scoped to profile/account/route, with DPAPI CurrentUser and restricted ACLs. OTPs/passphrases are not reusable passwords. Preserve native host-key checking.
 
-MCP uses random capabilities and CurrentUserOnly pipes. Each association exposes one selected SSH tab. History and execution require separate consent. Closing either tab revokes access. Each command requires confirmation; no persistent always-allow mode exists. Commands use independent SSH processes and do not share interactive terminal state. Defaults: 60 minutes, 300 commands, 4096 command bytes, 60 seconds, 1 MiB output. Jobs are serialized; fully delivered completed jobs may be reclaimed on the next execution. Cancellation cannot guarantee stopping detached remote processes.
+SSH MCP uses per-association random capabilities and same-user pipes. Execution supports per-command or session Always Allow with quotas/expiry; local file transfers always require separate approval. Startup history review is optional; explicit later history requests remain possible. See [Codex workflow](CODEX.en.md). Independent Windows OpenSSH channels do not reuse the terminal connection or cwd; one scheduler serializes operations for each SSH target.
 
 Preserve SFTP temporary staging, atomic replacement capability checks, protocol bounds, traversal protection and refusal to follow links recursively. Logs may contain sensitive terminal output despite encrypted credential storage.
 
@@ -93,8 +93,8 @@ Follow [UI regression and acceptance requirements](UI-REGRESSION.en.md): record 
 ## Release sequence
 
 1. Run `build/check-native-boundary.ps1`, `build/check-docs.ps1` and `build/check-locales.ps1`; restore locked dependencies and publish to a clean disposable directory.
-2. Run `build/validate-v1.2.10.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` (add `-LinuxFixtureProfile <private-fixture.json>` only for an explicitly authorized Linux run) for live SSH integration, including the dedicated Linux fixture explicitly authorized for that run. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
-3. Package with `build/package-v1.2.10.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
+2. Run `build/validate-v2.0.0.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` (add `-LinuxFixtureProfile <private-fixture.json>` only for an explicitly authorized Linux run) for live SSH integration, including the dedicated Linux fixture explicitly authorized for that run. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
+3. Package with `build/package-v2.0.0.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
 4. Install the validated extracted folder with `build/install-local.ps1 -SourceDirectory <folder>`. Verify the fixed installation and shortcut, then publish matching source, portable archive, evidence and SHA256 checksums to the Windows repository.
 
 `build.ps1 -Publish` is a development convenience that publishes and installs immediately; it does **not** run acceptance or authorize skipping the release sequence. The GitHub workflow builds and uploads artifacts; it does **not** perform real desktop acceptance or automatically establish a verified GitHub Release. Update versioned script paths when advancing the version.
@@ -200,3 +200,17 @@ Run `build/prepare-openssh-client.ps1` before direct dotnet builds. `build/opens
 All production client consumers resolve absolute paths through SshTools, including jump helpers, SFTP, forwarding and Codex SSH association. No system/PATH fallback is maintained. TerminalEnvironment prepends bundled OpenSSH/Transfer directories only in terminal child environments; core acceptance launches a real cmd shell with no system OpenSSH in PATH and requires command-by-name SSH/SFTP/SCP output, preserving the parent PATH. SFTP's UI uses its existing bounded protocol implementation over bundled ssh; sftp/scp CLIs are also included. Default configuration stays in the user .ssh directory, per-profile -F overrides and private temporary jump configuration remain; no user data is copied into OpenSSH. Do not modify global PATH, .ssh/config, known_hosts or the Windows ssh service during installation. A system ssh-agent is optional for agent-based identities; direct key/password login needs no agent service.
 
 Core checks hash every component and launch SSH/SFTP/SCP with an isolated PATH. Final acceptance additionally exercises bundled clients through real isolated Windows sshd direct/multihop terminals, forwarding, SFTP operations/resume, trzsz and drag/drop, plus serial local/production-filter tmux regressions. The test machine still has the OS SSH component for its daemon: report that clean-machine behavior is checked by absolute-path resolution, dependency closure and child PATH isolation, not by claiming an uninstalled-OS VM test. Never remove/rename OS files for this check. Dedicated Linux acceptance is optional and requires fresh explicit authorization; no prior real host may be reused.
+
+## Codex 2 acceptance
+
+Run focused `--ssh-integration --ssh-codex2-test <WindowsUser>` and `--ssh-integration --ssh-codex2-ui-test <WindowsUser>` before the full final-package matrix. Both use isolated Windows built-in sshd routes; no saved profiles or real Codex account. The metadata/login CLI fixture must never request model turns. Require exact real SSH output pages, rejected skipped offsets, incomplete-output gating, shared-target queue with independent grants, renewal cancellation, remaining-expiry bounds, explicit file approvals, recursive Unicode/binary hashes and retry behavior. The visible UI runner must complete Dark/Chinese, Dark/English, Light/Chinese and Light/English via actual menu, login terminal, conversation creation/rename/resume, inline Once/Always/Reject, mode switch, details, cancellation, settings and transfer approval. Include codex2-ui-result.txt in final evidence. No direct handler/property-only GUI acceptance.
+
+Publish new source/assets without deleting previous GitHub releases or tags. Only a new explicit user deletion request authorizes cleanup.
+
+## Closing tabs without exposing the welcome surface
+
+Use `--smoke-test --interactive-ui --uia-input --tab-close-ui-test` before the final matrix. Closing a selected tab must show/layout the surviving native HWND before destroying the old HWND. Show target panes before hiding others; background closes must not rebuild or hide the active viewport. Expand surviving split panes before disposing the removed child. The old close order was reproduced through actual UI input (old HWND destruction preceded survivor SHOW); retain build/tab-close-before-v2.0.0.txt. The four-state runner observes real Windows SHOW/HIDE/DESTROY ordering, actual header/keyboard closes, preserved native HWND, independently produced visible terminal corpus and subsequent keyboard input. No screenshots or Background-only assertions. Keep tab-close-result.txt in final evidence.
+
+Physical button tests wait for acknowledgement of the same mouse-down within a bounded interval before releasing; do not issue retry clicks or claim success from SendInput alone. Keep foreground/physical-position guards and assert the actual refreshed ItemsSource, not an unchanged nonempty list.
+
+Runtime localization must be synchronous for loaded captions and labels. Observe relevant dependency properties, preserve bindings/user exclusions and detach descriptors on Unloaded. Do not restore a periodic full-window translation pass: a reveal/hide caption changed from Chinese to longer English during a real press and shifted Refresh outside the pointer. Retain build/runtime-localization-before-v2.0.0.txt and the original physical manager refresh with actual ItemsSource change. Input provenance records coordinates/source only; key traces omit actual key names. Codex configuration health/registration/login controls must also run in all four theme/language states and await a new health timestamp, not a stale success.

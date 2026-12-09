@@ -64,6 +64,13 @@ cpp = replace(cpp, '            publicTerminal->_singleClickTouchdownPos = std::
 start = cpp.index('    // This formula enables the number of clicks')
 end = cpp.index('    this->_renderer->TriggerSelection();', start)
 cpp = cpp[:start] + "    _myTermSelectionStarted(cursorPosition / fontSize, clickCount);\n    if (clickCount == 1)\n    {\n        _terminal->ClearSelection();\n    }\n    _singleClickTouchdownPos = cursorPosition;\n    _lastMouseClickTimestamp = std::chrono::steady_clock::now();\n    _lastMouseClickPos = cursorPosition;\n" + cpp[end:]
+# Classify real input by its Windows queue timestamp, not dispatcher latency.
+header = replace(header, 'std::chrono::steady_clock::time_point _lastMouseClickTimestamp{};', 'DWORD _lastMouseClickTimestamp{};')
+header = replace(header, '_NumberOfClicks(til::point clickPos, std::chrono::steady_clock::time_point clickTime)', '_NumberOfClicks(til::point clickPos, DWORD clickTime)')
+cpp = replace(cpp, '_NumberOfClicks(til::point point, std::chrono::steady_clock::time_point timestamp)', '_NumberOfClicks(til::point point, DWORD timestamp)')
+cpp = replace(cpp, 'const auto delta{ timestamp - _lastMouseClickTimestamp };', 'const auto delta{ std::chrono::milliseconds{ static_cast<DWORD>(timestamp - _lastMouseClickTimestamp) } };')
+cpp = replace(cpp, '_NumberOfClicks(cursorPosition, std::chrono::steady_clock::now())', '_NumberOfClicks(cursorPosition, static_cast<DWORD>(GetMessageTime()))')
+cpp = replace(cpp, '_lastMouseClickTimestamp = std::chrono::steady_clock::now();', '_lastMouseClickTimestamp = static_cast<DWORD>(GetMessageTime());')
 cpp += '\n#include "MyTermKeywords.inc"\n'
 cpp += '\n#include "MyTermMouse.inc"\n'
 cpp = replace(cpp, '        if (distanceSquared >= maxDistanceSquared)\n', '        if (distanceSquared < std::max(1, maxDistanceSquared)) return S_OK; // Preserve click/line selection until an actual drag begins.\n\n        if (distanceSquared >= maxDistanceSquared)\n')

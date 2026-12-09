@@ -36,6 +36,7 @@ internal sealed record DiagnosticReport(int Schema,string Version,string Windows
     internal void Archive(string path){
         using var stream=new FileStream(path,FileMode.Create,FileAccess.Write,FileShare.None);using var zip=new ZipArchive(stream,ZipArchiveMode.Create);
         Write("diagnostic.json",Json);
+        Write("codex-interface.json",JsonSerializer.Serialize(CodexServices.LastHealth,new JsonSerializerOptions{WriteIndented=true}));
         const string summary="MyTerm Windows {0}\n已记录事件：{1}；已淘汰旧事件：{2}。\n会话数：{3}；SFTP 面板数：{4}。\n不采集终端输入/输出正文、凭据、主机名、路径或配置文件。\n没有事件不等于没有故障，本报告不会自动确定故障原因。\n反馈时请附问题发生时间、预期/实际行为及复现步骤，分享前请检查附件。\n";
         Write("summary.en.txt",Summary(true));Write("summary.zh-CN.txt",Summary(false));
         string Summary(bool english)=>string.Format(L10n.Translate(summary,english),Version,Trace.Entries.Length,Trace.Dropped,SessionCount,SftpPanelCount);

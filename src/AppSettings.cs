@@ -38,6 +38,9 @@ public sealed record AppSettings
     public string CodexProxyUsername {get;init;}="";
     public string CodexProxyPasswordProtected {get;init;}="";
     public CodexExecutionPreferences CodexExecution{get;init;}=new();
+    public int CodexHistoryLines{get;init;}=2000;
+    public int CodexHistoryBytes{get;init;}=262144;
+    public string CodexConversationRoot{get;init;}="";
     public int CodexExecutionDefaultsVersion{get;init;}=1;
     public bool ConfirmClose {get;init;}=true;
     public bool CloseOnExit {get;init;}=false;
@@ -66,6 +69,8 @@ public sealed record AppSettings
         if(CygwinRoot==null||CygwinRoot.Any(char.IsControl))throw new ArgumentException("Cygwin 安装路径无效。");
         if(WslDistribution==null||WslDistribution.Length>100||WslDistribution.Any(char.IsControl))throw new ArgumentException("WSL 发行版名称无效。");
         if(CodexExecutable==null||CodexDirectory==null||CodexExecutable.Any(char.IsControl)||CodexDirectory.Any(char.IsControl))throw new ArgumentException("Codex 路径无效。");
+        if(CodexConversationRoot==null||CodexConversationRoot.Any(char.IsControl)||CodexConversationRoot.Length>0&&!Path.IsPathFullyQualified(CodexConversationRoot))throw new ArgumentException("Codex 对话存储位置必须是有效的绝对路径。");
+        if(CodexHistoryLines is <1 or >10000||CodexHistoryBytes is <1024 or >1048576)throw new ArgumentException("Codex 历史读取范围无效。");
         CodexProxy.Validate(this);
         if(CodexExecution==null)throw new ArgumentException("Codex 执行设置无效。");CodexExecution.Validate();
         if(Appearance==null||Highlighting==null||History==null||!Enum.IsDefined(Selection)||!Enum.IsDefined(AlternateScroll))throw new ArgumentException("终端设置无效。");Appearance.Validate();Highlighting.Validate();History.Validate();

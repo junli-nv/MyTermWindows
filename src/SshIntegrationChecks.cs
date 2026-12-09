@@ -49,6 +49,8 @@ public static class SshIntegrationChecks
             File.AppendAllText(clientConfig,"\nHost gate-c\n HostName 127.0.0.1\n Port "+ports[3]+"\n");
             var alias=new ServerProfile{Host="test-target",ConfigFile=clientConfig,Authentication=AuthenticationMode.Key};
             var direct=alias with{Host="127.0.0.1",User=user,Port=ports[2],KeyFile=key};
+            if(Environment.GetCommandLineArgs().Contains("--ssh-codex2-ui-test")){MainWindow.CheckCodex2Workspace(alias with{JumpHost="gate-a,gate-b,gate-c"},directory,Check);Check(true,"focused Codex 2 desktop workflow complete");return 0;}
+            if(Environment.GetCommandLineArgs().Contains("--ssh-codex2-test")){CodexWorkflowChecks.Run(new Window(),alias with{JumpHost="gate-a,gate-b,gate-c"},directory,Check).GetAwaiter().GetResult();Check(true,"focused Codex 2 protocol workflow complete");return 0;}
             if(Environment.GetCommandLineArgs().Contains("--ssh-grants-test")){MainWindow.CheckCodexGrantWorkspace(alias with{JumpHost="gate-a,gate-b,gate-c"},Check);Check(true,"focused Codex grants footer regression complete");return 0;}
             if(Environment.GetCommandLineArgs().Contains("--ssh-workspace-test")){
                 var workspaceRoute=alias with{JumpHost="gate-a,gate-b,gate-c"};SshTerminalDesktopCheck.Run(workspaceRoute,Check,"workspace fixture route");MainWindow.CheckSftpWorkspace(workspaceRoute,directory,Check);return 0;
@@ -64,6 +66,7 @@ public static class SshIntegrationChecks
                 if(Environment.GetCommandLineArgs().Contains("--linux-tmux-only"))return 0;
             }
             var owner=new Window();
+            CodexWorkflowChecks.Run(owner,alias with{JumpHost="gate-a,gate-b,gate-c"},directory,Check).GetAwaiter().GetResult();
             if(Environment.GetCommandLineArgs().Contains("--ssh-transfer-test")){SshTransferChecks.Run(alias,owner,directory,Check).GetAwaiter().GetResult();Check(true,"focused native transfer protocol regression complete");return 0;}
             if(Environment.GetCommandLineArgs().Contains("--sftp-delete-test")){using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(40));using var sftp=SftpClient.Connect(alias,owner,timeout.Token).GetAwaiter().GetResult();var remote=sftp.RealPath(directory.Replace('\\','/'),timeout.Token).GetAwaiter().GetResult();SftpDeleteChecks.Run(sftp,directory,remote,Check,timeout.Token).GetAwaiter().GetResult();Check(true,"focused recursive deletion protocol regression complete");return 0;}
             void Echo(ServerProfile p,string name){EchoAuthenticated(p,name);}
@@ -164,6 +167,7 @@ public static class SshIntegrationChecks
                 MainWindow.CheckSshKeyboard(desktopRoute,directory,Check,"three-hop");
                 MainWindow.CheckSftpWorkspace(desktopRoute,directory,Check);
                 MainWindow.CheckCodexGrantWorkspace(desktopRoute,Check);
+                MainWindow.CheckCodex2Workspace(desktopRoute,directory,Check);
             }else report.AppendLine("SKIP rendered SSH terminal requires an interactive user session");
             report.AppendLine("ALL LIVE SSH CHECKS PASSED");
             return 0;

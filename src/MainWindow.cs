@@ -17,7 +17,8 @@ public sealed partial class MainWindow : Window
     private string? profileLoadError;
     private readonly Dictionary<Guid,SftpPanel> sftpPanels=[];
     private readonly List<CodexSshAssociation> codexAssociations=[];
-    private sealed class SessionTab { public Guid Id=Guid.NewGuid();public required TerminalPane Pane;public ServerProfile? Profile;public required string Title;public required Ellipse Dot;public required TextBlock Label;public required string Executable;public required string[] Arguments;public string? WorkingDirectory;public IReadOnlyDictionary<string,string>? LocalEnvironment;public CodexLaunchEnvironment? CodexEnvironment;public SshAuthentication? Authentication;public SshForwardManager? Forwarding;public CodexSshAssociation? Association;public string? CodexAction;public string Status="正在启动";public List<SessionTab> Splits=[];public SessionTab? ActiveSplit;public bool SplitColumns=true;public bool PaneClosed;public HashSet<string> SavedHistoryIds=[];public double[]? SplitWeights; }
+    private CodexExternalBridge? externalCodex;
+    private sealed class SessionTab { public Guid Id=Guid.NewGuid();public required TerminalPane Pane;public ServerProfile? Profile;public required string Title;public required Ellipse Dot;public required TextBlock Label;public required string Executable;public required string[] Arguments;public string? WorkingDirectory;public IReadOnlyDictionary<string,string>? LocalEnvironment;public CodexLaunchEnvironment? CodexEnvironment;public SshAuthentication? Authentication;public SshForwardManager? Forwarding;public CodexSshAssociation? Association;public string? CodexAction;public string? CodexThreadId;public string Status="正在启动";public List<SessionTab> Splits=[];public SessionTab? ActiveSplit;public bool SplitColumns=true;public bool PaneClosed;public HashSet<string> SavedHistoryIds=[];public double[]? SplitWeights; }
     private SessionTab? Current=>tabs.SelectedItem is TabItem tab&&sessions.TryGetValue(tab,out var s)?s.ActiveSplit??s:null;
     public MainWindow(bool smoke=false,bool autoCheck=true)
     {
@@ -30,6 +31,7 @@ public sealed partial class MainWindow : Window
         Title="MyTerm "+System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3);
         newWslMenu.Click+=(_,_)=>OpenLocal(SettingsStore.Current with{LocalShell=LocalShell.Wsl});
         newCygwinMenu.Click+=(_,_)=>OpenCygwin();
+        if(!smoke){externalCodex=new CodexExternalBridge(async()=>await Dispatcher.InvokeAsync(()=>codexAssociations.ToArray()));Closed+=(_,_)=>externalCodex?.Dispose();}
         settingsButton.Click+=(_,_)=>OpenSettings();
         codexExecutionMenu.Click+=(_,_)=>OpenCodexExecution();codexExecutionButton.Click+=(_,_)=>OpenCodexExecution();closeSftpButton.Click+=(_,_)=>CloseSftp();
         codexSettingsMenu.Click+=(_,_)=>OpenCodexSettings();
@@ -121,7 +123,7 @@ public sealed partial class MainWindow : Window
         tabMenu.Opened+=(_,_)=>{closeOthers.IsEnabled=tabs.Items.Count>1;closeRight.IsEnabled=tabs.Items.IndexOf(tab)<tabs.Items.Count-1;};
         header.ContextMenu=tabMenu;tab.ContextMenu=tabMenu; // Also expose the same actions to keyboard context-menu users.
         header.MouseDown+=(_,e)=>{if(e.ChangedButton==MouseButton.Middle){CloseTab(tab);e.Handled=true;}};
-        var pane=CreatePane(tab,executable,args);info.Pane=pane;terminalHost.Children.Add(pane);
+        var pane=CreatePane(tab,executable,args);info.Pane=pane;if(association!=null)pane.AttachCodex(association,()=>new CodexExecutionWindow(()=>codexAssociations.ToArray(),association){Owner=this}.ShowDialog());terminalHost.Children.Add(pane);
         tabs.Items.Add(tab);tabs.SelectedItem=tab;if(profile!=null&&authentication!=null){info.Forwarding=new SshForwardManager(this,profile);_=info.Forwarding.StartAfterLogin(authentication);}UpdateWorkspace();return pane;
     }
     private TerminalPane CreatePane(TabItem tab,string exe,string[] args,SessionTab? specific=null)
@@ -185,15 +187,27 @@ public sealed partial class MainWindow : Window
     private void ShowDiagnostics()=>new DiagnosticsWindow(CaptureDiagnostics){Owner=this}.Show();
     internal IEnumerable<ServerProfile> OpenProfiles=>AllSessions.Where(info=>!info.PaneClosed&&info.Profile!=null).Select(info=>info.Profile! with{}).ToArray();
     internal void OpenCodexExecution(Window? owner=null)=>new CodexExecutionWindow(()=>codexAssociations.ToArray(),Current?.Association){Owner=owner??this}.ShowDialog();
-    private void OpenCodexSettings()=>new CodexConnectionWindow(action=>OpenCodex(action),()=>AllSessions.Where(info=>!info.PaneClosed&&info.Profile!=null&&info.Pane.Running).Select(info=>new CodexSshTarget(info.Id,info.Title,info.Profile!.Endpoint)).ToArray(),OpenSshCodex,initialTarget:Current?.Profile!=null?Current.Id:Current?.Association?.Target.Id){Owner=this}.ShowDialog();
+    private void OpenCodexSettings()=>new CodexConnectionWindow(action=>OpenCodex(action),()=>AllSessions.Where(info=>!info.PaneClosed&&info.Profile!=null&&info.Pane.Running).Select(info=>new CodexSshTarget(info.Id,info.Title,info.Profile!.Endpoint)).ToArray(),OpenSshCodex,initialTarget:Current?.Profile!=null?Current.Id:Current?.Association?.Target.Id,ensureLogin:EnsureCodexLogin){Owner=this}.ShowDialog();
+    private async Task<bool> EnsureCodexLogin(Window owner,CancellationToken token)
+    {
+        if(await CodexServices.LoggedIn(token))return true;token.ThrowIfCancellationRequested();var executable=CodexIntegration.ResolveExecutable();var directory=CodexIntegration.WorkingDirectory;using var environment=new CodexLaunchEnvironment(SettingsStore.Current,executable,directory);int? exit=null;
+        var login=new Window{Owner=owner,Title=L10n.T("Codex 登录"),Width=900,Height=640,WindowStartupLocation=WindowStartupLocation.CenterOwner};using var pane=new TerminalPane(executable,CodexIntegration.TerminalArguments(executable,directory,"login"),_=>{},directory,environment.Variables,false,true);login.Content=pane;pane.ProcessExited+=code=>{exit=code;login.Dispatcher.BeginInvoke(()=>login.Close());};login.ShowDialog();return exit==0&&await CodexServices.LoggedIn(token);
+    }
     private void RevokeCodex(){foreach(var association in codexAssociations)association.Dispose();codexAssociations.Clear();}
-    private async Task<bool> OpenSshCodex(Guid id,bool history,bool execution)
+    private Task<bool> OpenSshCodex(Guid id,bool history,bool execution)
+    {
+        var info=AllSessions.FirstOrDefault(s=>s.Id==id&&s.Profile!=null&&!s.PaneClosed&&s.Pane.Running)??throw new InvalidOperationException("SSH 会话已关闭，请刷新列表。");
+        var chooser=new CodexConversationWindow(info.Profile!.Id,info.Title,()=>AllSessions.Where(s=>s.CodexThreadId!=null).Select(s=>s.CodexThreadId!).ToHashSet(),record=>LaunchSshConversation(id,history,execution,record),record=>{foreach(var s in AllSessions.Where(s=>s.CodexThreadId==record.Id)){s.Title=record.Title;s.Label.Text=record.Title;}}){Owner=OwnedWindows.OfType<CodexConnectionWindow>().FirstOrDefault(w=>w.IsActive)??(Window)this};chooser.ShowDialog();return Task.FromResult(chooser.Started);
+    }
+    private async Task<bool> LaunchSshConversation(Guid id,bool history,bool execution,CodexConversation record)
+
     {
         var info=AllSessions.FirstOrDefault(info=>!info.PaneClosed&&info.Id==id&&info.Profile!=null&&info.Pane.Running);if(info==null)throw new InvalidOperationException("SSH 会话已关闭，请刷新列表。");
-        var executable=CodexIntegration.ResolveExecutable();var directory=CodexIntegration.WorkingDirectory;var baseline=await info.Pane.ReadScreen();
+        if(AllSessions.Any(s=>s.CodexThreadId==record.Id))throw new InvalidOperationException("该对话已在其他标签中打开。");
+        var executable=CodexIntegration.ResolveExecutable();var directory=record.Directory;var baseline=await info.Pane.ReadScreen();
         var association=new CodexSshAssociation(this,info.Profile!,new(id,info.Title,info.Profile!.Endpoint),async()=>await (await Dispatcher.InvokeAsync(()=>info.Pane.ReadScreen())),()=>!info.Pane.Stopped,baseline,history,execution);
         CodexLaunchEnvironment? environment=null;
-        try{environment=new CodexLaunchEnvironment(SettingsStore.Current,executable,directory);environment.Variables["MYTERM_CODEX_PIPE"]=association.PipeName;environment.Variables["MYTERM_CODEX_TOKEN"]=association.Token;codexAssociations.Add(association);Open("Codex · "+info.Title,executable,association.Arguments(directory),workingDirectory:directory,codexEnvironment:environment,association:association);return true;}
+        try{environment=new CodexLaunchEnvironment(SettingsStore.Current,executable,directory);environment.Variables["MYTERM_CODEX_PIPE"]=association.PipeName;environment.Variables["MYTERM_CODEX_TOKEN"]=association.Token;codexAssociations.Add(association);var arguments=association.Arguments(directory).ToList();var prompt=arguments[^1];arguments.RemoveAt(arguments.Count-1);arguments.AddRange(["resume",record.Id,prompt]);var launched=Open(record.Title,executable,arguments.ToArray(),workingDirectory:directory,codexEnvironment:environment,association:association);var launchedSession=AllSessions.Single(s=>ReferenceEquals(s.Pane,launched));launchedSession.CodexThreadId=record.Id;_=Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,()=>{if(launchedSession.PaneClosed)return;var tab=sessions.Single(p=>GroupSessions(p.Value).Contains(launchedSession)).Key;tabs.SelectedItem=tab;launched.FocusTerminal();});CodexConversations.Upsert(record with{LastOpened=DateTimeOffset.UtcNow,Servers=record.Servers.Where(s=>s!=info.Profile!.Id).Append(info.Profile!.Id).ToArray()});return true;}
         catch{association.Dispose();environment?.Dispose();throw;}
     }
     private bool OpenCodex(string action="new",string? directory=null)
@@ -228,8 +242,12 @@ public sealed partial class MainWindow : Window
     {
         if(!sessions.TryGetValue(tab,out var info))return;
         if(confirm&&(!smoke||Environment.GetCommandLineArgs().Contains("--interactive-ui"))&&SettingsStore.Current.ConfirmClose&&GroupSessions(info).Any(s=>!s.PaneClosed&&s.Pane.Running)&&AppDialog.Show(this,"结束“"+info.Title+"”中的会话？","关闭会话",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+        // Expose the surviving native HWND before destroying the old one. A
+        // DestroyWindow-first handoff exposes WPF's stale backing surface.
+        bool selected=ReferenceEquals(tabs.SelectedItem,tab);
+        if(selected&&tabs.Items.Count>1){int index=tabs.Items.IndexOf(tab);var next=(TabItem)tabs.Items[index+1<tabs.Items.Count?index+1:index-1];SelectTab(next);terminalHost.UpdateLayout();}
         foreach(var member in GroupSessions(info).Where(s=>!s.PaneClosed).ToArray()){DisposePane(member);member.PaneClosed=true;}
-        sessions.Remove(tab);tabs.Items.Remove(tab);ArrangePanes();UpdateWorkspace();
+        sessions.Remove(tab);tabs.Items.Remove(tab);if(tabs.Items.Count==0)ArrangePanes();UpdateWorkspace();
     }
     private async void EditProfile(ServerProfile? original,bool sessionEdit=false)
     {

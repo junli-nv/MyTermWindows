@@ -32,7 +32,10 @@ public sealed partial class MainWindow
                 if(selected?.SplitColumns!=false){terminalHost.ColumnDefinitions.Add(new(){Width=new GridLength(Weight(i),GridUnitType.Star)});if(i<count-1)terminalHost.ColumnDefinitions.Add(new(){Width=new GridLength(5)});}
                 else{terminalHost.RowDefinitions.Add(new(){Height=new GridLength(Weight(i),GridUnitType.Star)});if(i<count-1)terminalHost.RowDefinitions.Add(new(){Height=new GridLength(5)});}
             }
-            foreach(var info in AllSessions){int index=Array.IndexOf(visible,info);Grid.SetRow(info.Pane,index>=0&&selected?.SplitColumns==false?index*2:0);Grid.SetColumn(info.Pane,index>=0&&selected?.SplitColumns!=false?index*2:0);info.Pane.Visibility=index>=0?Visibility.Visible:Visibility.Hidden;}
+            // Show the target controls first: hiding every HWND first can reveal
+            // the cached welcome page even while its WPF Visibility is collapsed.
+            foreach(var info in visible){int index=Array.IndexOf(visible,info);Grid.SetRow(info.Pane,selected?.SplitColumns==false?index*2:0);Grid.SetColumn(info.Pane,selected?.SplitColumns!=false?index*2:0);info.Pane.Visibility=Visibility.Visible;}
+            foreach(var info in AllSessions.Except(visible))info.Pane.Visibility=Visibility.Hidden;
             for(int i=0;i<count-1;i++){
                 var divider=new GridSplitter{HorizontalAlignment=HorizontalAlignment.Stretch,VerticalAlignment=VerticalAlignment.Stretch,ResizeDirection=selected?.SplitColumns!=false?GridResizeDirection.Columns:GridResizeDirection.Rows,ResizeBehavior=GridResizeBehavior.PreviousAndNext};
                 divider.SetResourceReference(BackgroundProperty,"BorderBrush");if(selected?.SplitColumns!=false)Grid.SetColumn(divider,i*2+1);else Grid.SetRow(divider,i*2+1);terminalHost.Children.Add(divider);paneDividers.Add(divider);
@@ -81,9 +84,9 @@ public sealed partial class MainWindow
     private void ClosePane(TabItem tab,SessionTab current){
         if(!sessions.TryGetValue(tab,out var root)||current.PaneClosed)return;
         var group=GroupSessions(root).Where(s=>!s.PaneClosed).ToArray();if(group.Length<=1){CloseTab(tab,false);return;}
-        DisposePane(current);current.PaneClosed=true;if(current!=root)root.Splits.Remove(current);
-        var next=group.First(s=>s!=current);if(root.ActiveSplit==current||Current==current)root.ActiveSplit=next==root?null:next;
-        root.SplitWeights=null;ArrangePanes();UpdateWorkspace();Current?.Pane.FocusTerminal();
+        var next=group.First(s=>s!=current);bool active=root.ActiveSplit==current||Current==current;
+        current.PaneClosed=true;if(current!=root)root.Splits.Remove(current);if(active)root.ActiveSplit=next==root?null:next;
+        root.SplitWeights=null;ArrangePanes();terminalHost.UpdateLayout();DisposePane(current);UpdateWorkspace();Current?.Pane.FocusTerminal();
     }
     private void DisposePane(SessionTab info)
     {

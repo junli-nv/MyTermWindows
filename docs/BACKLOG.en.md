@@ -2,7 +2,7 @@
 
 [简体中文](BACKLOG.zh-CN.md) · [Developer guide](DEVELOPMENT.en.md)
 
-Windows maintains a WPF workspace, Microsoft's native terminal engine and independent SSH/SFTP/Codex modules. No browser fallback or separate VT/layout engine is maintained. Current source targets 1.2.10; an implementation is not a release acceptance result.
+Windows maintains a WPF workspace, Microsoft's native terminal engine and independent SSH/SFTP/Codex modules. No browser fallback or separate VT/layout engine is maintained. Current source targets 2.0.0; an implementation is not a release acceptance result.
 
 | Item | Current implementation | Acceptance / remaining work |
 | --- | --- | --- |
@@ -11,14 +11,14 @@ Windows maintains a WPF workspace, Microsoft's native terminal engine and indepe
 | Session actions and inline hops | Tab history/configuration, per-session saved logs, direct per-hop editor with staged credentials; file actions in SFTP context menu and recursive deletion | Require actual edited three-hop route, four theme/language combinations, cancellation/symlink boundaries and busy close on the final package. |
 | Splits and broadcast | Up to four independent panes per tab; resize dividers; explicit broadcast targets, persistent warning and immediate stop; Codex excluded | Actual keyboard commands execute in selected targets and do not reach an unselected session. Recheck final portable package. |
 | Connection navigation | Double-click/Enter, group create/rename/dissolve and physical drag in/out; search/favorite/recent filters and extra Connect controls removed | Four theme/language combinations drag through actual mouse input and verify persisted IDs/credentials. Imported metadata is preserved. |
-| Codex workflow | Active SSH pane preselected; refreshed lists retain target; configuration, proxy, login and live execution grants remain in existing pages | Fixture verifies target selection. Real-account sign-in/model calls require separate account acceptance. No chat sidebar. |
+| Codex workflow | Per-association approval modes and inline actions, SSH conversation metadata/catalog, direct SFTP transfer tools with explicit file approval, login continuation, MCP health and external read-only registration | Synthetic CLI plus real Windows three-hop SSH and four-state visible workflow gates are mandatory. Real-account/model acceptance is separate. Windows OpenSSH does not support ControlMaster reuse; independent channels may authenticate again. See [Codex](CODEX.en.md). |
 | Native search and colors | Upstream native search across physical wraps; previous/next/case/no-match; keyword rules, ANSI precedence and local/full-screen opt-ins | Real settings, Unicode/emoji Find/Copy and continued shell input verified; continue scroll, resize and full-screen stress on the final package. |
 | Native history and bold-bright | Runtime scrollback limit up to 32,700 lines; estimated shared budget; native intense-color mode | Real Save and old-content eviction verified. Shared-budget stress and final full-app performance report required. |
 | Input and rendering | Initial ConPTY size matches native viewport; redundant resizes avoided; bounded batched keyboard queue; shortcut suppression cleared across focus changes | Retained regressions cover background-tab corruption and rapid long commands. Full theme/language/menu regression must finish before release. |
 | Advanced native appearance | Selection foreground and cursor text colors retain old values but remain disabled | Not implemented. Extend maintained upstream APIs, then validate actual effects; do not imitate them by rewriting output. |
 | Field/environment coverage | Real UIA/keyboard runner and isolated loopback SSH suites | Unrelated OS pickers, IME candidates, DPI/GPU matrix and actual WSL Linux sessions remain unverified on this machine. Do not label these passed. |
 
-Before publishing: pass all required suites on the final extracted archive, update both languages and local installation/shortcut, publish only to MyTermWindows, then remove superseded releases/tags. Keep failures and coverage gaps explicit. Follow [actual UI regression requirements](UI-REGRESSION.en.md).
+Before publishing: pass all required suites on the final extracted archive, update both languages and local installation/shortcut, publish only to MyTermWindows, retain all existing releases/tags unless the user explicitly requests deletion. Keep failures and coverage gaps explicit. Follow [actual UI regression requirements](UI-REGRESSION.en.md).
 
 trzsz acceptance now includes actual native-terminal upload/download pickers, binary hashes and cancellation over direct and three-hop loopback SSH. The terminal context menu explains the required remote trz/tsz installation; Windows rz/sz remains unsupported.
 

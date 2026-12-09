@@ -1,0 +1,41 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using Microsoft.Win32;
+
+namespace MyTerm.Windows;
+
+internal sealed class CodexConversationWindow : Window
+{
+    private readonly Guid server;private readonly string serverName;
+    private readonly Func<HashSet<string>> opened;private readonly Func<CodexConversation,Task<bool>> launch;private readonly Action<CodexConversation> renamed;
+    private readonly TextBox search=new(){Name="conversationSearch",MinHeight=31};
+    private readonly CheckBox all=new(){Content="显示所有 SSH 的对话",Margin=new Thickness(0,8,0,8)};
+    private readonly Dictionary<string,string> checks=[];
+    private readonly ListBox list=new(){Name="conversationList"};private readonly TextBlock status=new(){TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,8)};
+    private readonly CancellationTokenSource lifetime=new();private bool busy;
+    private readonly Button start;
+    public bool Started{get;private set;}
+    public CodexConversationWindow(Guid server,string serverName,Func<HashSet<string>> opened,Func<CodexConversation,Task<bool>> launch,Action<CodexConversation> renamed)
+    {
+        this.server=server;this.serverName=serverName;this.opened=opened;this.launch=launch;this.renamed=renamed;
+        Title=L10n.T("SSH Codex 对话");Width=820;Height=650;MinWidth=640;MinHeight=480;WindowStartupLocation=WindowStartupLocation.CenterOwner;
+        var root=new DockPanel{Margin=new Thickness(22)};Content=root;
+        var heading=new StackPanel();DockPanel.SetDock(heading,Dock.Top);root.Children.Add(heading);heading.Children.Add(new TextBlock{Text=serverName,FontSize=21});heading.Children.Add(new TextBlock{Text="选择已有对话继续排查，或创建独立的新对话。",Margin=new Thickness(0,8,0,10)});heading.Children.Add(search);heading.Children.Add(all);
+        var footer=new StackPanel();DockPanel.SetDock(footer,Dock.Bottom);root.Children.Add(footer);footer.Children.Add(status);var actions=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};footer.Children.Add(actions);
+        Button Action(Panel panel,string text,string name,Func<Task> action){var button=new Button{Content=text,Name=name,Margin=new Thickness(5,4,0,0)};panel.Children.Add(button);button.Click+=async(_,_)=>{if(busy)return;busy=true;button.IsEnabled=false;try{await action();}catch(CodexThreadException ex)when(list.SelectedItem is CodexConversation record&&ex.Missing(record.Id)){status.Text=L10n.T("未找到该 Codex 对话。可重试、移除记录或另建新对话，未替换原记录。");}catch(Exception ex){status.Text=CodexProxy.SafeDiagnostic(ex.Message);}finally{busy=false;if(IsVisible)button.IsEnabled=true;}};return button;}
+        var tools=new WrapPanel();DockPanel.SetDock(tools,Dock.Top);root.Children.Add(tools);
+        Action(tools,"新建对话","createConversation",Create);Action(tools,"重命名","renameConversation",Rename);Action(tools,"刷新检查","refreshConversations",RefreshChecks);Action(tools,"移除记录","removeConversation",Remove);Action(tools,"存储位置…","conversationStorage",Storage);
+        Action(actions,"关闭","closeConversations",()=>{Close();return Task.CompletedTask;});start=Action(actions,"继续所选对话","startConversation",Start);start.IsDefault=true;
+        var item=new FrameworkElementFactory(typeof(StackPanel));var title=new FrameworkElementFactory(typeof(TextBlock));title.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding("Title"));title.SetValue(TextBlock.FontWeightProperty,FontWeights.SemiBold);item.AppendChild(title);var checkText=new FrameworkElementFactory(typeof(TextBlock));checkText.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding("CheckStatus"));checkText.SetResourceReference(TextBlock.ForegroundProperty,"MutedBrush");checkText.SetValue(TextBlock.TextWrappingProperty,TextWrapping.Wrap);item.AppendChild(checkText);list.ItemTemplate=new DataTemplate{VisualTree=item};
+        root.Children.Add(list);search.TextChanged+=(_,_)=>Refresh();all.Checked+=(_,_)=>Refresh();all.Unchecked+=(_,_)=>Refresh();list.SelectionChanged+=(_,_)=>UpdateSelection();Closed+=(_,_)=>lifetime.Cancel();Loaded+=(_,_)=>Refresh();
+    }
+    private void Refresh(){var id=(list.SelectedItem as CodexConversation)?.Id;list.ItemsSource=CodexConversations.Load().Where(c=>(all.IsChecked==true||c.Servers.Contains(server))&&c.Title.Contains(search.Text,StringComparison.CurrentCultureIgnoreCase)).OrderByDescending(c=>c.LastOpened).Select(c=>c with{CheckStatus=L10n.T(checks.GetValueOrDefault(c.Id)??"尚未检查；可刷新对话")}).ToArray();list.SelectedItem=list.Items.OfType<CodexConversation>().FirstOrDefault(c=>c.Id==id);UpdateSelection();}
+    private void UpdateSelection(){start.IsEnabled=list.SelectedItem is CodexConversation c&&!opened().Contains(c.Id);if(list.SelectedItem is CodexConversation record){var previous=record.Servers.LastOrDefault();status.Text=(opened().Contains(record.Id)?L10n.T("该对话已在其他标签中打开。"):(previous!=Guid.Empty&&previous!=server?L10n.T("继续对话将更换 SSH 目标，旧输出属于之前的目标；不会重放旧命令。"):L10n.T("每次继续对话都会建立新的授权。")))+"\n"+record.Directory;}}
+    private async Task Create(){var dialog=new RenameTabWindow(CodexConversations.Unique(serverName),"新建 Codex 对话","对话名称"){Owner=this};if(dialog.ShowDialog()!=true)return;string title=CodexConversations.Unique(dialog.TabTitle);string directory=Path.Combine(CodexConversations.Root,Guid.NewGuid().ToString("N"));Directory.CreateDirectory(directory);using var client=await CodexThreadClient.Open(lifetime.Token);string id=await client.Create(directory,title,lifetime.Token);var record=new CodexConversation(id,title,directory,DateTimeOffset.MinValue,[]);CodexConversations.Upsert(record);all.IsChecked=true;search.Clear();Refresh();list.SelectedItem=list.Items.OfType<CodexConversation>().Single(c=>c.Id==id);status.Text=L10n.T("对话已创建，尚未启动。选择继续所选对话开始。");}
+    private async Task Rename(){if(list.SelectedItem is not CodexConversation record)return;var dialog=new RenameTabWindow(record.Title,"重命名 Codex 对话","对话名称"){Owner=this};if(dialog.ShowDialog()!=true)return;using var client=await CodexThreadClient.Open(lifetime.Token);await client.Read(record,lifetime.Token);await client.Rename(record.Id,dialog.TabTitle,lifetime.Token);var updated=record with{Title=CodexConversations.ValidTitle(dialog.TabTitle)};CodexConversations.Upsert(updated);renamed(updated);Refresh();}
+    private Task Remove(){if(list.SelectedItem is not CodexConversation record)return Task.CompletedTask;if(opened().Contains(record.Id))throw new IOException("请先关闭该对话的 Codex 标签。");if(AppDialog.Show(this,"仅移除 MyTerm 对话记录，保留 Codex 历史和工作文件。继续？","移除对话记录",MessageBoxButton.OKCancel,MessageBoxImage.Question)!=MessageBoxResult.OK)return Task.CompletedTask;CodexConversations.Save(CodexConversations.Load().Where(c=>c.Id!=record.Id));Refresh();return Task.CompletedTask;}
+    private Task Storage(){var picker=new OpenFolderDialog{Title=L10n.T("新对话存储位置")};if(picker.ShowDialog(this)==true){SettingsStore.Save(SettingsStore.Current with{CodexConversationRoot=picker.FolderName});status.Text=L10n.T("存储位置已保存，仅影响新建对话；已有文件不移动。");}return Task.CompletedTask;}
+    private async Task RefreshChecks(){using var timeout=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);timeout.CancelAfter(TimeSpan.FromSeconds(30));using var client=await CodexThreadClient.Open(timeout.Token);int available=0,missing=0,unknown=0;foreach(var record in list.Items.OfType<CodexConversation>().ToArray()){try{var title=await client.Read(record,timeout.Token);if(!string.IsNullOrEmpty(title)&&title!=record.Title){var updated=record with{Title=CodexConversations.ValidTitle(title)};CodexConversations.Upsert(updated);renamed(updated);}checks[record.Id]="可恢复（元数据检查通过）";available++;}catch(CodexThreadException ex)when(ex.Missing(record.Id)){checks[record.Id]="未找到对话；可重试或移除记录";missing++;}catch(OperationCanceledException){checks[record.Id]="暂时无法验证；请检查 CLI、代理和权限后重试";unknown++;break;}catch(IOException){checks[record.Id]="暂时无法验证；请检查 CLI、代理和权限后重试";unknown++;}}Refresh();status.Text=L10n.T("对话检查完成：")+$"{available} / {missing} / {unknown} "+L10n.T("可恢复 / 未找到 / 未验证；未移除任何记录。");}
+    private async Task Start(){if(list.SelectedItem is not CodexConversation record)return;if(opened().Contains(record.Id))throw new IOException("该对话已在其他标签中打开。");using(var client=await CodexThreadClient.Open(lifetime.Token))await client.Read(record,lifetime.Token);if(await launch(record)){Started=true;Close();}}
+}

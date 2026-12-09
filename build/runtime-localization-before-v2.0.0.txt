@@ -1,0 +1,7 @@
+Runtime English label/layout regression, isolated real input / 英文动态文字与布局回归
+A captured physical press missed after a runtime caption changed layout: pointer 973,665; button origin after translation 976,650; relative pointer X=-3.3167. Button was loaded/enabled, captured the mouse and LeftButton=Pressed, but IsPressed=false. Passive low-level provenance showed only injected events carrying our own marker during this reproduction.
+The password reveal/hide action assigned a Chinese caption; the periodic translator later replaced it with the longer English caption, moving adjacent Refresh while the pointer was being pressed. Increasing dwell did not fix it.
+Correction: translate loaded UI text immediately on dependency-property changes, translate a window logical tree before initial input, and detach observers when controls unload. Remove the periodic full-window translation timer. Preserve user-text exclusions and data bindings. Retain original real manager clicks and require actual refreshed ItemsSource.
+独占桌面仍复现：按下位置已落到延迟翻译后按钮边界外；来源观察仅有测试自身注入。改为属性变化时立即翻译、初次 Loaded 翻译逻辑子树、Unloaded 注销观察，移除定时遍历。原始真实点击及实际刷新效果断言保留。
+A separate earlier run contained unrelated desktop input; it is not acceptance evidence and its raw key events are not published. Test key logs now omit actual key names.
+另一次运行存在外部桌面输入，不能作为验收材料；不发布其原始按键记录，后续测试日志不再记录具体按键名称。

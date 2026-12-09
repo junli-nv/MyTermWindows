@@ -5,6 +5,7 @@
 - Never put passwords, private keys, real connection inventories or private diagnostic output into source, scripts, command arguments, environment variables or release evidence.
 - Preserve Chinese and English documentation and localization together.
 - After application changes, validate the portable build, update the local installation and retain the stable desktop shortcut. Publish only to MyTermWindows when authorized. This Windows project evolves independently; do not inspect or synchronize other platform repositories without an explicit request.
+- Keep existing GitHub releases and tags when publishing new versions. Delete them only after a new, explicit user request to delete; publication alone never authorizes cleanup.
 
 ## 中文
 
@@ -13,6 +14,7 @@
 - 不将密码、私钥、真实连接清单或私人诊断写入源码、脚本、命令参数、环境变量或发行验证材料。
 - 中英文文档与界面资源同步维护。
 - 应用修改验证后更新本机安装和固定快捷方式；只向已授权的 Windows 仓库发布。Windows 独立发展，未明确要求不得检查或同步其他平台仓库。
+- 发布新版本须保留已有 GitHub Release 和标签；只有用户再次明确要求删除时才可删除，发布本身不构成清理授权。
 
 - SSH multi-level jumping is mandatory. A passed config/probe is insufficient: reproduce the failure and validate published trzsz + ConPTY + helper terminal input/output over single/multi-hop routes. Follow the mandatory acceptance sections in docs/DEVELOPMENT.en.md and docs/DEVELOPMENT.zh-CN.md; do not declare unresolved failures complete.
 - SSH 多级跳转为必需功能；配置/探测通过不能作为完成依据。须复现问题，并按中英文开发手册的强制验收章节验证正式终端路径、输入输出与多级链路；故障未解决不得宣布完成。

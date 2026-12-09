@@ -21,4 +21,4 @@
 
 强制七套回归另含 `--mouse-ui-test` 和 `--tmux-ui-test`（保留完整交互 smoke 参数）。用 `build/prepare-tmux-fixture.ps1` 准备隔离工具，各自报告保留准确剪贴板/接收字节、鼠标四种主题/语言、真实 tmux 滚动/光标变化及有边框窗格的 Shift 选择。所有套件串行，同一程序目录下不可并发运行核心/测试工具用例。
 
-tmux 套件须串行跑本地及正式流过滤路径，并取得 `PASS local and production-filter tmux matrix complete`。发行 SSH 验收还须传入 `--linux-tmux-profile <私有测试配置.json>`，使用本次明确授权的专用 Linux 节点和临时公钥；三级本机跳板仍用 Windows 自带 sshd。不得提交该外部配置或原始诊断；Linux 直连及三级跳转的完整逐行报告均为必需材料。
+tmux 套件须串行跑本地及正式流过滤路径，并取得 `PASS local and production-filter tmux matrix complete`。本次明确授权专用 Linux 节点时，传入 `--linux-tmux-profile <私有测试配置.json>` 并使用临时公钥；三级本机跳板仍用 Windows 自带 sshd。不得复用此前真实主机授权或提交外部配置/原始诊断。声明 Linux 专项验收通过须同时有直连及三级跳转逐行报告；未获本次授权时须列为未验证环境。

@@ -51,8 +51,8 @@ internal static class SshFeatureChecks
         var configuration=association.Arguments(Path.GetTempPath()).Single(value=>value.StartsWith("mcp_servers.myterm=",StringComparison.Ordinal));
         check(configuration.Contains("env_vars=[\"MYTERM_CODEX_PIPE\",\"MYTERM_CODEX_TOKEN\"]")&&!configuration.Contains(association.Token)&&!configuration.Contains(association.PipeName),"Codex explicitly forwards MCP capability variables without embedding secret values in arguments");
         var listed=await Call("list_sessions",new{});check(listed.Error==null&&JsonSerializer.Serialize(listed.Value).Contains(target.Id.ToString()),"MCP lists only its explicit SSH binding");
-        var output=await Call("read_output",new{session_id=target.Id});var text=JsonSerializer.Serialize(output.Value);check(output.Error==null&&text.Contains("NEW_OUTPUT")&&!text.Contains("EARLIER_PRIVATE_HISTORY"),"MCP initial cursor excludes unconsented SSH history");
-        check((await Call("capture_history",new{session_id=target.Id})).Error!=null,"MCP history capture requires explicit history consent");
+        var output=await Call("read_output",new{session_id=target.Id});var text=JsonSerializer.Serialize(output.Value);check(output.Error==null&&text.Contains("NEW_OUTPUT")&&!text.Contains("EARLIER_PRIVATE_HISTORY"),"MCP initial cursor skips earlier SSH history by default");
+        check((await Call("capture_history",new{session_id=target.Id})).Error==null,"MCP explicit history request remains available after startup skipped history");
         check((await Call("read_output",new{session_id=Guid.NewGuid()})).Error!=null,"MCP rejects other SSH session IDs");
         check((await Call("execute_command",new{session_id=target.Id,command="echo should-not-run",reason="test"})).Error!=null,"read-only MCP binding cannot execute SSH commands");
         association.Dispose();check(association.Revoked,"revocation closes MCP association capability");

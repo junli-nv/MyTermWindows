@@ -2,6 +2,7 @@ namespace MyTerm.Windows;
 
 public sealed record CodexExecutionPreferences
 {
+    public bool AlwaysAllow{get;init;}
     public int Minutes{get;init;}=60;
     public int Commands{get;init;}=300;
     public int CommandBytes{get;init;}=4096;

@@ -30,6 +30,7 @@ public static class CoreChecks
             ProfileChecks.Run(Check);
             CodexChecks.Run(Check);
             SshFeatureChecks.Run(Check);
+            CodexMetadataChecks.Run(Check).GetAwaiter().GetResult();
             SshKeyPermissionChecks.Run(Check);
             SshConfigChecks.Run(Check);
             SettingsChecks.Run(Check);

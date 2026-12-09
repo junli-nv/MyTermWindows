@@ -38,3 +38,7 @@ build/*.stdout.txt
 build/*.stderr.txt
 build/portable-dependencies-v*.json
 build/openssh-signatures-v*.json
+
+# Local read-only comparison/schema caches are not project source.
+build/codex-macos-audit/
+build/codex-cli-schema-*/

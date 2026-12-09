@@ -8,6 +8,7 @@ public static class Program
     [STAThread] public static int Main(string[] args)
     {
         if(string.Equals(Path.GetFileNameWithoutExtension(Environment.ProcessPath),"MyTerm.Askpass",StringComparison.OrdinalIgnoreCase))return args.FirstOrDefault() switch{"--ssh-proxy"=>SshProxy.Run(args[1..]),"--ssh-jump"=>SshJumpProxy.Run(args[1..]),_=>SshAskpass.Run(args)};
+        if(CodexProtocolFixture.IsActive)return CodexProtocolFixture.Run(args);
         if(args.Length==1&&args[0]=="--myterm-mcp")return CodexMcp.Run();
         if(args.Length==2&&args[0]=="--input-fixture")return InputFixture.Run(int.Parse(args[1]));
         if(args.Length==2&&args[0]=="--keyboard-fixture")return InputFixture.RunKeyboard(args[1]);

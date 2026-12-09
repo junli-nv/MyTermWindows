@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.ComponentModel;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
@@ -14,7 +15,7 @@ public enum InterfaceLanguage { System, Chinese, English }
 
 internal static class L10n
 {
-    private sealed class State{public Dictionary<DependencyProperty,(string Source,string Rendered)> Text=[];public string[]? Items;public string[]? RenderedItems;public string? Template,Formatted;public object[]? Arguments;}
+    private sealed class State{public Dictionary<DependencyProperty,(string Source,string Rendered)> Text=[];public string[]? Items;public string[]? RenderedItems;public string? Template,Formatted;public object[]? Arguments;public bool Updating,Walking;public EventHandler? Layout;public RoutedEventHandler? Unload;public List<(DependencyPropertyDescriptor Property,EventHandler Handler)>? Watchers;}
     private static readonly ConditionalWeakTable<DependencyObject,State> states=new();
     private static readonly ConditionalWeakTable<DependencyObject,object> exclusions=new();
     private static readonly Dictionary<string,string> english=Load();
@@ -22,7 +23,6 @@ internal static class L10n
     private static readonly string[] prefixes=english.Keys.Where(key=>key.Length>=8||key.EndsWith('：')||key.EndsWith('“')).OrderByDescending(key=>key.Length).ToArray();
     private static readonly string[] suffixes=english.Keys.Where(key=>key.StartsWith(' ')||key.StartsWith('”')).OrderByDescending(key=>key.Length).ToArray();
     private static readonly string systemLanguage=CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
-    private static DispatcherTimer? timer;
     private static bool? previousLanguage;
     private static bool refreshItems;
     public static bool English=>SettingsStore.Current.Language==InterfaceLanguage.English||SettingsStore.Current.Language==InterfaceLanguage.System&&systemLanguage!="zh";
@@ -45,13 +45,50 @@ internal static class L10n
         EventManager.RegisterClassHandler(typeof(FrameworkElement),FrameworkElement.LoadedEvent,new RoutedEventHandler((sender,_)=>{
             if(sender is not DependencyObject element)return;
             Apply(element);
+            Observe(element);
             // Translate logical descendants before the first input can reach a
             // newly shown window. Waiting for the periodic refresh can replace
             // a string ItemsSource in the middle of a real mouse press.
             if(element is Window)Visit(element);
         }),true);
+        EventManager.RegisterClassHandler(typeof(FrameworkElement),FrameworkElement.UnloadedEvent,new RoutedEventHandler((sender,_)=>{
+            if(sender is not DependencyObject element)return;
+            if(element is Window)Visit(element,detach:true);else Unobserve(element);
+        }),true);
         SettingsStore.Changed+=Refresh;
-        timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(400)};timer.Tick+=(_,_)=>Refresh();timer.Start();Refresh();
+        Refresh();
+    }
+    private static void Observe(DependencyObject element)
+    {
+        if(element is not FrameworkElement framework||exclusions.TryGetValue(element,out _))return;
+        var state=states.GetValue(element,_=>new());if(state.Watchers!=null)return;state.Watchers=[];
+        state.Unload=(_,_)=>Unobserve(element);framework.Unloaded+=state.Unload;
+        if(element is Window window){
+            state.Layout=(_,_)=>{if(state.Walking||!window.IsLoaded)return;state.Walking=true;try{Visit(window);}finally{state.Walking=false;}};
+            window.LayoutUpdated+=state.Layout;
+        }
+        var properties=new List<DependencyProperty>{FrameworkElement.ToolTipProperty,FrameworkElement.TagProperty};
+        if(element is Window)properties.Add(Window.TitleProperty);
+        if(element is TextBlock)properties.Add(TextBlock.TextProperty);
+        if(element is ContentControl)properties.Add(ContentControl.ContentProperty);
+        if(element is HeaderedItemsControl)properties.Add(HeaderedItemsControl.HeaderProperty);
+        if(element is HeaderedContentControl)properties.Add(HeaderedContentControl.HeaderProperty);
+        if(element is ItemsControl)properties.Add(ItemsControl.ItemsSourceProperty);
+        foreach(var property in properties){
+            var descriptor=DependencyPropertyDescriptor.FromProperty(property,element.GetType());
+            if(descriptor==null)continue;
+            EventHandler changed=(_,_)=>{if(state.Updating)return;state.Updating=true;try{Apply(element);}finally{state.Updating=false;}};
+            descriptor.AddValueChanged(element,changed);state.Watchers.Add((descriptor,changed));
+        }
+    }
+    private static void Unobserve(DependencyObject element)
+    {
+        if(!states.TryGetValue(element,out var state))return;
+        if(element is FrameworkElement framework&&state.Unload!=null){framework.Unloaded-=state.Unload;state.Unload=null;}
+        if(element is Window window&&state.Layout!=null){window.LayoutUpdated-=state.Layout;state.Layout=null;}
+        if(state.Watchers==null)return;
+        foreach(var watch in state.Watchers)watch.Property.RemoveValueChanged(element,watch.Handler);
+        state.Watchers=null;
     }
     public static void Refresh()
     {
@@ -60,14 +97,15 @@ internal static class L10n
         foreach(Window window in Application.Current.Windows){if(window.IsLoaded){Apply(window);Visit(window);}}
         refreshItems=false;
     }
-    private static void Visit(DependencyObject parent,HashSet<DependencyObject>? visited=null)
+    private static void Visit(DependencyObject parent,HashSet<DependencyObject>? visited=null,bool detach=false)
     {
         visited??=[];if(!visited.Add(parent))return;
-        if(parent is Visual||parent is System.Windows.Media.Media3D.Visual3D){int count=VisualTreeHelper.GetChildrenCount(parent);for(int i=0;i<count;i++){var child=VisualTreeHelper.GetChild(parent,i);Apply(child);Visit(child,visited);}}
+        if(detach)Unobserve(parent);else Observe(parent);
+        if(parent is Visual||parent is System.Windows.Media.Media3D.Visual3D){int count=VisualTreeHelper.GetChildrenCount(parent);for(int i=0;i<count;i++){var child=VisualTreeHelper.GetChild(parent,i);if(!detach)Apply(child);Visit(child,visited,detach);}}
         // Collapsed toolbars and unopened menu items may not have visual children
         // yet. Their logical controls still need the current language.
-        foreach(var child in LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>().ToArray())if(!visited.Contains(child)){Apply(child);Visit(child,visited);}
-        if(parent is FrameworkElement element&&element.ContextMenu is{} context&&!visited.Contains(context)){Apply(context);Visit(context,visited);}
+        foreach(var child in LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>().ToArray())if(!visited.Contains(child)){if(!detach)Apply(child);Visit(child,visited,detach);}
+        if(parent is FrameworkElement element&&element.ContextMenu is{} context&&!visited.Contains(context)){if(!detach)Apply(context);Visit(context,visited,detach);}
     }
     private static void Property(DependencyObject control,DependencyProperty property)
     {

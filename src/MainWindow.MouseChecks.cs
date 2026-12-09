@@ -9,7 +9,7 @@ public sealed partial class MainWindow
     {
         string report=Path.Combine(AppContext.BaseDirectory,"mouse-result.txt");File.WriteAllText(report,"Real pointer, selection and receiver bytes regression\n");
         var original=SettingsStore.Current;var pane=Current!.Pane;string root=Path.Combine(AppContext.BaseDirectory,"mouse-fixture-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);string record=Path.Combine(root,"input.bin");var host=InputFixture.ConsoleHost();bool started=false;int generation=0;
-        void Verify(bool ok,string message){File.AppendAllText(report,(ok?"PASS ":"FAIL ")+message+"\n");check(ok,message);}
+        void Verify(bool ok,string message){if(!ok)PointerOriginTrace.Current?.Dump();File.AppendAllText(report,(ok?"PASS ":"FAIL ")+message+"\n");check(ok,message);}
         async Task Wait(Func<Task<bool>> condition,string message){for(int n=0;n<150;n++){if(await condition()){Verify(true,message);return;}await Task.Delay(50);}Verify(false,message);}
         byte[] Read(){if(!File.Exists(record))return [];using var stream=new FileStream(record,FileMode.Open,FileAccess.Read,FileShare.ReadWrite);var bytes=new byte[stream.Length];stream.ReadExactly(bytes);return bytes;}
         async Task Expect(string expected,Func<Task> action,string message){int before=Read().Length;await action();byte[] want=Encoding.UTF8.GetBytes(expected);for(int n=0;n<100&&Read().Length<before+want.Length;n++)await Task.Delay(30);await Task.Delay(200);byte[] actual=Read()[before..];if(!actual.SequenceEqual(want))File.AppendAllText(report,"BYTES expected="+Convert.ToHexString(want)+" actual="+Convert.ToHexString(actual)+"\n");Verify(actual.SequenceEqual(want),message);}

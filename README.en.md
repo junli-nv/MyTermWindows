@@ -1,4 +1,4 @@
-# MyTerm Windows 1.2.10 user guide
+# MyTerm Windows 2.0.0 user guide
 
 [简体中文](README.zh-CN.md) · [Developer guide](docs/DEVELOPMENT.en.md) · [Backlog](docs/BACKLOG.en.md)
 
@@ -66,15 +66,13 @@ SFTP directory navigation retains the previous complete listing while awaiting a
 
 ## Codex
 
-Open **Configuration → Codex → Access and Configuration**, or the toolbar entry. Codex runs as the native CLI without a separate chat sidebar.
+Open **Configuration → Codex → Access and configuration**. Configure CLI, login and a dedicated HTTP/SOCKS5 proxy; login checks and conversation metadata operations use the same private proxy. Starting a task checks login and continues it after device login when needed. Local work uses native Codex with workspace-write / on-request.
 
-Choose the CLI, sign-in/status checks and inherited or dedicated HTTP/SOCKS5 proxies. Dedicated proxies affect only Codex launched by MyTerm, independently of SSH. SOCKS5 uses an authenticated loopback HTTP CONNECT bridge without changing system-wide proxy settings.
+For SSH, select a running target and then create or continue a conversation. Search and filter by saved SSH identity, rename records or change the storage location for future conversations. A record removal preserves Codex history and files. Conversations cannot open twice concurrently; switching targets shows a warning and creates fresh authorization. The terminal banner identifies the current SSH target.
 
-SSH access explicitly selects one running SSH tab and grants history reading and command execution separately. MCP exposes only that session, with no password/private-key API. Every command requires confirmation. Independent command channels do not share the interactive shell's directory, environment or tmux state. Closing either associated tab or revoking access ends authorization. Local cancellation cannot guarantee stopping detached remote processes.
+The fixed execution bar provides **Allow once / Always allow / Reject**, mode switching, quota/expiry, current-command cancellation and execution settings. Always allow is limited to the current association’s duration and budget. Defaults are 60 minutes / 300 commands, 4096 bytes, 60 seconds and 1 MiB output. Renewal applies limits, resets usage and cancels old work locally. Incomplete or unread output blocks further operations until it is read or authorization is explicitly renewed. Independent Windows OpenSSH channels may authenticate again; they do not share the original connection, cwd or tmux state.
 
-**Configuration → Codex → Execution Grants** edits live duration, command allowance, command size, timeout and output limits. The fixed bottom row contains only Renew and reset used commands, plus Done; defaults reuse the same action as Save defaults for new connections. Renewal applies the edited limits, clears consumed commands and restarts expiry. The initial connection page has no global stop or continue-authorization buttons. New jobs are rechecked after pending approval. Defaults are 60 minutes, 300 commands, 4096 bytes, 60 seconds and 1 MiB. The complete legacy default combination migrates once; customized limits and explicitly saved values are preserved. Existing associations change only when renewed.
-
-Local work selects a project and starts/resumes native Codex using `workspace-write` and `on-request`. Terminal children receive `TERM=xterm-256color` and `COLORTERM=truecolor`; xterm here names terminal capabilities, not a web-rendering dependency.
+Codex can upload/download files and recursive directories using MyTerm SFTP tools, including validated resume. Every transfer requires separate confirmation even in command Always allow mode. MCP interface health and optional external registration are available in configuration; external clients cannot borrow internal execution grants. See the [complete Codex guide](docs/CODEX.en.md) for scope, limits and cancellation semantics.
 
 ## Logs, data and shortcuts
 

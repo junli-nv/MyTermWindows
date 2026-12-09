@@ -1,0 +1,6 @@
+Controlled real-input reproduction; original native binary; expected exit=1.
+Real isolated tmux selection and copy regression
+PASS actual isolated tmux process renders synthetic records
+PASS real tmux status clock renders before copy-mode navigation
+DELAYED SELECTION actual=REC_0098
+FAIL real double-click remains a full logical line after controlled UI scheduling delay

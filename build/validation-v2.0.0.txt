@@ -1,0 +1,49 @@
+Recorded / 记录时间: 2026-12-09T14:51:54.710394+08:00
+MyTerm Windows 2.0.0 final extracted acceptance / 最终解压包验收
+Accepted candidate: 6. Earlier candidates and externally interrupted runs are retained separately, not used as passing evidence.
+最终候选为第 6 份；此前失败候选及外部输入中断记录另存，不作为通过材料。
+Portable ZIP SHA256: fde37208a358898f70f6ec7b7b46f817fcd79957103f6872276533c7356cb01d
+Portable ZIP bytes: 73148532
+Native API: 2; upstream revision 9ae724aa5b080aafbeea2bbf88db630b182cc802.
+Native control SHA256: 6abfa572265ce392c80723e652b810663ab16d940345811727d179cb9b4aa455
+Native UIA probe SHA256: 8967c2dcca4fe62dd5e4a4d4f5f84658452d58fd282aa2d7fc24962fe7576c90
+Microsoft native control rebuilt for input-event timestamp double-click timing; parser and text layout remain upstream.
+原生控件重编译以修复双击事件计时，VT 解析和文字排版仍使用微软实现。
+
+All seven suites ran serially against dist/Verified MyTerm 2.0.0/MyTermWindows, with successful exit=0:
+七项均在同一最终解压目录串行执行，退出码均为 0：
+Core; Smoke; UI; Performance; Mouse; Tmux; SSH.
+Actual visible-window UI Automation and SendInput were used on an unlocked desktop. No screenshots, pixel acceptance or direct input-handler invocation.
+在解锁桌面用可见窗口 UI Automation 和真实 SendInput 验收，不使用截图、像素验收或直接调用输入处理函数。
+
+Tab close: reproduce original destroy-first failure (next-show index 8, old-destroy index 4). Fixed build passes all four theme/language handoffs, exact surviving viewport and subsequent real keyboard input.
+关标签：原始先销毁顺序已复现失败；修复后四种主题语言均验证接替顺序、存活终端内容及后续真实输入。
+Runtime English localization: reproduce delayed caption layout moving Refresh outside the pressed pointer. Synchronous dependency-property updates, logical-tree discovery and per-element unload cleanup replace periodic translation. Original physical management refresh asserts actual refreshed ItemsSource.
+英文动态翻译：已复现延迟标题改变布局导致点击丢失；改为同步属性观察、逻辑树发现和元素卸载清理，保留原物理刷新及真实数据源更新断言。
+Double-click: controlled real SendInput, UI paused for 800 ms after first button-up, reproduces original native word-only result. GetMessageTime with rollover-safe intervals fixes it. Both full tmux routes require exact independent logical record in native selection and clipboard under the same delay.
+双击：真实输入配合第一次松开后的 800 毫秒界面停顿复现只选中单词；改为消息事件时间及回绕安全计算，两条完整 tmux 链路均核对相同负载下的完整选区和剪贴板。
+External input interruption: passive provenance confirmed repeated non-test mouse events resetting cursor to the same coordinates; those runs were rejected. RDP disconnection later removed the input desktop; no acceptance was claimed. Final GUI acceptance ran after VNC restored the unlocked desktop, including the smaller 1280x800 viewport. Isolated tmux windows are centered to keep target rows onscreen.
+外部输入中断：被动记录确认非测试鼠标事件反复重设固定坐标，相应运行作废；RDP 断开后桌面不可交互也未计通过。最终验收在 VNC 恢复解锁桌面后执行，覆盖 1280x800；隔离 tmux 窗口居中防止测试目标越界。
+
+SSH: isolated Windows built-in sshd, synthetic credentials only. Bundled Microsoft OpenSSH/ConPTY/helper/trzsz actual input/output and single/multi-hop routes, three-hop keyboard matrix, SFTP/SCP upload/download SHA256, dragged files/recursive Unicode folders and active transfer cancellation passed.
+SSH：仅本机 Windows 自带 sshd 和合成凭据；随包 OpenSSH/ConPTY/helper/trzsz 正式输入输出、单/多跳、三跳键盘、SFTP/SCP 文件哈希、文件与 Unicode 目录拖放及传输取消均通过。
+Codex: per-command/Always Allow switching, inline grants/renewal/rejection/cancellation, ordered output/incomplete gates, shared-target queue with separate budgets, bounded expiry, recursive file transfer, hash-validated partial resume and conflict refusal passed. File access requires independent confirmation.
+Codex：逐次/始终允许切换、固定授权栏/续期/拒绝/取消、输出顺序与不完整结果限制、同目标排队及独立额度、到期约束、递归传输/哈希续传/冲突拒绝均通过，文件操作单独确认。
+All four theme/language Codex GUI workflows: login continuation, create/rename/check/resume/search, safe removal, native folder picker, per-tab revocation, actual helper MCP health, external registration readback and populated diagnostic export passed.
+四种主题语言 Codex 工作流：登录后续办、新建/改名/检查/继续/搜索、安全移除、原生目录选择、本标签撤权、真实 helper 接口检查、外部注册读回及带健康状态的诊断导出均通过。
+Metadata/login/model behavior uses the isolated synthetic CLI fixture; installed Codex CLI 0.174.0 was checked offline through help and generated protocol schemas. No real-account authentication or model turn was claimed.
+元数据/登录/模型流程使用隔离合成 CLI；本机 Codex 0.174.0 另做帮助和离线协议核对，未声称真实账号或模型轮次验收。
+Windows OpenSSH has no ControlMaster reuse; execution channels remain independent and may reauthenticate.
+Windows OpenSSH 无 ControlMaster 复用，执行通道独立，可能再次认证。
+
+tmux: local Cygwin process and production transfer-filter route, all visible physical rows compared independently, rapid navigation, normal/high-resolution Ctrl wheel without zoom, mouse off/on, focus, detach/reattach, entire ordinary history, exact clipboard and split panes passed. No diagnostic text injected while navigating history.
+tmux：本地 Cygwin 与正式传输过滤链路、全部可见物理行独立核对、快速导航、普通/高精度 Ctrl 滚轮不缩放、鼠标开关、焦点、分离重连、普通历史全文、精确剪贴板及分屏均通过，历史导航不插入诊断文字。
+Performance: 20 sessions, app private 199.65 MiB and process-tree private 336.87 MiB at the first 20-tab sample; short idle sample 6.76% of one core. These are measurements, not memory/CPU caps. Closing 19 tabs leaves one native terminal; owned children do not survive application exit.
+性能：20 标签首份采样应用私有内存 199.65 MiB、进程树 336.87 MiB，短时空闲采样单核 6.76%；这些是测量值而非上限。关闭 19 标签剩一个原生终端，退出无残留自有子进程。
+
+Scope limits: no fresh Linux-node authorization, so no dedicated Linux-node run; no clean Windows VM, GPU/DPI/IME/hardware matrix or real Codex account/model acceptance. Synthetic testing does not establish those cases.
+范围限制：本次没有新的 Linux 节点授权，未连接专用 Linux；未验收干净 Windows 虚拟机、GPU/DPI/输入法/硬件矩阵及真实 Codex 账号/模型，不用合成测试替代这些项目。
+Build warning NU1900: NuGet vulnerability metadata endpoint was unavailable; compilation succeeded using restored locked packages. This is not a successful vulnerability-feed audit.
+构建警告 NU1900：漏洞元数据源不可达，使用已还原锁定依赖编译成功；不声称漏洞源审计成功。
+Existing GitHub releases/tags must be retained. Publish Windows source and assets only to junli-nv/MyTermWindows.
+保留既有 GitHub Release 和标签，只向 junli-nv/MyTermWindows 发布 Windows 源码及资产。
