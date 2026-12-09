@@ -1,0 +1,40 @@
+Recorded / 记录时间: 2026-12-09T16:08:14.614166+08:00
+MyTerm Windows 2.0.1 final extracted acceptance / 最终解压包验收
+Portable ZIP SHA256: 5217263cf2c542fc159ad399e4d915124144fa73f43e62521fdfdd8550550639
+Portable ZIP bytes: 73152968
+Final extracted directory: dist/Verified MyTerm 2.0.1/MyTermWindows
+
+All seven suites ran serially on the same final extracted package and exited 0:
+Core; Smoke; UI; Performance; Mouse; Tmux; SSH.
+七项均在同一份最终解压包串行执行，退出码均为 0。
+Visible unlocked VNC desktop, Windows UI Automation and real keyboard/mouse input; no screenshots, pixel acceptance, offscreen rendering or direct handler calls establish acceptance.
+使用 VNC 解锁桌面、可见窗口 UI Automation 和真实键鼠；不以截图、像素、离屏渲染或直接处理函数调用作为验收。
+
+New footer acceptance: actual Codex CLI fixture and three-hop Windows sshd target in Dark/Chinese, Dark/English, Light/Chinese and Light/English. Verify native terminal bounds above the bottom bar, compact row <=42px, visible controls, actual native viewport rows gained/lost, and synthetic CLI echo from real keyboard after compact, expanded, hidden, restored, pending and collapsed states without clicking terminal again.
+底栏验收：真实 CLI 合成夹具和 Windows sshd 三跳目标，覆盖中英文及深浅色。核对终端位于底栏上方、紧凑行不超过 42px、真实可见控件及原生视口实际增减行数；每次紧凑/展开/隐藏/恢复/待审批/收起后不再点击终端，直接真实输入并核对 CLI 回显。
+Expand/Hide buttons, View menu restore, persisted expanded/hidden settings readback, pending command automatically revealing a hidden footer without changing the saved preference, return to Hidden after approval, explicit Expanded retention after file approval and collapse to compact all passed in four states.
+展开/隐藏按钮、视图菜单恢复、磁盘展开/隐藏偏好读回、隐藏时待批自动展开且不改偏好、审批后恢复隐藏、文件审批后保留明确选择的展开及再次收起均在四种组合通过。
+Real Allow Once/Always/Reject, mode switching, command details, renewal/reset, current-command cancellation and separate transfer approval passed. Disposing tabs revokes grants. Zero-height hiding keeps the association event subscription; hidden/inactive bars do not run the periodic display timer. Disposing removes settings/association subscriptions.
+真实单次/始终允许/拒绝、模式切换、命令详情、续期清零、取消当前命令及独立文件审批通过，关闭标签撤销授权。零高度隐藏保留接入事件监听；隐藏或非活动底栏不运行定时显示刷新；销毁时注销设置及接入事件。
+
+Early diagnostic interruption: RDP supplied non-test mouse movement resetting the pointer during physical renewal clicks. Low-level provenance captured the external event immediately after test button-down. These runs are not acceptance evidence. User switched to VNC; the focused four-state workflow and complete final seven-suite run then passed. First diagnostic also corrected a premature IsVisible-before-layout test assertion by waiting for the actual expanded size; no application result assertion was removed.
+早期诊断中断：RDP 的非测试鼠标移动在物理点击时重设光标，被动来源观察记录到测试按下后紧接的外部事件，这些运行不计通过。用户切回 VNC 后，专项四组流程及最终七项全部通过。首轮还修正了布局完成前仅凭 IsVisible 检查高度的测试时序，改为等待实际展开尺寸，未删除功能结果断言。
+
+Existing regression: window/tab close handoff, themes/languages/popups, native/WPF keyboard, settings and management, SFTP navigation/delete, inline jumps and scoped tab access passed. Loopback SSH uses Windows built-in sshd and synthetic credentials, never saved/customer hosts. Single/multi-hop production ConPTY/helper/trzsz input/output, three-hop SFTP/SCP SHA256, actual file/folder drag transfer, cancellation and resumed transfer hashes passed.
+既有回归：窗口/标签关闭接替、主题语言弹层、原生/WPF 按键、设置及管理、SFTP 导航删除、内嵌跳板及标签范围访问均通过。仅 Windows 自带 sshd 和合成凭据，未用保存的用户/客户主机；单/多跳正式 ConPTY/helper/trzsz 输入输出、三跳 SFTP/SCP 哈希、真实文件/目录拖放、取消及续传哈希均通过。
+Tmux: complete local and production-filter matrices, all visible physical rows independently compared, controlled delayed double-click exact selection and clipboard, rapid page/arrow navigation, Ctrl normal/precision wheel without zoom, mouse on/off, focus, detach/reattach, exact ordinary history and split panes passed.
+tmux：完整本地及正式过滤链路矩阵、全部可见物理行独立对照、受控延迟双击选区与剪贴板、快速翻页方向键、Ctrl 普通/高精度滚轮不缩放、鼠标开关、焦点、分离重连、普通历史全文及分屏均通过。
+Performance suite passed including 1/5/10/20 tabs, visible real input, native window cleanup and owned child-process exit. Refer to performance-result.json for actual measurements; these are not caps.
+性能验收覆盖 1/5/10/20 标签、真实输入、原生窗口清理及自有子进程退出；实际测量见 performance-result.json，不作为内存或 CPU 上限。
+
+Native control is unchanged from accepted 2.0.0: API2, revision 9ae724aa5b080aafbeea2bbf88db630b182cc802, SHA256 6abfa572265ce392c80723e652b810663ab16d940345811727d179cb9b4aa455.
+原生控件与已验收 2.0.0 相同，本次调整宿主底栏布局，不改变 VT/文字排版引擎。
+Bundled OpenSSH: all nine EXE/DLL Microsoft signatures checked Valid. Self-contained runtime and client import closure checked by the package script.
+随包 OpenSSH 九个 EXE/DLL 微软签名均为 Valid；运行库和客户端依赖闭包由打包脚本检查。
+
+Scope: synthetic Codex metadata/login/resume/model fixture; actual bundled MCP helper and actual loopback SSH execution/transfers. Real-account/model requests, fresh Linux-node runs, clean Windows VM, hardware/DPI/GPU/IME matrix and external IDE reload are not claimed. Existing offline CLI 0.174.0 schema evidence is retained as an earlier compatibility check, not a new account test. Windows OpenSSH still uses independent connections without ControlMaster reuse.
+范围：Codex 元数据/登录/恢复/模型采用合成夹具，MCP helper 和本机 SSH 执行传输为真实进程。未声称真实账号/模型、新授权 Linux 节点、干净 Windows 虚拟机、硬件/DPI/GPU/输入法矩阵或外部 IDE 重载验收；保留原有 CLI 0.174.0 离线协议证据，不冒充本次账号测试。Windows OpenSSH 仍用独立连接，无 ControlMaster 复用。
+Build warning NU1900: vulnerability metadata endpoint unavailable; build succeeded from restored locked dependencies, not a successful vulnerability-feed audit.
+构建警告 NU1900：漏洞元数据源不可达，已还原锁定依赖编译成功，不声称漏洞源审计成功。
+Publish only to junli-nv/MyTermWindows. Retain every existing release/tag.
+只向 junli-nv/MyTermWindows 发布，保留所有既有 Release 和标签。

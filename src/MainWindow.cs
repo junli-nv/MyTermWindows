@@ -63,6 +63,8 @@ public sealed partial class MainWindow : Window
         servers.MouseDoubleClick+=(_,e)=>{if(ItemsControl.ContainerFromElement(servers,e.OriginalSource as DependencyObject) is ListBoxItem)Connect();};
         servers.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Enter){Connect();e.Handled=true;}};
         servers.SelectionChanged+=(_,_)=>UpdateWorkspace();
+        toggleCodexBarMenu.Click+=(_,_)=>SettingsStore.Save(SettingsStore.Current with{CodexBarPresentation=toggleCodexBarMenu.IsChecked?CodexBarPresentation.Compact:CodexBarPresentation.Hidden});
+        toggleCodexBarMenu.AddHandler(MenuItem.ClickEvent,new RoutedEventHandler((_,_)=>Dispatcher.BeginInvoke(()=>Current?.Pane.FocusTerminal())),true);
         ApplyChromePreferences();SettingsStore.Changed+=ApplyChromePreferences;Closed+=(_,_)=>SettingsStore.Changed-=ApplyChromePreferences;
         tabs.SelectionChanged+=(_,e)=>{if(e.Source==tabs&&!movingTabs){ArrangePanes();UpdateWorkspace();Dispatcher.BeginInvoke(()=>Current?.Pane.FocusTerminal());}};
         PreviewKeyDown+=(_,e)=>{
@@ -84,7 +86,7 @@ public sealed partial class MainWindow : Window
         Loaded+=async(_,_)=>{if(smoke&&autoCheck){if(Environment.GetCommandLineArgs().Contains("--performance-test"))await CheckPerformance();else if(Environment.GetCommandLineArgs().Contains("--interactive-ui"))await InteractiveWalkthrough();else await Smoke();}};
     }
     private static MenuItem AddMenu(ContextMenu menu,string title,Action action){var item=new MenuItem{Header=title};item.Click+=(_,_)=>action();menu.Items.Add(item);return item;}
-    private void ApplyChromePreferences(){toggleToolbarMenu.IsChecked=SettingsStore.Current.ShowToolbar;commandToolbar.Visibility=SettingsStore.Current.ShowToolbar?Visibility.Visible:Visibility.Collapsed;}
+    private void ApplyChromePreferences(){toggleCodexBarMenu.IsChecked=SettingsStore.Current.CodexBarPresentation!=CodexBarPresentation.Hidden;toggleToolbarMenu.IsChecked=SettingsStore.Current.ShowToolbar;commandToolbar.Visibility=SettingsStore.Current.ShowToolbar?Visibility.Visible:Visibility.Collapsed;}
     private void ToggleSidebar(){bool visible=sidebar.Visibility==Visibility.Visible;sidebar.Visibility=visible?Visibility.Collapsed:Visibility.Visible;sideColumn.Width=new GridLength(visible?0:240);}
     private void SetStatus(string text){status.Text=text;status.ToolTip=text;}
     private void UpdateWorkspace()

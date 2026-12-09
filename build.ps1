@@ -11,7 +11,7 @@ $project=Join-Path $PSScriptRoot 'src\MyTerm.Windows.csproj'
 if($Publish){
  & (Join-Path $PSScriptRoot 'native\build.ps1')
  if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
- & $dotnet publish $project -c Release -r win-x64 --self-contained true --disable-build-servers -p:RestorePackagesWithLockFile=true -o (Join-Path $PSScriptRoot 'dist\MyTermWindows-v2.0.0')
+ & $dotnet publish $project -c Release -r win-x64 --self-contained true --disable-build-servers -p:RestorePackagesWithLockFile=true -o (Join-Path $PSScriptRoot 'dist\MyTermWindows-v2.0.1')
  if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
  Write-Output 'Published candidate. Validate/package/extract and accept it before running build/install-local.ps1 with the extracted directory.'
 }else{& $dotnet build $project -c Release --disable-build-servers;if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}}

@@ -1,4 +1,4 @@
-# Codex in MyTerm Windows 2.0.0
+# Codex in MyTerm Windows 2.0.1
 
 [简体中文](CODEX.zh-CN.md) · [User guide](../README.en.md)
 
@@ -20,13 +20,13 @@ MyTerm uses Codex's thread/start, thread/read and thread/name/set metadata opera
 
 Conversations have independent local working directories beneath MyTerm's CodexProjects/Conversations by default. Storage location changes the root for future conversations only. Renaming and switching SSH targets preserve the directory and Codex history. This is a local directory, not the remote shell cwd. Removing a record requires confirmation and preserves actual Codex history and work files; close its open tab first.
 
-A successful launch records the saved server ID, so reconnecting SSH does not lose the association. A conversation may be used sequentially on different targets, with a target-change warning, but cannot open in two MyTerm tabs at once. Earlier output belongs to the earlier target; old commands and job IDs are never replayed. The fixed SSH banner shows the actual current target and disconnection state.
+A successful launch records the saved server ID, so reconnecting SSH does not lose the association. A conversation may be used sequentially on different targets, with a target-change warning, but cannot open in two MyTerm tabs at once. Earlier output belongs to the earlier target; old commands and job IDs are never replayed. Expand the bottom authorization bar to see the current SSH target and disconnection state; its compact row also exposes the target in a tooltip.
 
 ## Execution and approvals
 
 Execution is enabled by default when starting SSH analysis; uncheck it for read-only access. Defaults are 60 minutes, 300 commands, 4096 UTF-8 command bytes, 60 seconds per command and 1 MiB retained output. Existing customized limits are preserved.
 
-The fixed execution bar shows remaining quota, expiry, approval mode, current status and execution settings. Choose **Allow once**, **Always allow**, or **Reject** for pending commands; details display the full target, reason and command. Always allow applies only to this association within its grant limits. Switch back to per-command approval at any time; it affects future submissions. The model cannot change approval mode itself. Saving a default affects future associations only.
+The bottom authorization bar defaults to one compact row with approval mode, remaining quota, expiry and current status. Expand it for the target, command summary, details and execution actions. Collapse it again or hide it completely; **View → Codex authorization bar** restores the compact row. The display preference is saved across tabs and application restarts. A pending command or file approval temporarily expands even a hidden bar without moving terminal focus, then restores the saved preference once handled. Hiding or collapsing does not cancel work, change grants or stop approval monitoring. The terminal regains the freed rows. Choose **Allow once**, **Always allow**, or **Reject** for pending commands; details display the full target, reason and command. Always allow applies only to this association within its grant limits. Switch back to per-command approval at any time; it affects future submissions. The model cannot change approval mode itself. Saving a default affects future associations only.
 
 Renew/reset applies the selected limits, resets usage and restarts expiry. It cancels old pending, queued and running work locally. Already detached remote processes may continue. Closing either linked SSH or Codex tab revokes access. Authorization is not restored across application restarts. Distinct Codex tabs have independent grants and quotas; operations for the same SSH target enter one shared queue.
 

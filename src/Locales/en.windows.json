@@ -633,5 +633,11 @@
   "传输已完成": "Transfer completed",
   "传输失败": "Transfer failed",
   "文件传输待确认": "File transfer awaiting approval",
-  "取消当前传输": "Cancel current transfer"
+  "取消当前传输": "Cancel current transfer",
+  "Codex 授权栏": "Codex authorization bar",
+  "隐藏授权栏；可从视图菜单重新打开": "Hide the authorization bar; reopen it from View",
+  "剩余额度 / 总额度 · 到期时间": "Remaining / total commands · expires at",
+  "待审批时保持展开，处理后恢复原显示方式": "Stays expanded for approval, then restores your display preference",
+  "展开": "Expand",
+  "收起": "Collapse"
 }

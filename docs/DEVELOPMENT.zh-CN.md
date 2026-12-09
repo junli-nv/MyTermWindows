@@ -11,13 +11,13 @@
 ./build/prepare-openssh-client.ps1
 ./build/build-transfer-bridge.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v2.0.0
-./build/package-v2.0.0.ps1 -Phase App
-Expand-Archive dist/MyTermWindows-v2.0.0-win-x64.zip "dist/Verified MyTerm 2.0.0"
-./build/validate-v2.0.0.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.0/MyTermWindows"
-./build/validate-v2.0.0.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.0/MyTermWindows" -Ssh
-./build/package-v2.0.0.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 2.0.0/MyTermWindows"
-./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 2.0.0/MyTermWindows"
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v2.0.1
+./build/package-v2.0.1.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v2.0.1-win-x64.zip "dist/Verified MyTerm 2.0.1"
+./build/validate-v2.0.1.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.1/MyTermWindows"
+./build/validate-v2.0.1.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.1/MyTermWindows" -Ssh
+./build/package-v2.0.1.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 2.0.1/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 2.0.1/MyTermWindows"
 ./run.ps1
 ```
 
@@ -93,8 +93,8 @@ MyTermWindows 是独立 Windows 项目。路线、配置/数据格式、发布�
 ## 发行顺序
 
 1. 执行 `build/check-native-boundary.ps1`、`build/check-docs.ps1` 与 `build/check-locales.ps1`，按锁文件恢复依赖，发布到干净的一次性目录。
-2. 执行 `build/validate-v2.0.0.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh` 运行本机隔离 SSH 集成；仅获得当次明确授权后，才可另外指定 `-LinuxFixtureProfile <私有测试配置.json>` 增加 Linux tmux 验收。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
-3. 使用 `build/package-v2.0.0.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
+2. 执行 `build/validate-v2.0.1.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh` 运行本机隔离 SSH 集成；仅获得当次明确授权后，才可另外指定 `-LinuxFixtureProfile <私有测试配置.json>` 增加 Linux tmux 验收。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
+3. 使用 `build/package-v2.0.1.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
 4. 用 `build/install-local.ps1 -SourceDirectory <解压程序目录>` 安装已验证的包，检查固定目录与快捷方式，再向 Windows 仓库发布匹配的源码、便携包、验证材料和 SHA256。
 
 `build.ps1 -Publish` 构建候选包，优先使用 `tools/dotnet/dotnet.exe`。最终解压包完成验收后，再执行 `build/install-local.ps1 -SourceDirectory <解压目录>` 更新本机；安装暂存文件并保留上一版，固定快捷方式指向 `dist/MyTermWindows/MyTerm.Windows.exe`。正在运行的 SSH 会话不会被自动结束；AppData 配置独立于程序更新。

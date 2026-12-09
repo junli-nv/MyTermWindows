@@ -9,6 +9,7 @@ public enum LocalShell { WindowsPowerShell, CommandPrompt, PowerShell7, Cygwin, 
 public enum TerminalCursor { Block, Bar, Underline }
 public enum RightClickAction { Menu, Paste, Enter }
 public enum ScrollModifier { Shift, Alt, Control, Off }
+public enum CodexBarPresentation { Compact, Expanded, Hidden }
 public enum CodexProxyMode { Inherited, Http, Socks5 }
 public sealed record AppSettings
 {
@@ -37,6 +38,7 @@ public sealed record AppSettings
     public int CodexProxyPort {get;init;}
     public string CodexProxyUsername {get;init;}="";
     public string CodexProxyPasswordProtected {get;init;}="";
+    public CodexBarPresentation CodexBarPresentation{get;init;}=CodexBarPresentation.Compact;
     public CodexExecutionPreferences CodexExecution{get;init;}=new();
     public int CodexHistoryLines{get;init;}=2000;
     public int CodexHistoryBytes{get;init;}=262144;
@@ -59,7 +61,7 @@ public sealed record AppSettings
     public bool TerminalIsDark(bool appDark)=>TerminalTheme switch{TerminalTheme.Dark=>true,TerminalTheme.Light=>false,_=>appDark};
     public void Validate()
     {
-        if(!Enum.IsDefined(Language)||!Enum.IsDefined(Theme)||!Enum.IsDefined(TerminalTheme)||!Enum.IsDefined(LocalShell)||!Enum.IsDefined(CursorStyle)||!Enum.IsDefined(RightClick)||!Enum.IsDefined(ScrollModifier))
+        if(!Enum.IsDefined(CodexBarPresentation)||!Enum.IsDefined(Language)||!Enum.IsDefined(Theme)||!Enum.IsDefined(TerminalTheme)||!Enum.IsDefined(LocalShell)||!Enum.IsDefined(CursorStyle)||!Enum.IsDefined(RightClick)||!Enum.IsDefined(ScrollModifier))
             throw new ArgumentException("设置包含不支持的选项。");
         if(string.IsNullOrWhiteSpace(FontFamily)||FontFamily.Length>100||FontFamily.Any(char.IsControl))
             throw new ArgumentException("请选择有效的终端字体。");
