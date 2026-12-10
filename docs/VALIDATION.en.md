@@ -1,4 +1,4 @@
-# Windows native release validation
+﻿# Windows native release validation
 
 [简体中文](VALIDATION.zh-CN.md) · [Interactive UI requirements](UI-REGRESSION.en.md)
 
@@ -24,6 +24,8 @@ The mandatory seven-suite runner additionally uses `--mouse-ui-test` and `--tmux
 The tmux suite now runs both local and production stream-filter paths serially and requires `PASS local and production-filter tmux matrix complete`. When a dedicated Linux node is explicitly authorized for this run, use `--linux-tmux-profile <private-fixture.json>` and its temporary key; the three loopback jump gates still use Windows built-in sshd. Never reuse old real-host authorization or commit the external specification/raw diagnostics. Linux-specific acceptance claims require both direct and three-hop full-row reports; without fresh authorization, report that environment as untested.
 
 ## Recorded baseline
+
+The 2.0.3 WSL startup fix was reproduced and validated on Windows 10 19045 with WSL 3.0.1 and Ubuntu 24.04 under WSL2. The extracted portable executable passed `--smoke-test --interactive-ui --uia-input --wsl-ui-test`: actual menu launch, default home, explicit distribution with a space-containing directory, Ctrl+T using WSL as the default shell, real typed command output and closing its own terminal clients, in Chinese/English and dark/light themes. The user also confirmed the updated installation works manually. This is specific WSL acceptance, not a claim that every WSL distribution or every other suite ran on that machine. Credentials and private host diagnostics are excluded from validation evidence.
 
 The 2.0.1 final extracted package passed all seven suites. Its [release validation archive](https://github.com/junli-nv/MyTermWindows/releases/download/windows-v2.0.1/MyTermWindows-v2.0.1-validation.zip) records the real four-state compact Codex footer workflow, native/WPF input, tab-close handoff, process-tree performance, mouse, local/production-filter tmux and isolated Windows SSH single/multi-hop transfers. Codex metadata/login uses a synthetic CLI; real-account/model requests are outside that evidence. Environment gaps remain listed above.
 

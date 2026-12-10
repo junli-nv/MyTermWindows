@@ -1,4 +1,4 @@
-# Native terminal architecture
+﻿# Native terminal architecture
 
 [简体中文](NATIVE-TERMINAL.zh-CN.md) · [Developer guide](DEVELOPMENT.en.md)
 

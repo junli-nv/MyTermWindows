@@ -11,19 +11,23 @@ Use Windows x64 and .NET SDK 10. Run `build/prepare-openssh-client.ps1` for the 
 ./build/prepare-openssh-client.ps1
 ./build/build-transfer-bridge.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v2.0.2
-./build/package-v2.0.2.ps1 -Phase App
-Expand-Archive dist/MyTermWindows-v2.0.2-win-x64.zip "dist/Verified MyTerm 2.0.2"
-./build/validate-v2.0.2.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.2/MyTermWindows"
-./build/validate-v2.0.2.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.2/MyTermWindows" -Ssh
-./build/package-v2.0.2.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 2.0.2/MyTermWindows"
-./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 2.0.2/MyTermWindows"
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v2.0.4
+./build/package-v2.0.4.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v2.0.4-win-x64.zip "dist/Verified MyTerm 2.0.4"
+./build/validate-v2.0.4.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.4/MyTermWindows"
+./build/validate-v2.0.4.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.4/MyTermWindows" -Ssh
+./build/package-v2.0.4.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 2.0.4/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 2.0.4/MyTermWindows"
 ./run.ps1
 ```
 
 `build.ps1 -Publish` builds a candidate, preferring `tools/dotnet/dotnet.exe` if present. Validate the final extracted package before explicitly running `build/install-local.ps1 -SourceDirectory <extracted-directory>`. Installation stages files, retains the previous version and points the desktop shortcut to `dist/MyTermWindows/MyTerm.Windows.exe`. Close the installed app first: replacement refuses to terminate active SSH sessions. AppData is independent of program updates.
 
 ## Architecture
+
+WSL command lines must leave ordinary option tokens unquoted. On Windows 10 with WSL 3.0.1, `wsl.exe "--cd" "~"` is interpreted as a Linux command and exits 127, while `wsl.exe --cd ~` works. `WslIntegration.CommandLine` quotes only arguments containing whitespace/quotes or empty values; only the WSL branch of ConPtySession uses it. Preserve the existing quoting route for SSH and other programs. A parsed argument array alone cannot establish WSL compatibility.
+
+On a machine with an installed distribution and an unlocked desktop, run the final extracted executable with `--smoke-test --interactive-ui --uia-input --wsl-ui-test`. It uses isolated application settings and actual menu/keyboard input, and checks rendered shell output for default-home launch, explicit distribution plus a space-containing directory, and WSL as the default Ctrl+T shell in both themes/languages. `wsl-ui-result.txt` must contain all four state markers and the final completion marker. An unavailable WSL environment is untested, never a pass. A real external machine requires authorization for that specific run; do not include its credentials, inventory or private diagnostics in release evidence.
 
 | Area | Files and contract |
 | --- | --- |
@@ -93,8 +97,8 @@ Follow [UI regression and acceptance requirements](UI-REGRESSION.en.md): record 
 ## Release sequence
 
 1. Run `build/check-native-boundary.ps1`, `build/check-docs.ps1` and `build/check-locales.ps1`; restore locked dependencies and publish to a clean disposable directory.
-2. Run `build/validate-v2.0.2.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` (add `-LinuxFixtureProfile <private-fixture.json>` only for an explicitly authorized Linux run) for live SSH integration, including the dedicated Linux fixture explicitly authorized for that run. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
-3. Package with `build/package-v2.0.2.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
+2. Run `build/validate-v2.0.4.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` (add `-LinuxFixtureProfile <private-fixture.json>` only for an explicitly authorized Linux run) for live SSH integration, including the dedicated Linux fixture explicitly authorized for that run. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
+3. Package with `build/package-v2.0.4.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
 4. Install the validated extracted folder with `build/install-local.ps1 -SourceDirectory <folder>`. Verify the fixed installation and shortcut, then publish matching source, portable archive, evidence and SHA256 checksums to the Windows repository.
 
 `build.ps1 -Publish` is a development convenience that publishes and installs immediately; it does **not** run acceptance or authorize skipping the release sequence. The GitHub workflow builds and uploads artifacts; it does **not** perform real desktop acceptance or automatically establish a verified GitHub Release. Update versioned script paths when advancing the version.
@@ -224,3 +228,15 @@ For documentation-only corrections, update both languages in place, run build/ch
 Default release retention is unchanged. A user's fresh request to delete old releases authorizes that cleanup only; tags require their own explicit scope. Future publishing must not automatically delete releases/tags.
 
 Automatic terminal focus: new local/SSH/Codex panes, split creation, reconnect, tab switching/close and menu/settings/SFTP returns must accept actual keyboard input without a preparatory terminal click or UIA SetFocus on the terminal. Retain build/focus-before-v2.0.2.txt and focus-result.txt. Exercise all four themes/languages, same-input-batch Ctrl+T followed by text, rapid create/previous-tab/text, and background-tab close. Require independent shell output in the intended pane, not input echo. Initialize a real native terminal while a visible WPF editor is being typed into and verify continued exact editor input without focus theft. Selected-pane/readiness/owner/editor guards are rechecked on the queued request; explicit/ready requests use Loaded priority after layout, passive activation restoration waits for WPF focus restoration. No periodic forced-focus timer. Cancel queued work and detach owner events on disposal.
+
+## Local terminal profiles and ended sessions
+
+LocalTerminalOptions/LocalTerminalProfiles keep the executable, exact custom argument text and working directory separately for all five local shell types. Legacy LocalDirectory is a compatibility fallback only until structured profiles are saved. WSL's LinuxDirectory is independent of the Windows process cwd; custom arguments fully replace generated options. Preserve RawArguments when duplicating, splitting and reopening a pane. SSH/Codex do not acquire this local-shell override. Test launch uses an unsaved snapshot in an owned native terminal dialog and writes no settings or application history.
+
+Run `--smoke-test --interactive-ui --uia-input --local-terminal-ui-test` for the actual per-profile editor, native test window, Save/reopen/Cancel and local EOF/R/split behavior. `--session-exit-ui-test` is a focused variant. The real default-shell/profile workflow is exercised in all four theme/language states. The test process temporarily selects an English keyboard layout for repeatable command entry and restores its original layout; this is not IME candidate-window acceptance. Cygwin EOF fixtures use an isolated HOME and bypass user startup/logout scripts, because a shell's logout script can independently clear its screen. Keep failure logs in private development output; do not package arbitrary screen/input captures.
+
+An ended session retains output by default. A new Ctrl+D closes only that ended pane (the last pane closes the tab); a held first key must not close it via repeat events. Running Ctrl+D remains native shell input. R/r reconnects/reopens only the active eligible ended pane, including ordinary button focus; editors, menus, SFTP, modal windows and inactive panes are protected. Prevent concurrent reconnect attempts before awaiting authentication and recheck pane identity after it completes. The tab context menu and status bar provide explicit actions. Existing explicit automatic-close preferences are preserved.
+
+The loopback SSH suite additionally runs real Ctrl+D and rapid R input against Windows built-in sshd with isolated Cygwin Bash, directly and through three jump gates; use `--ssh-integration --ssh-exit-ui-test <WindowsUser>` for the focused case. This is not a Cygwin SSH daemon and never uses saved user profiles. A mouse-originated launch must retain its pending focus intent until the real left-button release, without polling or stealing focus from editors; unsubscribe that one-shot message handler on disposal.
+
+Developer `dotnet build` output can require the repository-local .NET 10 runtime. Use the self-contained publish/extracted package for acceptance instead of silently waiting on an unavailable framework-runtime dialog.

@@ -1,0 +1,49 @@
+MyTerm Windows 2.0.4 acceptance / 验收记录
+STATUS: PASS for the recorded scope / 本记录范围内验收通过
+Date: 2026-12-10
+
+Candidate ZIP SHA256: 463e0f5ede63738b38799fab136c1203e18558584a0e4ad818b5217633b0680c
+Candidate ZIP size: 73199245 bytes
+Extraction: a separate workspace directory containing spaces.
+
+Final extracted package completed / 最终解压包已完成:
+- Core / 核心: exit 0.
+- Native component smoke / 原生组件: exit 0.
+- Actual visible UI / 可见界面真实操作: exit 0.
+- Process-tree performance/lifecycle / 进程树性能与生命周期: exit 0.
+- Actual mouse interactions / 真实鼠标交互: exit 0.
+- Local and production-filter tmux / 本地与正式过滤器 tmux: exit 0.
+- Isolated Windows sshd SSH single/multi-hop / 隔离 Windows sshd 直连与多级跳板: exit 0.
+
+Measured suite durations in seconds / 各套件实测秒数:
+Core 4.95; Smoke 22.79; UI 394.76; Performance 44.13; Mouse 200.86; Tmux 150.23; SSH 679.50.
+All seven suites ran serially against the same final extracted package. Both themes and languages include the independent profile editor, unsaved native test launch, persistence/cancel, local Ctrl+D/R and direct/three-hop SSH Ctrl+D/R.
+七套回归使用同一最终解压包串行运行；中英文、深浅色覆盖独立终端配置页、未保存试运行、保存/取消、本地及 SSH 直连/三级跳板的 Ctrl+D/R。
+
+Additional completed acceptance / 另行完成的验收:
+- Windows 10 19045, WSL 3.0.1, Ubuntu 24.04 under WSL2: actual menu/default-shell/directory launches, custom executable and exact custom arguments, unsaved test launch, persisted launch, Ctrl+D retention/close and R reopen all passed in both themes/languages. Task exit 0; all four state markers and the final completion marker are retained in wsl-ui-result.txt.
+- Windows 10 / WSL2 的 Ubuntu 24.04 上，中英文、深浅色全部通过菜单/默认终端/目录启动、自定义程序与完整参数、未保存试运行、保存启动、Ctrl+D 保留/关闭及 R 重开；任务退出码为 0。
+- Portable dependency closure: 259 components, with no external OpenSSH, VC runtime or .NET library required.
+- Local installation and the separately authorized WSL test installation both updated to 2.0.4.0. Each installation's 344 packaged files matched the final accepted package. Previous program folders and user configuration were preserved; the stable local desktop shortcut was retained.
+- 便携依赖闭包检查通过；本机和本次获准的 WSL 测试机均更新到 2.0.4.0，各 344 个程序文件与最终验收包一致，保留旧程序、用户配置和本机固定快捷方式。
+- Owned temporary remote regression tasks and the temporary encrypted deployment credential were removed after successful installation verification. WSL instances were not terminated.
+
+Evidence boundaries / 验证边界:
+- GUI suites run serially on an unlocked desktop through real input and Windows UI Automation. Screenshots, pixel assertions and direct handler calls do not establish UI acceptance.
+- Local SSH regressions use Windows built-in sshd, loopback endpoints and synthetic credentials. Cygwin supplies Bash/tmux only. No saved customer profiles or previously authorized Linux node are used.
+- English keyboard layout is applied only to the regression thread and restored. This does not establish IME candidate-window acceptance.
+- The WSL deployment machine is separately authorized for this task; credentials and private host diagnostics are excluded from this evidence.
+- 20-tab process-tree working set was 582.45 MiB before background output and 601.81 MiB during that workload. All owned child processes exited. Input observations include a 280 ms test-driver wait; they are not display latency measurements.
+- Short idle CPU samples varied from about 5.2% to 95.9% of one core. These observations are retained without a CPU-cap or sustained-idle guarantee.
+- Real Codex account/model requests, external IDE reload, IME candidates, physical touchpad/touchscreen, all DPI/GPU/monitor/RDP combinations, and other WSL distributions remain outside this run.
+- Native API 2, pinned Microsoft terminal revision, bundled OpenSSH and trzsz provenance remain checked by the release scripts.
+- Build succeeded using locked dependencies. NuGet advisory metadata was unavailable (NU1900); this run does not provide a fresh vulnerability advisory verdict.
+- Chinese and English documentation/localization are checked together. Existing GitHub releases/tags must be retained.
+
+Regression findings fixed before this candidate / 本候选包之前修复的回归问题:
+- WSL quoted option tokens were treated as Linux commands on Windows 10; generated WSL options now use minimal quoting, while custom arguments replace them exactly.
+- Mouse-originated SSH launch could lose the requested native focus before left-button release; the pending focus intent is handled once on the real release and removed on disposal.
+- Cygwin environment detection incorrectly depended on the globally selected shell; it now reads the Cygwin profile explicitly.
+- Test input was affected by the desktop Chinese IME, and login Bash logout scripts could clear retained output. Isolated fixtures now restore their keyboard layout and avoid user startup/logout scripts; no production text-rendering workaround is used.
+
+真实界面逐项操作，串行运行；不以截图、属性断言或处理函数调用作为验收。tmux 已逐行核对真实视口与独立数据，SSH 已走正式 trzsz + ConPTY + helper 路径。上述未覆盖环境仍不得宣布通过；NuGet 公告元数据不可用，未声称完成最新漏洞公告检查。

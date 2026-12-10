@@ -1,7 +1,8 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 
@@ -14,6 +15,7 @@ public sealed partial class TerminalPane
     private DispatcherOperation? focusOperation;
     private bool explicitFocus;
     private IInputElement? focusOrigin;
+    private bool waitingForPointerRelease;
 
     private void InitializeFocus()
     {
@@ -38,12 +40,17 @@ public sealed partial class TerminalPane
         focusOperation=Dispatcher.BeginInvoke(priority,()=>{
             focusOperation=null;if(!ready&&!disposed)return;bool intent=explicitFocus;var origin=focusOrigin;explicitFocus=false;focusOrigin=null;
             var owner=Window.GetWindow(this);
-            if(disposed||!ready||!IsVisible||!IsEnabled||owner?.IsActive!=true||!owner.IsEnabled||Mouse.Captured!=null||openMenu?.IsOpen==true||IsActivePane?.Invoke()==false)return;
+            if(disposed||!ready||!IsVisible||!IsEnabled||owner?.IsActive!=true||!owner.IsEnabled||openMenu?.IsOpen==true||IsActivePane?.Invoke()==false)return;
+            if(Mouse.Captured!=null||Mouse.LeftButton==MouseButtonState.Pressed){if(intent){explicitFocus=true;focusOrigin=origin;if(!waitingForPointerRelease){waitingForPointerRelease=true;ComponentDispatcher.ThreadFilterMessage+=FocusPointerReleased;}}return;}
             var focused=Keyboard.FocusedElement;
             if(IsProtectedFocus(focused)&&(!intent||!ReferenceEquals(focused,origin)))return;
             if(SearchVisible){if(intent)findQuery.Focus();return;}
             terminal.Focus();NativeTerminalInput.Focus(hwnd);
         });
+    }
+    private void FocusPointerReleased(ref MSG message,ref bool handled)
+    {
+        if(message.message!=0x202)return;ComponentDispatcher.ThreadFilterMessage-=FocusPointerReleased;waitingForPointerRelease=false;QueueFocus(false,true);
     }
     private static bool IsProtectedFocus(IInputElement? focused)
     {
@@ -56,6 +63,7 @@ public sealed partial class TerminalPane
     private void DisposeFocus()
     {
         focusOperation?.Abort();focusOperation=null;focusOrigin=null;
+        if(waitingForPointerRelease){ComponentDispatcher.ThreadFilterMessage-=FocusPointerReleased;waitingForPointerRelease=false;}
         if(focusOwner!=null){focusOwner.Activated-=FocusOwnerActivated;focusOwner.IsEnabledChanged-=FocusOwnerEnabledChanged;focusOwner=null;}
     }
 }

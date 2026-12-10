@@ -8,6 +8,9 @@ internal static class SettingsChecks
         Directory.CreateDirectory(dir);var path=Path.Combine(dir,"settings.json");
         try{
             var defaults=SettingsStore.LoadFrom(path);
+            var cygwinRoot=CygwinIntegration.ResolveRoot();if(cygwinRoot.Length>0)check(CygwinIntegration.EnvironmentFor(new AppSettings{CygwinRoot=cygwinRoot}).GetValueOrDefault("PATH","").StartsWith(Path.Combine(cygwinRoot,"bin"),StringComparison.OrdinalIgnoreCase),"Cygwin environment resolution is independent of the globally selected default shell");
+            check(!defaults.CloseOnExit,"new profiles retain exited terminal output until a separate close action");
+            File.WriteAllText(path,"{\"CloseOnExit\":false}");check(!SettingsStore.LoadFrom(path).CloseOnExit,"explicit keep-exited-output preference is preserved");File.Delete(path);
             check(defaults.CodexExecution.Minutes==60&&defaults.CodexExecution.Commands==300,"Codex defaults are 60 minutes and 300 commands");
             File.WriteAllText(path,"{\"CodexExecution\":{\"Minutes\":15,\"Commands\":20}}");
             check(SettingsStore.LoadFrom(path).CodexExecution==new CodexExecutionPreferences(),"legacy complete default combination migrates to new limits");
@@ -26,6 +29,13 @@ internal static class SettingsChecks
             var localOptions=value with{CygwinRoot=@"C:\optional Cygwin",WslDistribution="Ubuntu Test"};SettingsStore.SaveTo(localOptions,path);check(SettingsStore.LoadFrom(path)==localOptions,"optional Cygwin root and WSL distribution persist without changing the chosen default shell");SettingsStore.SaveTo(value,path);
             var wsl=localOptions with{LocalShell=LocalShell.Wsl};check(wsl.ShellArguments.Take(2).SequenceEqual(new[]{"--distribution","Ubuntu Test"})&&wsl.ShellArguments[^1]==dir,"WSL distribution and working directory remain distinct arguments including spaces");
             check(WslIntegration.ParseDistributions("Ubuntu\r\nDebian\0\r\nUbuntu\r\n").SequenceEqual(new[]{"Ubuntu","Debian"}),"WSL installed-distribution parser handles Unicode output padding and duplicate names");
+            var independent=value with{LocalTerminals=new(){WindowsPowerShell=new(){WindowsDirectory=dir},CommandPrompt=new(){WindowsDirectory=dir,UseCustomArguments=true,Arguments="/d /q"},Cygwin=new(){WindowsDirectory=""},Wsl=new(){WindowsDirectory=dir,LinuxDirectory="/tmp/space folder"}}};
+            SettingsStore.SaveTo(independent,path);check(SettingsStore.LoadFrom(path)==independent,"per-terminal paths and raw arguments round-trip independently");
+            check((independent with{LocalShell=LocalShell.Wsl}).ShellArguments[^1]=="/tmp/space folder"&&(independent with{LocalShell=LocalShell.Cygwin}).WorkingDirectory==Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"WSL Linux directory and Cygwin Windows directory do not inherit another terminal's path");
+            var customWsl=independent with{LocalShell=LocalShell.Wsl,LocalTerminals=independent.LocalTerminals! with{Wsl=new(){Executable=defaults.ShellPath,UseCustomArguments=true,Arguments="--distribution \"Ubuntu Test\" --cd /tmp",LinuxDirectory="/ignored-generated-directory"}}};
+            check(customWsl.ShellArguments.Length==0&&customWsl.RawShellArguments=="--distribution \"Ubuntu Test\" --cd /tmp"&&!customWsl.ShellCommandPreview.Contains("ignored-generated"),"custom WSL arguments replace generated options exactly without duplicate distribution or directory flags");
+            SettingsStore.SaveTo(customWsl,path);check(SettingsStore.LoadFrom(path)==customWsl,"custom WSL executable and exact argument text persist");
+            SettingsStore.SaveTo(value,path);
             bool missingCygwin=false;try{SettingsStore.SaveTo(value with{LocalShell=LocalShell.Cygwin,CygwinRoot=Path.Combine(dir,"missing")},path);}catch(ArgumentException){missingCygwin=true;}check(missingCygwin&&SettingsStore.LoadFrom(path)==value,"missing explicitly configured Cygwin installation cannot silently launch a different shell or overwrite settings");
             var original=File.ReadAllText(path);
             foreach(var invalid in new[]{value with{FontSize=0},value with{Scrollback=499},value with{Theme=(AppTheme)99},value with{FontFamily="bad\nfont"},value with{LocalDirectory=Path.Combine(dir,"missing")}}){

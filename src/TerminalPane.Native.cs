@@ -31,6 +31,7 @@ public sealed partial class TerminalPane : Grid,IDisposable
     private readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(16)},searchTimer=new(){Interval=TimeSpan.FromMilliseconds(160)};
     private readonly Decoder decoder=Encoding.UTF8.GetDecoder();
     private readonly string executable,workingDirectory;
+    private readonly string? rawArguments;
     private readonly string[] arguments;
     private readonly IReadOnlyDictionary<string,string>? environment;
     private readonly bool remote,codex;
@@ -66,6 +67,7 @@ public sealed partial class TerminalPane : Grid,IDisposable
     private bool lastCase;
     private int searchGeneration;
     public event Action? SettingsRequested,Started,ReconnectRequested,Activated;
+    internal event Action<string>? ObservedInputForCheck;
     public event Action<string,bool>? UserInputSubmitted;
     public event Action<string>? WindowActionRequested,ObservedOutput;
     public event Action<int>? ProcessExited;
@@ -89,13 +91,13 @@ public sealed partial class TerminalPane : Grid,IDisposable
     internal int ProcessIdForCheck=>session.ProcessId;
     internal int TransferHelperProcessIdForCheck=>session.TransferHelperProcessId;
 
-    public TerminalPane(string executable,string[] arguments,Action<string> status,string? workingDirectory=null,IReadOnlyDictionary<string,string>? environment=null,bool remote=false,bool codex=false,SessionLogging logging=SessionLogging.FollowGlobal,ServerProfile? appearanceProfile=null)
+    public TerminalPane(string executable,string[] arguments,Action<string> status,string? workingDirectory=null,IReadOnlyDictionary<string,string>? environment=null,bool remote=false,bool codex=false,SessionLogging logging=SessionLogging.FollowGlobal,ServerProfile? appearanceProfile=null,string? rawArguments=null)
     {
-        this.executable=executable;this.arguments=arguments;this.status=status;this.workingDirectory=workingDirectory??Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);this.environment=environment;this.remote=remote;this.codex=codex;this.logging=logging;this.appearanceProfile=appearanceProfile;
+        this.executable=executable;this.arguments=arguments;this.rawArguments=rawArguments;this.status=status;this.workingDirectory=workingDirectory??Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);this.environment=environment;this.remote=remote;this.codex=codex;this.logging=logging;this.appearanceProfile=appearanceProfile;
         RowDefinitions.Add(new(){Height=GridLength.Auto});RowDefinitions.Add(new(){Height=GridLength.Auto});RowDefinitions.Add(new(){Height=new GridLength(1,GridUnitType.Star)});RowDefinitions.Add(new(){Height=GridLength.Auto});
         BuildFindBar();SetRow(findBar,1);Children.Add(findBar);SetRow(terminal,2);Children.Add(terminal);ApplySurface();
         var paneRow=new DockPanel();paneHeader.Child=paneRow;var closePane=new Button{Content="×",Padding=new Thickness(5,0,5,0),MinHeight=22,ToolTip="关闭当前窗格"};DockPanel.SetDock(closePane,Dock.Right);paneRow.Children.Add(closePane);paneRow.Children.Add(paneTitle);L10n.Exclude(paneTitle);Children.Add(paneHeader);closePane.Click+=(_,_)=>{Activated?.Invoke();WindowActionRequested?.Invoke("closePane");};
-        connection=new(Start,text=>{bool accepted=QueueInput(text,NativeTerminalInput.InUserInput);if(accepted&&NativeTerminalInput.InUserInput)UserInputSubmitted?.Invoke(text,false);},(r,c)=>{rows=(int)r;columns=(int)c;if(ready&&!disposed&&r>0&&c>0){session.Resize(columns,rows);RecordDiagnostic(DiagnosticEvent.Resize);}},()=>{});
+        connection=new(Start,text=>{ObservedInputForCheck?.Invoke(text);bool accepted=QueueInput(text,NativeTerminalInput.InUserInput);if(accepted&&NativeTerminalInput.InUserInput)UserInputSubmitted?.Invoke(text,false);},(r,c)=>{rows=(int)r;columns=(int)c;if(ready&&!disposed&&r>0&&c>0){session.Resize(columns,rows);RecordDiagnostic(DiagnosticEvent.Resize);}},()=>{});
         UiTheme.Changed+=ApplySettings;
         Loaded+=(_,_)=>{if(initialized||disposed)return;initialized=true;try{hwnd=NativeTerminalAutomation.Handle(terminal);scrollbar=FindChild<ScrollBar>(terminal);nativeInput=new(hwnd,HandleNativeMessage,()=>openMenu?.IsOpen==true&&PresentationSource.FromVisual(openMenu) is System.Windows.Interop.HwndSource popup?popup.Handle:IntPtr.Zero,RestoreTerminalFocus);extensions=NativeTerminalExtensions.Attach(terminal);ready=true;if(remote)nativeDrop=new(hwnd,()=>IsVisible&&IsEnabled&&Running&&!disposed&&!stopped&&!uploadPending,paths=>Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,()=>UploadTrzszPaths(paths)));ApplySettings();StartupSnapshot=(Palette()["background"],fontSize);terminal.Connection=connection;InitializeFocus();}catch(Exception e){FailInitialization(e);}};
         IsVisibleChanged+=(_,_)=>{if(IsVisible)QueueFocus(false);};
@@ -108,7 +110,7 @@ public sealed partial class TerminalPane : Grid,IDisposable
     private void Start()
     {
         if(disposed||session.IsRunning||stopped)return;
-        try{ApplySettings();session.Start(executable,arguments,workingDirectory,environment,Math.Max(2,terminal.Columns),Math.Max(1,terminal.Rows),transferFilter:remote);status("会话运行中");RecordDiagnostic(DiagnosticEvent.SessionStarted);Started?.Invoke();QueueFocus(false);}
+        try{ApplySettings();session.Start(executable,arguments,workingDirectory,environment,Math.Max(2,terminal.Columns),Math.Max(1,terminal.Rows),transferFilter:remote,rawArguments:rawArguments);status("会话运行中");RecordDiagnostic(DiagnosticEvent.SessionStarted);Started?.Invoke();QueueFocus(false);}
         catch(Exception e){FailInitialization(e);}
     }
     private void FailInitialization(Exception error){stopped=true;InitializationError=error.ToString();status("终端初始化失败："+error.Message);var note=new TextBlock{Text=L10n.T("终端初始化失败：")+error.Message,Margin=new Thickness(20),TextWrapping=TextWrapping.Wrap};note.SetResourceReference(TextBlock.ForegroundProperty,"TextBrush");SetRow(note,1);Children.Add(note);ProcessExited?.Invoke(-1);}
@@ -170,7 +172,7 @@ public sealed partial class TerminalPane : Grid,IDisposable
         }
 foreach(Match match in Regex.Matches(all,"\x1b\\[\\?([0-9;]+)([hl])"))foreach(string value in match.Groups[1].Value.Split(';'))if(int.TryParse(value,out int mode)){if(match.Groups[2].Value=="h")modes.Add(mode);else modes.Remove(mode);}modeTail=all.Length>16384?all[^16384..]:all;}
     private bool ApplicationMouse=>modes.Contains(1000)||modes.Contains(1002)||modes.Contains(1003);
-    private void FinishExit(){if(disposed||!pending.IsEmpty||pendingExit is not int code)return;pendingExit=null;stopped=true;timer.Stop();history?.Dispose();history=null;connection.Output("\r\n\x1b[90m"+L10n.T(code==0?"会话已结束。":"连接已断开（退出码 ")+ (code==0?"":code+"）。")+"\x1b[0m\r\n");status(code==0?"会话已结束，输出已保留":"连接已断开 · 退出码 "+code+" · 按 R 重新连接");RecordDiagnostic(DiagnosticEvent.SessionExited);ProcessExited?.Invoke(code);}
+    private void FinishExit(){if(disposed||!pending.IsEmpty||pendingExit is not int code)return;pendingExit=null;stopped=true;timer.Stop();history?.Dispose();history=null;connection.Output("\r\n\x1b[90m"+L10n.T(code==0?"会话已结束。":"连接已断开（退出码 ")+ (code==0?"":code+"）。")+"\x1b[0m\r\n");status(code==0?"会话已结束，输出已保留 · Ctrl+D 关闭 · R 重新打开":"连接已断开 · 退出码 "+code+" · Ctrl+D 关闭 · R 重新打开");connection.Output("\x1b[90m"+L10n.T(codex?"按 Ctrl+D 关闭当前窗格。":"按 R/r 重新打开或连接，按 Ctrl+D 关闭当前窗格。")+"\x1b[0m\r\n");RecordDiagnostic(DiagnosticEvent.SessionExited);ProcessExited?.Invoke(code);}
     public void SetPaneChrome(string title,bool active,bool visible){paneTitle.Text=title;paneTitle.SetResourceReference(TextBlock.ForegroundProperty,active?"AccentBrush":"MutedBrush");paneHeader.SetResourceReference(Border.BorderBrushProperty,active?"AccentBrush":"BorderBrush");paneHeader.SetResourceReference(Border.BackgroundProperty,"PanelBrush");paneHeader.Visibility=visible?Visibility.Visible:Visibility.Collapsed;}
     private bool QueueInput(string text,bool userInput=true){if(uploadPending)return false;if(stopped){if(text is "r" or "R")ReconnectRequested?.Invoke();return false;}if(disposed||!session.IsRunning)return false;if(text=="\x03")session.CancelTransfer();int characters=Interlocked.Add(ref queuedInputCharacters,text.Length);if(text.Length>8*1024*1024+64||characters>8*1024*1024+1024||!input.Writer.TryWrite(text)){Interlocked.Add(ref queuedInputCharacters,-text.Length);status("输入队列繁忙，请稍后重试。");return false;}if(userInput&&SettingsStore.Current.ScrollOnInput)Scroll("bottom");RecordDiagnostic(DiagnosticEvent.Input,Encoding.UTF8.GetByteCount(text));return true;}
 
@@ -207,6 +209,8 @@ foreach(Match match in Regex.Matches(all,"\x1b\\[\\?([0-9;]+)([hl])"))foreach(st
     private bool HandleNativeMessage(uint message,IntPtr w,IntPtr l)
     {
         if(disposed)return false;if(message is 0x7 or 0x8)RecordDiagnostic(message==0x7?DiagnosticEvent.Focus:DiagnosticEvent.Blur);if(message is 0x20A or 0x20E)RecordDiagnostic(DiagnosticEvent.Scroll);if(message==0x7)Activated?.Invoke();var settings=SettingsStore.Current;bool ctrl=NativeTerminalInput.Down(0x11),shift=NativeTerminalInput.Down(0x10),alt=NativeTerminalInput.Down(0x12);
+        if(stopped&&message==0x100&&w.ToInt32()==0x44&&ctrl&&!shift&&!alt){if((l.ToInt64()&(1L<<30))==0)Dispatcher.BeginInvoke(()=>{if(stopped&&!disposed)WindowActionRequested?.Invoke("closeEndedPane");});return true;}
+        if(stopped&&message==0x100&&w.ToInt32()==0x52&&!ctrl&&!alt&&!IsProtectedFocus(Keyboard.FocusedElement)){if((l.ToInt64()&(1L<<30))==0&&IsVisible&&IsActivePane?.Invoke()!=false&&Window.GetWindow(this)?.IsActive==true)Dispatcher.BeginInvoke(()=>{if(stopped&&!disposed&&IsActivePane?.Invoke()!=false)ReconnectRequested?.Invoke();});return true;}
         if(message is 0x100 or 0x104){string? action=KeyAction(w.ToInt32(),ctrl,shift,alt,settings);if(w.ToInt32()==0xBC)DesktopInput.Trace?.Invoke($"NATIVE COMMA ctrl={ctrl}, shift={shift}, alt={alt}, action={action}");if(action==null){if(ctrl&&!shift&&!alt&&w.ToInt32()==0x43)session.CancelTransfer();return false;}Dispatcher.BeginInvoke(()=>RunAction(action));return true;}
         // MyTerm owns the entire configured right-click gesture. The upstream
         // control otherwise copies/pastes on DOWN, before our action on UP.

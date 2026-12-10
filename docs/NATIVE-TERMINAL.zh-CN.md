@@ -1,4 +1,4 @@
-# 原生终端架构
+﻿# 原生终端架构
 
 [English](NATIVE-TERMINAL.en.md) · [开发手册](DEVELOPMENT.zh-CN.md)
 

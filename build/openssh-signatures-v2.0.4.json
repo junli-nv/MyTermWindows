@@ -1,0 +1,56 @@
+[
+    {
+        "file":  "libcrypto.dll",
+        "sha256":  "b4cbfd202d52ec0f094bfa328414c74b05b51234df95d2eb42e5fdb47160c9b5",
+        "status":  "Valid",
+        "signer":  "CN=Microsoft 3rd Party Application Component, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+    },
+    {
+        "file":  "scp.exe",
+        "sha256":  "41f0f40a823d3f1b105778492cf7d9c004b4e01fec3025aa7fe1140b4deec02b",
+        "status":  "Valid",
+        "signer":  "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+    },
+    {
+        "file":  "sftp.exe",
+        "sha256":  "726cafe6c451cd725b7e7c3bf0ffbe08197e27d9482af6302999d60537b29f67",
+        "status":  "Valid",
+        "signer":  "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+    },
+    {
+        "file":  "ssh-add.exe",
+        "sha256":  "d374788249c32da4f48dc28b6dec4bce355456cc700a29031f5247f1b41649b5",
+        "status":  "Valid",
+        "signer":  "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+    },
+    {
+        "file":  "ssh-keygen.exe",
+        "sha256":  "a7370caccfe212af57f10f0b87e366a8977139dc08146106d2b80d1433b85b38",
+        "status":  "Valid",
+        "signer":  "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+    },
+    {
+        "file":  "ssh-keyscan.exe",
+        "sha256":  "069c4ce7ee3ab94e3db4fd8ef5ee053190b769c7c661ee1ee1bb346112fc6476",
+        "status":  "Valid",
+        "signer":  "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+    },
+    {
+        "file":  "ssh-pkcs11-helper.exe",
+        "sha256":  "c728d4659292abeff3f8f6f5352f6e7bb8da1fcde9c8bae0d3ba3cad1407baba",
+        "status":  "Valid",
+        "signer":  "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+    },
+    {
+        "file":  "ssh-sk-helper.exe",
+        "sha256":  "eb242acb4647683339e525016339ead9189f69b596856f2a647a596596b18cde",
+        "status":  "Valid",
+        "signer":  "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+    },
+    {
+        "file":  "ssh.exe",
+        "sha256":  "ee115a1b833261034dcb2e5b862e6571f6dcedc084c555ea0df45ae7fd42c5e0",
+        "status":  "Valid",
+        "signer":  "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+    }
+]

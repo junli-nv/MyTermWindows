@@ -20,6 +20,8 @@ public static class Program
         if(args.Length==3&&args[0]=="--file-drag-fixture")return FileDragFixture.Run(args[1]);
         if(args.Length==2&&args[0]=="--provision-linux-test")return LinuxNodeChecks.Provision(args[1]);
         bool interactive=args.Contains("--interactive-ui");
+        if(args.Contains("--session-exit-ui-test")&&(!interactive||!args.Contains("--smoke-test")))return 2;
+        if(args.Contains("--wsl-ui-test")&&(!interactive||!args.Contains("--smoke-test")))return 2;
         if(args.Contains("--performance-test")&&(!interactive||!args.Contains("--smoke-test")))return 2;
         if(interactive&&!args.Contains("--smoke-test"))return 2; // Never drive a customer's settings/session instance.
         if(!interactive&&args.Contains("--smoke-test")){AppContext.SetSwitch("Switch.System.Windows.Media.ShouldRenderEvenWhenNoDisplayDevicesAreAvailable",true);System.Windows.Media.RenderOptions.ProcessRenderMode=System.Windows.Interop.RenderMode.SoftwareOnly;}
@@ -27,7 +29,7 @@ public static class Program
         if(args.Contains("--ssh-integration"))return SshIntegrationChecks.Run(args.Last());
         if(args.Contains("--self-test"))return CoreChecks.Run();
         if(args.Contains("--codex-mcp-live-test"))return CodexMcpLiveCheck.Run();
-        using var watchdog=args.Contains("--smoke-test")?new System.Threading.Timer(_=>{File.AppendAllText(Path.Combine(AppContext.BaseDirectory,args.Contains("--mouse-ui-test")?"mouse-ui-result.txt":args.Contains("--tmux-ui-test")?"tmux-ui-result.txt":interactive?"interactive-ui-result.txt":"smoke-result.txt"),"\nFAIL process watchdog expired");Environment.Exit(124);},null,interactive?((args.Contains("--mouse-ui-test")||args.Contains("--tmux-ui-test"))?1200000:480000):40000,Timeout.Infinite):null;
+        using var watchdog=args.Contains("--smoke-test")?new System.Threading.Timer(_=>{File.AppendAllText(Path.Combine(AppContext.BaseDirectory,args.Contains("--mouse-ui-test")?"mouse-ui-result.txt":args.Contains("--tmux-ui-test")?"tmux-ui-result.txt":interactive?"interactive-ui-result.txt":"smoke-result.txt"),"\nFAIL process watchdog expired");Environment.Exit(124);},null,interactive?((args.Contains("--mouse-ui-test")||args.Contains("--tmux-ui-test"))?1200000:900000):40000,Timeout.Infinite):null;
         var app=new Application {ShutdownMode=ShutdownMode.OnMainWindowClose};
         SettingsStore.Initialize(args.Contains("--smoke-test"));
         if(interactive)SettingsStore.Save(SettingsStore.Current with{LocalShell=LocalShell.CommandPrompt,Theme=AppTheme.Dark,Language=InterfaceLanguage.Chinese});

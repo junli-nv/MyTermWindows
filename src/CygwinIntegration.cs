@@ -17,9 +17,9 @@ internal static class CygwinIntegration
     public static string Executable(string root){var resolved=ResolveRoot(root);return resolved.Length>0?Path.Combine(resolved,"bin","bash.exe"):"";}
     public static Dictionary<string,string> EnvironmentFor(AppSettings settings)
     {
-        var root=ResolveRoot(settings.CygwinRoot);if(root.Length==0)throw new IOException("未找到 Cygwin；请在设置中指定安装目录（包含 bin/bash.exe 和 bin/cygwin1.dll）。");
+        var options=settings.OptionsFor(LocalShell.Cygwin);var executable=options.Executable.Length>0?ServerProfile.ExpandPath(options.Executable):Executable(settings.CygwinRoot);var root=options.Executable.Length>0?Path.GetDirectoryName(Path.GetDirectoryName(executable))??"":ResolveRoot(settings.CygwinRoot);if(root.Length==0||!File.Exists(Path.Combine(Path.GetDirectoryName(executable)??"","cygwin1.dll")))throw new IOException("未找到 Cygwin；请在设置中指定安装目录（包含 bin/bash.exe 和 bin/cygwin1.dll）。");
         var environment=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase){{"PATH",Path.Combine(root,"bin")+";"+Environment.GetEnvironmentVariable("PATH")},{"TERM","xterm-256color"}};
-        if(settings.LocalDirectory.Length>0)environment["CHERE_INVOKING"]="1";
+        if(options.WindowsDirectory.Length>0)environment["CHERE_INVOKING"]="1";
         return environment;
     }
 }

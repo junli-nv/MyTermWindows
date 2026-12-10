@@ -22,7 +22,7 @@ public sealed class ConPtySession : IDisposable
     private readonly SemaphoreSlim inputOrder=new(1,1);
     internal int ProcessId {get;private set;}
     public bool IsRunning => Volatile.Read(ref disposed) == 0 && process != IntPtr.Zero && Native.WaitForSingleObject(process, 0) == 258;
-    public void Start(string executable, string[] args, string? cwd = null, IReadOnlyDictionary<string,string>? environment = null,int columns=120,int rows=32,bool transferFilter=false)
+    public void Start(string executable, string[] args, string? cwd = null, IReadOnlyDictionary<string,string>? environment = null,int columns=120,int rows=32,bool transferFilter=false,string? rawArguments=null)
     {
         if (pseudo != IntPtr.Zero || disposed != 0) throw new InvalidOperationException("Session cannot be started twice.");
         if (!File.Exists(executable)) throw new FileNotFoundException("找不到可执行文件。", executable);
@@ -50,7 +50,8 @@ public sealed class ConPtySession : IDisposable
             // GUI components and launchers may install redirected process handles.
             // ConPTY children must attach their own console standard handles.
             Native.SetStdHandle(-10,IntPtr.Zero);Native.SetStdHandle(-11,IntPtr.Zero);Native.SetStdHandle(-12,IntPtr.Zero);
-            Check(Native.CreateProcess(executable, new StringBuilder(WindowsCommandLine.Build(executable, args)), IntPtr.Zero, IntPtr.Zero, false, 0x00080004 | (environmentBlock!=IntPtr.Zero?0x400u:0), environmentBlock, cwd, ref startup, out var pi));
+            var commandLine=rawArguments!=null?WindowsCommandLine.Quote(executable)+(rawArguments.Length>0?" "+rawArguments:""):string.Equals(executable,WslIntegration.Executable,StringComparison.OrdinalIgnoreCase)?WslIntegration.CommandLine(args):WindowsCommandLine.Build(executable,args);
+            Check(Native.CreateProcess(executable, new StringBuilder(commandLine), IntPtr.Zero, IntPtr.Zero, false, 0x00080004 | (environmentBlock!=IntPtr.Zero?0x400u:0), environmentBlock, cwd, ref startup, out var pi));
             process = pi.Process;ProcessId=checked((int)pi.ProcessId);
             try {
                 Check(Native.AssignProcessToJobObject(job, process));

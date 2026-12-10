@@ -1,4 +1,4 @@
-# MyTerm Windows 2.0.2 user guide
+# MyTerm Windows 2.0.4 user guide
 
 [简体中文](README.zh-CN.md) · [Developer guide](docs/DEVELOPMENT.en.md) · [Backlog](docs/BACKLOG.en.md)
 
@@ -31,9 +31,13 @@ The optional toolbar provides new sessions, reconnect, SFTP, Codex access, **Exe
 
 ## Local terminals
 
-Choose the default local shell in **Configuration → Settings → Terminal behavior**: Windows PowerShell, Command Prompt, installed PowerShell 7, Cygwin Bash or WSL. Save; new local terminals and Ctrl+T then use it. Session can also open Cygwin/WSL once without changing the default.
+Choose the **Default local terminal** in **Configuration → Settings → Terminal behavior**. Windows PowerShell, CMD, PowerShell 7, Cygwin and WSL each have an independent configuration page. Editing another page does not change the default terminal. Save; new local terminals and Ctrl+T use the selected default. Session can also open Cygwin/WSL once without changing it.
 
-Cygwin must be installed; detect it or choose a root containing `bin/bash.exe` and `bin/cygwin1.dll`. Bash runs embedded without mintty. WSL requires an installed distribution and wsl.exe supporting `--cd`; a blank distribution selects the system default. MyTerm never installs distributions or changes their defaults. Actual WSL Linux interaction remains unverified on the current test machine.
+Cygwin must be installed; detect it or choose a root containing `bin/bash.exe` and `bin/cygwin1.dll`. Bash runs embedded without mintty. Its starting directory uses a Windows path; leave it empty for the Cygwin home selected by the login configuration. WSL has separate Windows process and Linux starting directories; the latter defaults to the Linux home and becomes the generated `--cd` argument. A blank distribution selects the system default. WSL remains an optional installation; MyTerm does not install it or change the system default distribution. Real Ubuntu 24.04/WSL2 interaction was validated on Windows 10 19045 with WSL 3.0.1; other environments have separate coverage limits.
+
+Each page offers an optional executable path, custom launch arguments, the actual command preview and **Test launch** using the unsaved profile in a native terminal. Custom arguments replace the automatic argument list exactly; for WSL this disables automatic distribution/`--cd` fields. The Windows process working directory still applies. Legacy shared starting-directory values are preserved when first loaded; after saving the new pages, each terminal's values are independent.
+
+By default, a process exit retains its tab and output. Ctrl+D goes to the running shell; once the session has ended, a fresh Ctrl+D closes that pane, or the tab if it is the last pane. Holding the first Ctrl+D does not close the ended pane through key repeats. R/r reopens a local terminal or reconnects SSH; the status bar, Session menu and tab context menu also expose this action. Text editors and inactive panes do not consume R. The optional automatic-close preference remains available. A shell's own logout scripts can clear its screen independently of MyTerm.
 
 ## SSH, passwords and jumps
 

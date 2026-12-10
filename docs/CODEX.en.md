@@ -1,4 +1,4 @@
-# Codex in MyTerm Windows 2.0.2
+# Codex in MyTerm Windows 2.0.3
 
 [简体中文](CODEX.zh-CN.md) · [User guide](../README.en.md)
 

@@ -1,4 +1,4 @@
-# MyTerm Windows 2.0.2 的 Codex
+# MyTerm Windows 2.0.4 的 Codex
 
 [English](CODEX.en.md) · [用户说明](../README.zh-CN.md)
 

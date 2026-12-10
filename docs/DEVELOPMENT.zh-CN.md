@@ -11,19 +11,23 @@
 ./build/prepare-openssh-client.ps1
 ./build/build-transfer-bridge.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v2.0.2
-./build/package-v2.0.2.ps1 -Phase App
-Expand-Archive dist/MyTermWindows-v2.0.2-win-x64.zip "dist/Verified MyTerm 2.0.2"
-./build/validate-v2.0.2.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.2/MyTermWindows"
-./build/validate-v2.0.2.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.2/MyTermWindows" -Ssh
-./build/package-v2.0.2.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 2.0.2/MyTermWindows"
-./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 2.0.2/MyTermWindows"
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v2.0.4
+./build/package-v2.0.4.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v2.0.4-win-x64.zip "dist/Verified MyTerm 2.0.4"
+./build/validate-v2.0.4.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.4/MyTermWindows"
+./build/validate-v2.0.4.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.4/MyTermWindows" -Ssh
+./build/package-v2.0.4.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 2.0.4/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 2.0.4/MyTermWindows"
 ./run.ps1
 ```
 
 `build.ps1 -Publish` 构建候选包，优先使用 `tools/dotnet/dotnet.exe`。最终解压包完成验收后，再执行 `build/install-local.ps1 -SourceDirectory <解压目录>` 更新本机；安装暂存文件并保留上一版，固定快捷方式指向 `dist/MyTermWindows/MyTerm.Windows.exe`。正在运行的 SSH 会话不会被自动结束；AppData 配置独立于程序更新。
 
 ## 代码结构
+
+WSL 启动命令必须让普通选项标记保持不带引号。Windows 10、WSL 3.0.1 下，`wsl.exe "--cd" "~"` 会被解释为 Linux 命令并以 127 退出，而 `wsl.exe --cd ~` 正常。`WslIntegration.CommandLine` 只为包含空白、引号或空值的参数转义；ConPtySession 仅在 WSL 分支使用它，SSH 及其他程序保留原有路径。参数数组解析正确不能证明 WSL 实际可用。
+
+在已安装发行版、桌面未锁定的机器上，对最终解压程序执行 `--smoke-test --interactive-ui --uia-input --wsl-ui-test`。该专项使用隔离应用设置及真实菜单/键盘输入，核对默认主目录、指定发行版及含空格目录、WSL 作为 Ctrl+T 默认终端三种场景的实际终端输出，并覆盖中英文和深浅主题。`wsl-ui-result.txt` 必须包含四种状态及最终完成标记。机器没有 WSL 时应记录未验证，不能记为通过；真实外部机器须获得本次专项授权，不得将其凭据、连接清单或私人诊断放入发行验证材料。
 
 | 模块 | 文件与约定 |
 | --- | --- |
@@ -93,8 +97,8 @@ MyTermWindows 是独立 Windows 项目。路线、配置/数据格式、发布�
 ## 发行顺序
 
 1. 执行 `build/check-native-boundary.ps1`、`build/check-docs.ps1` 与 `build/check-locales.ps1`，按锁文件恢复依赖，发布到干净的一次性目录。
-2. 执行 `build/validate-v2.0.2.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh` 运行本机隔离 SSH 集成；仅获得当次明确授权后，才可另外指定 `-LinuxFixtureProfile <私有测试配置.json>` 增加 Linux tmux 验收。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
-3. 使用 `build/package-v2.0.2.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
+2. 执行 `build/validate-v2.0.4.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh` 运行本机隔离 SSH 集成；仅获得当次明确授权后，才可另外指定 `-LinuxFixtureProfile <私有测试配置.json>` 增加 Linux tmux 验收。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
+3. 使用 `build/package-v2.0.4.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
 4. 用 `build/install-local.ps1 -SourceDirectory <解压程序目录>` 安装已验证的包，检查固定目录与快捷方式，再向 Windows 仓库发布匹配的源码、便携包、验证材料和 SHA256。
 
 `build.ps1 -Publish` 构建候选包，优先使用 `tools/dotnet/dotnet.exe`。最终解压包完成验收后，再执行 `build/install-local.ps1 -SourceDirectory <解压目录>` 更新本机；安装暂存文件并保留上一版，固定快捷方式指向 `dist/MyTermWindows/MyTerm.Windows.exe`。正在运行的 SSH 会话不会被自动结束；AppData 配置独立于程序更新。
@@ -224,3 +228,15 @@ Windows 用 Ctrl+加号、Ctrl+减号和 Ctrl+0 调整字号。滚轮及按住 C
 默认保留 Release 和标签。用户当次明确要求清理旧 Release，只授权该次清理；标签须有对应明确范围，后续发布不得自动删除。
 
 终端自动焦点：新建本地/SSH/Codex、创建分屏、重连、标签切换/关闭及菜单/设置/SFTP 返回后，必须不预先点击终端或对终端调用 UIA SetFocus，直接用真实键盘输入并核对执行结果。保留 build/focus-before-v2.0.2.txt 和 focus-result.txt。四种主题语言覆盖同一输入批次 Ctrl+T 后立即文字、快速新建/切回前标签/输入及后台标签关闭；核对目标窗格独立执行输出，不把输入回显当成功。可见 WPF 编辑框正在输入时初始化另一个真实原生终端，核对后续文字和焦点未被抢走。执行排队请求时重查选中窗格、就绪、窗口和编辑控件；主动/就绪请求在布局后的 Loaded 优先级处理，被动激活返回等待 WPF 焦点恢复。不使用周期性强制聚焦；销毁时取消排队操作并注销窗口事件。
+
+## 独立本地终端配置与会话结束
+
+LocalTerminalOptions/LocalTerminalProfiles 为五类本地 Shell 分别保存程序、原始自定义参数和工作目录。旧 LocalDirectory 只在尚未保存结构化配置时作兼容回退。WSL 的 LinuxDirectory 与 Windows 进程工作目录独立；自定义参数完整替代自动参数。复制、分屏、重新打开必须保留 RawArguments，SSH/Codex 不使用这一本地覆盖。测试启动以未保存快照打开有归属的原生终端对话框，不保存设置或应用历史日志。
+
+执行 `--smoke-test --interactive-ui --uia-input --local-terminal-ui-test`，实际操作各配置页、原生测试窗口、保存/重开/取消以及本地 EOF、R 和分屏行为；`--session-exit-ui-test` 可单独检查退出交互。四种主题语言状态均须验证。测试进程临时选择英文键盘布局以稳定输入命令，结束后恢复原布局，这不构成输入法候选窗验收。Cygwin EOF 夹具使用隔离 HOME，不加载用户启动/退出脚本，因为 Shell 的退出脚本可以独立清屏。失败日志留在私人开发输出，不把任意屏幕文本或按键捕获打入发行材料。
+
+默认保留结束会话的输出。重新按下 Ctrl+D 只关闭已结束窗格，最后一个窗格关闭时关闭标签；第一次按住按键的重复事件不得误关。运行中的 Ctrl+D 仍交给原生 Shell。R/r 只重连或重开当前可操作的结束窗格，普通按钮焦点下也有效；编辑框、菜单、SFTP、模态窗口和非活动窗格不得拦截。等待认证前即阻止并发重连，完成后重查窗格身份。标签右键和状态栏提供明确入口，已有明确的自动关闭偏好保留。
+
+本机 SSH 套件还须用 Windows 内置 sshd 与隔离 Cygwin Bash，在直连和三级跳板下真实发送 Ctrl+D 与连续 R；可用 `--ssh-integration --ssh-exit-ui-test <Windows用户>` 专项执行。不得使用 Cygwin sshd 或已保存的用户主机。鼠标触发启动时须保留待执行的焦点意图，等真实左键释放后一次处理；不轮询、不抢编辑框焦点，销毁时注销一次性消息监听。
+
+开发者直接执行 `dotnet build` 输出可能需要仓库内 .NET 10 运行时。验收使用自带运行时的 publish/最终解压包，不能在缺失框架的启动对话框上无期限等待。

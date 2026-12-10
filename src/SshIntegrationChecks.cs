@@ -49,6 +49,16 @@ public static class SshIntegrationChecks
             File.AppendAllText(clientConfig,"\nHost gate-c\n HostName 127.0.0.1\n Port "+ports[3]+"\n");
             var alias=new ServerProfile{Host="test-target",ConfigFile=clientConfig,Authentication=AuthenticationMode.Key};
             var direct=alias with{Host="127.0.0.1",User=user,Port=ports[2],KeyFile=key};
+            void CheckExitedSshRoutes(){
+                var bash=CygwinIntegration.Executable("");Check(bash.Length>0,"Cygwin remote Bash fixture exists for actual SSH Ctrl+D");
+                string home=Path.Combine(directory,"SSH EOF home");Directory.CreateDirectory(home);string posixHome="/cygdrive/"+char.ToLowerInvariant(home[0])+home[2..].Replace('\\','/');
+                string env=Path.Combine(Path.GetDirectoryName(bash)!,"env.exe");Check(File.Exists(env),"isolated Cygwin environment launcher exists");
+                string exitCommand="cmd.exe /d /s /c \""+WindowsCommandLine.Build(env.Replace('\\','/'),["HOME="+posixHome,"HISTFILE=/dev/null","/bin/bash","--noprofile","--norc","-i"])+"\"";
+                string exitConfig=Path.Combine(directory,"SSH EOF config with spaces");File.WriteAllText(exitConfig,"Host exit-target\n HostName 127.0.0.1\n Port "+ports[2]+"\n RemoteCommand "+exitCommand+"\n"+File.ReadAllText(clientConfig));
+                MainWindow.CheckSshExitWorkspace(alias with{Host="exit-target",ConfigFile=exitConfig},Check,"direct");
+                MainWindow.CheckSshExitWorkspace(alias with{Host="exit-target",ConfigFile=exitConfig,JumpHost="gate-a,gate-b,gate-c"},Check,"three-hop");
+            }
+            if(Environment.GetCommandLineArgs().Contains("--ssh-exit-ui-test")){CheckExitedSshRoutes();Check(true,"focused SSH EOF/R reconnect walkthrough complete");return 0;}
             if(Environment.GetCommandLineArgs().Contains("--ssh-codex2-ui-test")){MainWindow.CheckCodex2Workspace(alias with{JumpHost="gate-a,gate-b,gate-c"},directory,Check);Check(true,"focused Codex 2 desktop workflow complete");return 0;}
             if(Environment.GetCommandLineArgs().Contains("--ssh-codex2-test")){CodexWorkflowChecks.Run(new Window(),alias with{JumpHost="gate-a,gate-b,gate-c"},directory,Check).GetAwaiter().GetResult();Check(true,"focused Codex 2 protocol workflow complete");return 0;}
             if(Environment.GetCommandLineArgs().Contains("--ssh-grants-test")){MainWindow.CheckCodexGrantWorkspace(alias with{JumpHost="gate-a,gate-b,gate-c"},Check);Check(true,"focused Codex grants footer regression complete");return 0;}
@@ -165,6 +175,7 @@ public static class SshIntegrationChecks
                 TrzszDesktopCheck.Run(desktopRoute,directory,Check,"three-hop");
                 MainWindow.CheckSshKeyboard(alias,directory,Check,"direct");
                 MainWindow.CheckSshKeyboard(desktopRoute,directory,Check,"three-hop");
+                CheckExitedSshRoutes();
                 MainWindow.CheckSftpWorkspace(desktopRoute,directory,Check);
                 MainWindow.CheckCodexGrantWorkspace(desktopRoute,Check);
                 MainWindow.CheckCodex2Workspace(desktopRoute,directory,Check);

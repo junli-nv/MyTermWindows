@@ -54,8 +54,9 @@ public sealed partial class MainWindow
         }
         using var pointerOrigins=new PointerOriginTrace();
         try{
-            DesktopInput.RequireDesktop();Activate();await Task.Delay(400);await DesktopInput.Activate(this);
+            DesktopInput.RequireDesktop();Activate();await Task.Delay(400);await DesktopInput.Activate(this);using var keyboardLayout=DesktopInput.EnglishKeyboard();
             if(Environment.GetCommandLineArgs().Contains("--focus-ui-test")){await CheckFocusInteractions(Assert);SettingsStore.Save(SettingsStore.Current with{ConfirmClose=false});Pass("focused automatic-input walkthrough complete");Application.Current.Shutdown();return;}
+            if(Environment.GetCommandLineArgs().Contains("--session-exit-ui-test")){await CheckSessionExitInteractions(Assert);SettingsStore.Save(SettingsStore.Current with{ConfirmClose=false});Pass("focused session exit walkthrough complete");Application.Current.Shutdown();return;}
             await Menu(1,newLocalMenu);await Wait(()=>tabs.Items.Count==1&&Current!.Pane.Running,"first real local shell running");
             await DesktopInput.Keys(0x11,0x54);await Wait(()=>tabs.Items.Count==2&&Current!.Pane.Running,"Ctrl+T opens independent shell");
             if(Environment.GetCommandLineArgs().Contains("--tab-close-ui-test")){await CheckTabCloseInteractions(Assert);SettingsStore.Save(SettingsStore.Current with{ConfirmClose=false});Pass("tab close walkthrough complete");Application.Current.Shutdown();return;}
@@ -66,7 +67,10 @@ public sealed partial class MainWindow
             if(Environment.GetCommandLineArgs().Contains("--tmux-ui-test")){await TmuxDesktopCheck.Run(this,Assert);await TmuxDesktopCheck.Run(this,Assert,label:"filter",transferFilter:true);File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"tmux-result.txt"),File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"tmux-local-result.txt"))+File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"tmux-filter-result.txt"))+"\nPASS local and production-filter tmux matrix complete\n");SettingsStore.Save(SettingsStore.Current with{ConfirmClose=false});Pass("focused tmux walkthrough complete");Application.Current.Shutdown();return;}
             if(Environment.GetCommandLineArgs().Contains("--mouse-ui-test")){await CheckMouseInteractions(Assert);SettingsStore.Save(SettingsStore.Current with{ConfirmClose=false});Pass("focused mouse walkthrough complete");Application.Current.Shutdown();return;}
             if(Environment.GetCommandLineArgs().Contains("--native-extension-ui-test")){await CheckNativeExtensionInteractions();SettingsStore.Save(SettingsStore.Current with{ConfirmClose=false});Pass("focused native extension walkthrough complete");Application.Current.Shutdown();return;}
+            if(Environment.GetCommandLineArgs().Contains("--local-terminal-ui-test")){await CheckLocalTerminalSettings(Assert);await CheckSessionExitInteractions(Assert);SettingsStore.Save(SettingsStore.Current with{ConfirmClose=false});Pass("local terminal settings and exit walkthrough complete");Application.Current.Shutdown();return;}
             await CheckFocusInteractions(Assert);
+            await CheckLocalTerminalSettings(Assert);
+            await CheckSessionExitInteractions(Assert);
             await CheckTabCloseInteractions(Assert);
             await CheckWorkspaceInteractions();
             await CheckInteropInteractions(Assert);

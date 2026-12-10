@@ -25,6 +25,12 @@ public static class CoreChecks
             var argv=CommandLineToArgvW(WindowsCommandLine.Build(arguments[0],arguments.Skip(1)),out int count);
             try {Check(count==arguments.Length,"Windows argument count");for(int i=0;i<count;i++)Check(Marshal.PtrToStringUni(Marshal.ReadIntPtr(argv,i*IntPtr.Size))==arguments[i],"argument round-trip "+i);}
             finally{LocalFree(argv);}
+            var wslLine=WslIntegration.CommandLine(["--distribution","Ubuntu Test","--cd",@"C:\workspace folder\","--exec","/bin/sh","-c","printf '%s' \"hello\"","",@"C:\trailing folder\"]);
+            Check(wslLine.Contains(" --distribution \"Ubuntu Test\" --cd ")&&!wslLine.Contains("\"--cd\""),"WSL option tokens remain unquoted for its raw command-line parser");
+            string[] wslArguments=[WslIntegration.Executable,"--distribution","Ubuntu Test","--cd",@"C:\workspace folder\","--exec","/bin/sh","-c","printf '%s' \"hello\"","",@"C:\trailing folder\"];
+            var wslArgv=CommandLineToArgvW(wslLine,out int wslCount);
+            try{Check(wslCount==wslArguments.Length&&Enumerable.Range(0,wslCount).All(i=>Marshal.PtrToStringUni(Marshal.ReadIntPtr(wslArgv,i*IntPtr.Size))==wslArguments[i]),"WSL command line preserves spaced paths, trailing slashes, quotes and empty arguments");}
+            finally{LocalFree(wslArgv);}
             var profile=new ServerProfile{Name="测试",Host="example.com",User="tester",Port=2222};
             profile.Validate();Check(profile.SshArguments().Contains("2222")&&profile.SshArguments()[^2]=="--"&&profile.SshArguments()[^1]=="example.com","SSH argument boundaries");
             ProfileChecks.Run(Check);
@@ -69,6 +75,11 @@ public static class CoreChecks
                 Check(received,"native tool output: "+Path.GetFileName(probe.Item1));
             }
             var before=Process.GetCurrentProcess().HandleCount;
+            var rawOutput=new StringBuilder();using(var rawDone=new ManualResetEventSlim())using(var rawChild=new ConPtySession()){
+                int? rawExit=null;rawChild.Output+=bytes=>{lock(rawOutput)rawOutput.Append(Encoding.UTF8.GetString(bytes));};rawChild.Exited+=code=>{rawExit=code;rawDone.Set();};
+                rawChild.Start(Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe"),["--must-not-be-appended"],rawArguments:"-NoProfile -Command \"Write-Output MYTERM_RAW_ARGUMENTS_OK\"");
+                Check(rawDone.Wait(15000)&&rawExit==0&&rawOutput.ToString().Contains("MYTERM_RAW_ARGUMENTS_OK"),"real ConPTY child receives custom raw arguments instead of generated arguments");
+            }
             for(int i=0;i<5;i++){using var s=new ConPtySession();s.Start(Path.Combine(Environment.SystemDirectory,"cmd.exe"),["/d","/q","/k"]);s.Dispose();Check(!s.IsRunning,"ConPTY cancellation "+i);}
             GC.Collect();GC.WaitForPendingFinalizers();
             Check(Process.GetCurrentProcess().HandleCount-before<30,"bounded handle growth");

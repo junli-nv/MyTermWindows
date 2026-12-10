@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -31,6 +31,7 @@ public sealed record AppSettings
     public string LocalDirectory {get;init;}="";
     public string CygwinRoot {get;init;}="";
     public string WslDistribution {get;init;}="";
+    public LocalTerminalProfiles? LocalTerminals {get;init;}
     public string CodexExecutable {get;init;}="";
     public string CodexDirectory {get;init;}="";
     public CodexProxyMode CodexProxyMode {get;init;}
@@ -70,25 +71,30 @@ public sealed record AppSettings
         if(LocalDirectory==null||LocalDirectory.Any(char.IsControl))throw new ArgumentException("起始目录无效。");
         if(CygwinRoot==null||CygwinRoot.Any(char.IsControl))throw new ArgumentException("Cygwin 安装路径无效。");
         if(WslDistribution==null||WslDistribution.Length>100||WslDistribution.Any(char.IsControl))throw new ArgumentException("WSL 发行版名称无效。");
+        LocalTerminals?.Validate();
         if(CodexExecutable==null||CodexDirectory==null||CodexExecutable.Any(char.IsControl)||CodexDirectory.Any(char.IsControl))throw new ArgumentException("Codex 路径无效。");
         if(CodexConversationRoot==null||CodexConversationRoot.Any(char.IsControl)||CodexConversationRoot.Length>0&&!Path.IsPathFullyQualified(CodexConversationRoot))throw new ArgumentException("Codex 对话存储位置必须是有效的绝对路径。");
         if(CodexHistoryLines is <1 or >10000||CodexHistoryBytes is <1024 or >1048576)throw new ArgumentException("Codex 历史读取范围无效。");
         CodexProxy.Validate(this);
         if(CodexExecution==null)throw new ArgumentException("Codex 执行设置无效。");CodexExecution.Validate();
         if(Appearance==null||Highlighting==null||History==null||!Enum.IsDefined(Selection)||!Enum.IsDefined(AlternateScroll))throw new ArgumentException("终端设置无效。");Appearance.Validate();Highlighting.Validate();History.Validate();
-        if(LocalDirectory.Length>0&&!Directory.Exists(ServerProfile.ExpandPath(LocalDirectory)))
+        if(TerminalOptions.WindowsDirectory.Length>0&&!Directory.Exists(ServerProfile.ExpandPath(TerminalOptions.WindowsDirectory)))
             throw new ArgumentException("本地终端起始目录不存在。");
         if(!File.Exists(ShellPath))throw new ArgumentException(LocalShell==LocalShell.Cygwin?"未找到 Cygwin；请在设置中指定安装目录（包含 bin/bash.exe 和 bin/cygwin1.dll）。":"未找到所选 Shell；请先安装 PowerShell 7，或选择系统自带的 Shell。");
     }
-    [JsonIgnore] public string WorkingDirectory=>LocalDirectory.Length==0?Environment.GetFolderPath(Environment.SpecialFolder.UserProfile):ServerProfile.ExpandPath(LocalDirectory);
-    [JsonIgnore] public string ShellPath=>LocalShell switch {
+    public LocalTerminalOptions OptionsFor(LocalShell shell)=>LocalTerminals?.For(shell)??new(){WindowsDirectory=LocalDirectory,LinuxDirectory=shell==LocalShell.Wsl&&LocalDirectory.Length>0?ServerProfile.ExpandPath(LocalDirectory):""};
+    [JsonIgnore] public LocalTerminalOptions TerminalOptions=>OptionsFor(LocalShell);
+    [JsonIgnore] public string WorkingDirectory=>TerminalOptions.WindowsDirectory.Length==0?Environment.GetFolderPath(Environment.SpecialFolder.UserProfile):ServerProfile.ExpandPath(TerminalOptions.WindowsDirectory);
+    [JsonIgnore] public string ShellPath=>TerminalOptions.Executable.Length>0?ServerProfile.ExpandPath(TerminalOptions.Executable):LocalShell switch {
         LocalShell.CommandPrompt=>Path.Combine(Environment.SystemDirectory,"cmd.exe"),
         LocalShell.PowerShell7=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"PowerShell","7","pwsh.exe"),
         LocalShell.Cygwin=>CygwinIntegration.Executable(CygwinRoot),
         LocalShell.Wsl=>WslIntegration.Executable,
         _=>Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe")
     };
-    [JsonIgnore] public string[] ShellArguments=>LocalShell switch{LocalShell.CommandPrompt=>["/d"],LocalShell.Cygwin=>["--login","-i"],LocalShell.Wsl=>WslIntegration.Arguments(this),_=>["-NoLogo"]};
+    [JsonIgnore] public string[] ShellArguments=>TerminalOptions.UseCustomArguments?[]:LocalShell switch{LocalShell.CommandPrompt=>["/d"],LocalShell.Cygwin=>["--login","-i"],LocalShell.Wsl=>WslIntegration.Arguments(this),_=>["-NoLogo"]};
+    [JsonIgnore] public string? RawShellArguments=>TerminalOptions.UseCustomArguments?TerminalOptions.Arguments:LocalShell==LocalShell.Wsl?WslIntegration.ArgumentText(ShellArguments):null;
+    [JsonIgnore] public string ShellCommandPreview=>WindowsCommandLine.Quote(ShellPath)+(RawShellArguments is{} raw?(raw.Length>0?" "+raw:""):ShellArguments.Length>0?" "+string.Join(" ",ShellArguments.Select(WindowsCommandLine.Quote)):"");
 }
 public static class SettingsStore
 {

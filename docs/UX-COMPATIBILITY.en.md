@@ -1,4 +1,4 @@
-# Interaction behavior and known limits
+﻿# Interaction behavior and known limits
 
 [简体中文](UX-COMPATIBILITY.zh-CN.md) · [Backlog](BACKLOG.en.md)
 

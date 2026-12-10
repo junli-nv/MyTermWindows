@@ -1,4 +1,4 @@
-using System.Windows.Automation.Text;
+﻿using System.Windows.Automation.Text;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -288,6 +288,37 @@ internal static class DesktopInput
             if(modifiersPressed){var releases=keys[..^1].Reverse().Select(k=>Event(k,true)).ToArray();if(SendInput((uint)releases.Length,releases,Marshal.SizeOf<Input>())!=releases.Length)throw new Win32Exception(Marshal.GetLastWin32Error(),"Could not release synthetic modifiers");}
         }
         await Task.Delay(140);
+    }
+
+    internal static async Task Focus(FrameworkElement target)
+    {
+        var owner=Window.GetWindow(target)??throw new InvalidOperationException("No visible owner for UI Automation focus");var hwnd=new WindowInteropHelper(owner).Handle;string name=target.Name;Own(GetForegroundWindow());
+        await Task.Run(()=>{var root=AutomationElement.FromHandle(hwnd);var element=root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,name))??throw new Exception("UI Automation focus target not found");element.SetFocus();});await Task.Delay(150);
+    }
+
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern short VkKeyScan(char character);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)] private static extern IntPtr LoadKeyboardLayout(string layout,uint flags);
+    [DllImport("user32.dll",SetLastError=true)] private static extern IntPtr ActivateKeyboardLayout(IntPtr layout,uint flags);
+    [DllImport("user32.dll")] private static extern IntPtr GetKeyboardLayout(uint thread);
+    internal static IDisposable EnglishKeyboard()
+    {
+        var previous=GetKeyboardLayout(0);var english=LoadKeyboardLayout("00000409",0);if(english==IntPtr.Zero||ActivateKeyboardLayout(english,0)==IntPtr.Zero)throw new Win32Exception(Marshal.GetLastWin32Error(),"Could not select the test thread's English keyboard layout");return new KeyboardLayoutScope(previous);
+    }
+    private sealed class KeyboardLayoutScope(IntPtr previous):IDisposable{public void Dispose()=>ActivateKeyboardLayout(previous,0);}
+    internal static async Task KeyboardText(string text)
+    {
+        foreach(char character in text){int mapping=VkKeyScan(character);if(mapping==-1)throw new ArgumentException("Character has no physical key mapping in the active keyboard layout");var keys=new List<ushort>();int modifiers=(mapping>>8)&0xff;if((modifiers&2)!=0)keys.Add(0x11);if((modifiers&4)!=0)keys.Add(0x12);if((modifiers&1)!=0)keys.Add(0x10);keys.Add((ushort)(mapping&0xff));await Keys(keys.ToArray());}
+    }
+    internal static async Task HoldAndRepeat(ushort modifier,ushort key)
+    {
+        Input Event(ushort code,bool up)=>new(){type=1,payload=new Payload{key=new Key{vk=code,scan=(ushort)MapVirtualKey(code,0),flags=8u|(up?2u:0u)}}};
+        try{Send(Event(modifier,false),Event(key,false));for(int n=0;n<8;n++){await Task.Delay(80);Send(Event(key,false));}}
+        finally{var releases=new[]{Event(key,true),Event(modifier,true)};SendInput((uint)releases.Length,releases,Marshal.SizeOf<Input>());}
+        await Task.Delay(150);
+    }
+    internal static async Task KeyBurst(ushort key)
+    {
+        Input Event(bool up)=>new(){type=1,payload=new Payload{key=new Key{vk=key,scan=(ushort)MapVirtualKey(key,0),flags=8u|(up?2u:0u)}}};Send(Event(false),Event(true),Event(false),Event(true),Event(false),Event(true));await Task.Delay(180);
     }
 
     internal static async Task NewLocalAndTypeImmediately(string text,bool previousTab=false)

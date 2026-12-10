@@ -1,4 +1,4 @@
-# Windows 原生版本验证
+﻿# Windows 原生版本验证
 
 [English](VALIDATION.en.md) · [真实界面回归要求](UI-REGRESSION.zh-CN.md)
 
@@ -24,6 +24,8 @@
 tmux 套件须串行跑本地及正式流过滤路径，并取得 `PASS local and production-filter tmux matrix complete`。本次明确授权专用 Linux 节点时，传入 `--linux-tmux-profile <私有测试配置.json>` 并使用临时公钥；三级本机跳板仍用 Windows 自带 sshd。不得复用此前真实主机授权或提交外部配置/原始诊断。声明 Linux 专项验收通过须同时有直连及三级跳转逐行报告；未获本次授权时须列为未验证环境。
 
 ## 已记录的基线
+
+2.0.3 的 WSL 启动问题已在 Windows 10 19045、WSL 3.0.1、WSL2 模式的 Ubuntu 24.04 上复现并验证。最终便携包解压程序通过 `--smoke-test --interactive-ui --uia-input --wsl-ui-test`：在中英文、深浅主题下实际操作菜单、默认主目录、指定发行版及含空格目录、WSL 作为 Ctrl+T 默认 Shell，核对真实键盘输入的执行输出并关闭自身终端客户端。用户也手动确认更新后的安装可用。这是 WSL 专项验收，不代表所有发行版或其他套件均已在该机器验证；发行验证材料不包含凭据或私人主机诊断。
 
 2.0.1 最终解压包七项验收均通过。[发行验证包](https://github.com/junli-nv/MyTermWindows/releases/download/windows-v2.0.1/MyTermWindows-v2.0.1-validation.zip)记录了四组紧凑 Codex 底栏真实流程、原生/WPF 输入、标签关闭接替、进程树性能、鼠标、本地/正式过滤 tmux 及隔离 Windows SSH 单/多跳传输。Codex 元数据/登录采用合成 CLI，真实账号/模型请求不在该证据范围；环境缺口仍按上文记录。
 

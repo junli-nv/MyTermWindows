@@ -2,7 +2,7 @@
 
 [简体中文](BACKLOG.zh-CN.md) · [Developer guide](DEVELOPMENT.en.md) · [Validation scope](VALIDATION.en.md)
 
-Windows independently maintains the WPF workspace, Microsoft's native terminal control and SSH/SFTP/Codex modules. Current source targets 2.0.2. The recorded 2.0.1 baseline passed all seven suites: core, smoke, real UI, performance, mouse, tmux and isolated SSH. Results and coverage boundaries are recorded in the release validation archive and [2.0.1 validation record](https://github.com/junli-nv/MyTermWindows/releases/download/windows-v2.0.1/MyTermWindows-v2.0.1-validation.zip).
+Windows independently maintains the WPF workspace, Microsoft's native terminal control and SSH/SFTP/Codex modules. Current source targets 2.0.4. The recorded 2.0.1 baseline passed all seven suites: core, smoke, real UI, performance, mouse, tmux and isolated SSH. Results and coverage boundaries are recorded in the release validation archive and [2.0.1 validation record](https://github.com/junli-nv/MyTermWindows/releases/download/windows-v2.0.1/MyTermWindows-v2.0.1-validation.zip).
 
 At the user's request, the improvements below are deferred without a development schedule. Reassess them when actual use reveals a problem or the user requests the feature. Continue fixing existing behavior and running its required regressions.
 
@@ -31,7 +31,7 @@ See the [interaction notes](UX-COMPATIBILITY.en.md) and [Codex guide](CODEX.en.m
 
 ## Environments not yet covered
 
-Dedicated acceptance is still missing for real Codex account/model requests, external IDE reload, actual WSL distributions, IME candidate windows, physical touchpad/touchscreen and the full DPI/GPU/multiple-monitor/RDP matrix. Synthetic CLI tests, Unicode injection or one passing environment cannot establish those cases.
+Dedicated acceptance is still missing for real Codex account/model requests, external IDE reload, WSL distribution/OS combinations beyond Ubuntu 24.04 on Windows 10 19045, IME candidate windows, physical touchpad/touchscreen and the full DPI/GPU/multiple-monitor/RDP matrix. Synthetic CLI tests, Unicode injection or one passing environment cannot establish those cases. The 2.0.3 WSL startup fix passed actual menu/keyboard/native-output checks in both themes/languages on that Windows 10 environment, followed by the user's manual confirmation.
 
 Windows OpenSSH does not support ControlMaster connection reuse; independent execution channels may authenticate again. This is a current platform limitation, not a commitment to replace the SSH backend.
 

@@ -1,4 +1,4 @@
-# MyTerm Windows 2.0.2 使用说明
+# MyTerm Windows 2.0.4 使用说明
 
 [English](README.en.md) · [开发指南](docs/DEVELOPMENT.zh-CN.md) · [后续开发](docs/BACKLOG.zh-CN.md)
 
@@ -31,9 +31,13 @@ MyTerm Windows 是基于 WPF、微软原生终端控件、ConPTY 和 Windows Ope
 
 ## 本地终端
 
-**配置 → 设置 → 终端行为 → 默认本地 Shell** 可选择 Windows PowerShell、命令提示符、已安装的 PowerShell 7、Cygwin Bash 或 WSL。保存后，新建本地终端和 Ctrl+T 使用该选择；会话菜单也可单次打开 Cygwin/WSL。
+在 **配置 → 设置 → 终端行为 → 默认本地终端** 选择默认类型。Windows PowerShell、CMD、PowerShell 7、Cygwin 和 WSL 各有独立配置页；编辑其他页不会更改默认终端。保存后，新建本地终端和 Ctrl+T 使用默认类型；会话菜单也可单次打开 Cygwin/WSL。
 
-Cygwin 须自行安装，可自动检测或指定包含 `bin/bash.exe` 与 `bin/cygwin1.dll` 的根目录。使用内嵌 Bash，不启动 mintty。WSL 为可选功能，须已安装发行版及支持 `--cd` 的 wsl.exe；发行版留空使用默认值。程序不会安装发行版或修改系统默认发行版。当前测试机未验证真实 WSL Linux 会话。
+Cygwin 须自行安装，可自动检测或指定包含 `bin/bash.exe` 与 `bin/cygwin1.dll` 的根目录，使用内嵌 Bash，不启动 mintty。它的起始目录使用 Windows 路径；留空时由登录配置进入 Cygwin 主目录。WSL 则分别设置 Windows 进程工作目录和 Linux 内部起始目录；后者留空使用 Linux 主目录，自动模式下作为 `--cd` 参数。发行版留空使用系统默认值。WSL 仍须自行安装，MyTerm 不会安装它或修改系统默认发行版。Ubuntu 24.04/WSL2 已在 Windows 10 19045、WSL 3.0.1 上验证实际交互，其他环境另有覆盖边界。
+
+各页均可指定程序路径、自定义启动参数、查看实际命令，并用“测试启动”在原生终端中验证未保存的配置。自定义参数完整替代自动参数；WSL 的发行版和 `--cd` 自动字段随之禁用，Windows 进程工作目录仍生效。首次读取旧设置时保留原共用目录；保存新配置后，各终端的值独立维护。
+
+默认在进程退出后保留标签和输出。运行中的 Ctrl+D 交给 Shell；会话结束后重新按一次 Ctrl+D，关闭当前窗格，最后一个窗格关闭时关闭标签。按住第一次 Ctrl+D 产生的重复事件不会误关。R/r 可重新打开本地终端或重连 SSH，状态栏、会话菜单和标签右键也提供入口；输入框和非活动窗格不拦截 R。仍保留可选的正常退出自动关闭设置。Shell 自己的退出脚本也可能清屏，与 MyTerm 的保留行为相互独立。
 
 ## SSH、密码与跳板
 
