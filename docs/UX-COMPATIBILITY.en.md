@@ -1,4 +1,4 @@
-﻿# Interaction behavior and known limits
+# Interaction behavior and known limits
 
 [简体中文](UX-COMPATIBILITY.zh-CN.md) · [Backlog](BACKLOG.en.md)
 
@@ -18,3 +18,5 @@ This document records current Windows behavior and known limits, based in part o
 | Platform conventions | Ctrl shortcuts, Alt rectangle selection, Windows menus; PowerShell/cmd/Cygwin/optional WSL | macOS Command/Option and trackpad gesture details are adapted to Windows, not copied literally. |
 
 Selection edge cases include special Unicode whitespace, hard-line/soft-wrap distinctions, repeated copy-mode scrolling and pane boundaries. Windows whitespace delimiters currently cover space, tab, CR and LF; the broader Unicode whitespace set remains a gap. Full IME, touchpad hardware, DPI/GPU/multiple-monitor/RDP variations, real WSL distributions and real-account Codex sign-in require separately recorded acceptance. An automated fixture is evidence only for its actual executed cases.
+
+Preferred local drag is now optional and off by default under Terminal Behavior. When enabled, unmodified drags select locally even with application mouse tracking; clicks are delivered on release, and wheel/Shift behavior is preserved. Automatic copy is independent. The program's own left-drag action is replaced. See the current user guide and mandatory mouse/tmux regressions.

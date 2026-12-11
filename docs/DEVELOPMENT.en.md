@@ -11,13 +11,13 @@ Use Windows x64 and .NET SDK 10. Run `build/prepare-openssh-client.ps1` for the 
 ./build/prepare-openssh-client.ps1
 ./build/build-transfer-bridge.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v2.0.4
-./build/package-v2.0.4.ps1 -Phase App
-Expand-Archive dist/MyTermWindows-v2.0.4-win-x64.zip "dist/Verified MyTerm 2.0.4"
-./build/validate-v2.0.4.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.4/MyTermWindows"
-./build/validate-v2.0.4.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.4/MyTermWindows" -Ssh
-./build/package-v2.0.4.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 2.0.4/MyTermWindows"
-./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 2.0.4/MyTermWindows"
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v2.0.5
+./build/package-v2.0.5.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v2.0.5-win-x64.zip "dist/Verified MyTerm 2.0.5"
+./build/validate-v2.0.5.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.5/MyTermWindows"
+./build/validate-v2.0.5.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.5/MyTermWindows" -Ssh
+./build/package-v2.0.5.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 2.0.5/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 2.0.5/MyTermWindows"
 ./run.ps1
 ```
 
@@ -97,8 +97,8 @@ Follow [UI regression and acceptance requirements](UI-REGRESSION.en.md): record 
 ## Release sequence
 
 1. Run `build/check-native-boundary.ps1`, `build/check-docs.ps1` and `build/check-locales.ps1`; restore locked dependencies and publish to a clean disposable directory.
-2. Run `build/validate-v2.0.4.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` (add `-LinuxFixtureProfile <private-fixture.json>` only for an explicitly authorized Linux run) for live SSH integration, including the dedicated Linux fixture explicitly authorized for that run. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
-3. Package with `build/package-v2.0.4.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
+2. Run `build/validate-v2.0.5.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` (add `-LinuxFixtureProfile <private-fixture.json>` only for an explicitly authorized Linux run) for live SSH integration, including the dedicated Linux fixture explicitly authorized for that run. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
+3. Package with `build/package-v2.0.5.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
 4. Install the validated extracted folder with `build/install-local.ps1 -SourceDirectory <folder>`. Verify the fixed installation and shortcut, then publish matching source, portable archive, evidence and SHA256 checksums to the Windows repository.
 
 `build.ps1 -Publish` is a development convenience that publishes and installs immediately; it does **not** run acceptance or authorize skipping the release sequence. The GitHub workflow builds and uploads artifacts; it does **not** perform real desktop acceptance or automatically establish a verified GitHub Release. Update versioned script paths when advancing the version.
@@ -240,3 +240,19 @@ An ended session retains output by default. A new Ctrl+D closes only that ended 
 The loopback SSH suite additionally runs real Ctrl+D and rapid R input against Windows built-in sshd with isolated Cygwin Bash, directly and through three jump gates; use `--ssh-integration --ssh-exit-ui-test <WindowsUser>` for the focused case. This is not a Cygwin SSH daemon and never uses saved user profiles. A mouse-originated launch must retain its pending focus intent until the real left-button release, without polling or stealing focus from editors; unsubscribe that one-shot message handler on disposal.
 
 Developer `dotnet build` output can require the repository-local .NET 10 runtime. Use the self-contained publish/extracted package for acceptance instead of silently waiting on an unavailable framework-runtime dialog.
+
+## Preferred drag selection acceptance
+
+The setting defaults to false for missing/legacy settings and persists independently of selection and copying. Keep Microsoft selection and VT encoding. Native API 3 is required; disable the option with a bilingual explanation while retaining the saved value when unavailable.
+
+Use actual mouse input and an independent raw receiver for protocols 1000/1002/1003 in normal/alternate buffers and both themes/languages. Require exact forward/reverse selection and clipboard, no remote press/drag/release during local selection, one paired click after small jitter, unchanged wheel reports, Shift and copy-off behavior. Cancel pending and active gestures on buffer changes or focus/capture loss; never copy a stale range. Focused flags --mouse-ui-test --preferred-drag-ui-test require the usual isolated interactive smoke/UIA flags. Final mouse acceptance must include all four PASS preferred drag walkthrough complete state markers.
+
+Real tmux acceptance must drag without Shift after actual PageUp/PageDown navigation, compare every visible physical row against the independent viewport and preserve scroll position/copy cursor. Keep default-off, Shift, clipboard, ordinary-history and detach/reattach coverage. No screenshots or direct event-handler calls establish acceptance.
+
+### Synthetic text and fixture readiness
+
+A regression captured complete native input for an SSH fixture path, while the Windows shell received one fewer repeated character. Synthetic VK_PACKET text with no scan code produced key-down records without a corresponding release. The native console queue can coalesce equal key-down records. Complete these synthetic character events through Microsoft's native key encoder in Win32 input mode; preserve ordinary physical-key handling and VT mode. Do not replace this with a delay, command retry or a custom VT encoder.
+
+Run --ssh-integration --ssh-keyboard-test with the isolated Windows user, repeatedly covering direct/three-hop launch, exact repeated-letter/digit/Unicode echo, Tab, raw receiver bytes and reconnect output. The test-only failure snapshot records native input, rendered text and focus, and must stay out of public evidence when it contains private machine diagnostics. Record only a synthetic summary publicly.
+
+File-drag fixtures must publish the HWND/result/error file by writing and closing a unique temporary file before an atomic rename. File existence during WriteAllText is not a completed readiness/result signal. Continue asserting real cross-process OLE drag effects and transferred file hashes.

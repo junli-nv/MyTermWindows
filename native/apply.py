@@ -11,6 +11,7 @@ import sys
 root = Path(__file__).resolve().parent
 source = Path(sys.argv[1]).resolve()
 checks = {
+    'src/cascadia/TerminalCore/TerminalApi.cpp': '2d268c765ecf5f4a8ffdcaaab16071131102709fcdf794760a819c29ade01bce',
     'src/types/UiaTextRangeBase.cpp': '8e1ce2ac05357a45a7637cbd2fc0e1c57de0003205f8e9963b82422f990b00bf',
     'src/terminal/adapter/adaptDispatch.cpp': '08ec2ebffaadc0f4c7470aacb013bf5b46b4c50cd156d8eb49936ef805d0f1ff',
     'src/buffer/out/textBuffer.cpp': 'dc25f6e18843c2edad5c74ca32a16e376d3c03b227fc2a35cda3735c4b3061ad',
@@ -72,17 +73,56 @@ cpp = replace(cpp, 'const auto delta{ timestamp - _lastMouseClickTimestamp };', 
 cpp = replace(cpp, '_NumberOfClicks(cursorPosition, std::chrono::steady_clock::now())', '_NumberOfClicks(cursorPosition, static_cast<DWORD>(GetMessageTime()))')
 cpp = replace(cpp, '_lastMouseClickTimestamp = std::chrono::steady_clock::now();', '_lastMouseClickTimestamp = static_cast<DWORD>(GetMessageTime());')
 cpp += '\n#include "MyTermKeywords.inc"\n'
-cpp += '\n#include "MyTermMouse.inc"\n'
+cpp += '\n#include "MyTermMouse.inc"\n#include "MyTermDrag.inc"\n'
+cpp = replace(cpp, '        if (_IsMouseMessage(uMsg))', '        if (publicTerminal->_myTermPreferredMouse(uMsg, wParam, lParam)) return 0;\n        if (_IsMouseMessage(uMsg))')
+cpp = replace(cpp, '    if (_focused == focused)', '    if (!focused) _myTermCancelDrag();\n    if (_focused == focused)')
+move_start = cpp.index('HRESULT HwndTerminal::_MoveSelection(')
+move_end = cpp.index('void HwndTerminal::_ClearSelection()', move_start)
+move_part = cpp[move_start:move_end]
+move_part = replace(move_part, '    const til::size fontSize', '    if (_myTermDrag == MyTermDrag::Selecting && !_myTermDragValidLocked()) { _myTermDrag = MyTermDrag::Cancelled; _terminal->ClearSelection(); _renderer->TriggerSelection(); return S_OK; }\n    const til::size fontSize')
+cpp = cpp[:move_start] + move_part + cpp[move_end:]
 cpp = replace(cpp, '        if (distanceSquared >= maxDistanceSquared)\n', '        if (distanceSquared < std::max(1, maxDistanceSquared)) return S_OK; // Preserve click/line selection until an actual drag begins.\n\n        if (distanceSquared >= maxDistanceSquared)\n')
 core = originals['src/cascadia/TerminalCore/Terminal.hpp']
 core = replace(core, 'public:\n    struct TestDummyMarker', 'public:\n    bool MyTermIsAlternate() const noexcept { return _inAltBuffer(); }\n    struct TestDummyMarker')
 core = replace(core, '    bool MyTermIsAlternate() const noexcept { return _inAltBuffer(); }', '    bool MyTermIsAlternate() const noexcept { return _inAltBuffer(); }\n    HRESULT MyTermSetHistory(int lines) noexcept { _scrollbackLines = std::clamp(lines, 0, 32700); if (_inAltBuffer()) { _deferredResize = _altBufferSize; return S_FALSE; } return UserResize(_mutableViewport.Dimensions()); }')
 core = replace(core, '    bool MyTermIsAlternate() const noexcept', '    const std::wstring& MyTermWordDelimiters() const noexcept { return _wordDelimiters; }\n    void MyTermWordDelimiters(std::wstring_view value) { _wordDelimiters = value; }\n    bool MyTermIsAlternate() const noexcept')
+core = replace(core, '    struct TestDummyMarker', '''    uint64_t MyTermPointerEpoch() const noexcept { return _myTermPointerEpoch; }
+    uint32_t MyTermMouseModes() const noexcept {
+        using Mode = ::Microsoft::Console::VirtualTerminal::TerminalInput::Mode;
+        return (_terminalInput.GetInputMode(Mode::DefaultMouseTracking) ? 1u : 0u) |
+            (_terminalInput.GetInputMode(Mode::ButtonEventMouseTracking) ? 2u : 0u) |
+            (_terminalInput.GetInputMode(Mode::AnyEventMouseTracking) ? 4u : 0u) |
+            (_terminalInput.GetInputMode(Mode::SgrMouseEncoding) ? 8u : 0u) |
+            (_terminalInput.GetInputMode(Mode::Utf8MouseEncoding) ? 16u : 0u);
+    }
+private:
+    uint64_t _myTermPointerEpoch{};
+public:
+    struct TestDummyMarker''')
+core_api = originals['src/cascadia/TerminalCore/TerminalApi.cpp']
+for function in ['UseAlternateScreenBuffer(const TextAttribute& attrs)', 'UseMainScreenBuffer()']:
+    core_api = replace(core_api, 'void Terminal::' + function + '\n{', 'void Terminal::' + function + '\n{\n    ++_myTermPointerEpoch;')
+(source / 'src/cascadia/TerminalCore/TerminalApi.cpp').write_text(core_api, encoding='utf-8')
 core_cpp = originals['src/cascadia/TerminalCore/Terminal.cpp']
+core_cpp = replace(core_cpp, '    const auto keyDown = SynthesizeKeyEvent(true, 1, vkey, scanCode, ch, states.Value());\n    return _getTerminalInput().HandleKey(keyDown);', '''    const auto keyDown = SynthesizeKeyEvent(true, 1, vkey, scanCode, ch, states.Value());
+    auto output = _getTerminalInput().HandleKey(keyDown);
+    // VK_PACKET has no scan code, so SendKeyEvent cannot forward its key-up.
+    // Complete synthetic text events through the native encoder. Otherwise
+    // adjacent equal characters can coalesce into a repeat-count record in
+    // conhost, which some Windows console/SSH consumers do not preserve.
+    using InputMode = ::Microsoft::Console::VirtualTerminal::TerminalInput::Mode;
+    if (scanCode == 0 && (vkey == VK_PACKET || vkey == 0) && _terminalInput.GetInputMode(InputMode::Win32))
+    {
+        auto keyUp = keyDown;
+        keyUp.Event.KeyEvent.bKeyDown = FALSE;
+        auto released = _getTerminalInput().HandleKey(keyUp);
+        if (released) { if (output) output->append(*released); else output = std::move(released); }
+    }
+    return output;''')
 core_cpp = replace(core_cpp, '    if (viewportSize == oldDimensions)', '    if (viewportSize == oldDimensions && (_inAltBuffer() || _mainBuffer->GetSize().Height() == std::clamp(viewportSize.height + _scrollbackLines, 1, SHRT_MAX)))')
 for relative, data in [('src/cascadia/TerminalControl/HwndTerminal.hpp', header), ('src/cascadia/TerminalControl/HwndTerminal.cpp', cpp), ('src/cascadia/TerminalCore/Terminal.hpp', core), ('src/cascadia/TerminalCore/Terminal.cpp', core_cpp)]:
     (source / relative).write_text(data, encoding='utf-8')
-for name in ['MyTermKeywordDeclarations.inc', 'MyTermKeywords.inc', 'MyTermMouse.inc', 'MyTermUiaFocus.inc']:
+for name in ['MyTermKeywordDeclarations.inc', 'MyTermKeywords.inc', 'MyTermMouse.inc', 'MyTermDrag.inc', 'MyTermUiaFocus.inc']:
     shutil.copy2(root / name, source / 'src/cascadia/TerminalControl' / name)
 for name, data in [('HwndTerminal', cpp), ('HwndTerminalAutomationPeer', peer_cpp)]:
     data = replace(data, '#include "pch.h"', '#include "MyTermNativePch.h"')

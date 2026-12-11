@@ -24,7 +24,7 @@ internal sealed class NativeTerminalExtensions
     {
         get{
             if(module==IntPtr.Zero&&!NativeLibrary.TryLoad(System.IO.Path.Combine(AppContext.BaseDirectory,"Microsoft.Terminal.Control.dll"),out module))return false;
-            return NativeLibrary.TryGetExport(module,"MyTermNativeApiVersion",out var address)&&Marshal.GetDelegateForFunctionPointer<VersionFunction>(address)()==2;
+            return NativeLibrary.TryGetExport(module,"MyTermNativeApiVersion",out var address)&&Marshal.GetDelegateForFunctionPointer<VersionFunction>(address)()==3;
         }
     }
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]private delegate uint VersionFunction();
@@ -55,8 +55,11 @@ internal sealed class NativeTerminalExtensions
     }
     [DllImport("Microsoft.Terminal.Control.dll",CallingConvention=CallingConvention.StdCall)]private static extern int MyTermConfigureMouse(IntPtr terminal,int selection,int scrolling,int disableBell);
     [DllImport("Microsoft.Terminal.Control.dll",CallingConvention=CallingConvention.StdCall)]private static extern int MyTermMouseWheel(IntPtr terminal,UIntPtr wParam,IntPtr lParam);
-    private (TerminalSelection,AlternateScroll,bool)? appliedMouse;
-    internal void ConfigureMouse(AppSettings settings,bool codex){var value=(settings.Selection,codex?AlternateScroll.Standard:settings.AlternateScroll,settings.DisableBell);if(appliedMouse==value)return;Marshal.ThrowExceptionForHR(MyTermConfigureMouse(core,(int)value.Item1,(int)value.Item2,value.Item3?1:0));appliedMouse=value;}
+    [DllImport("Microsoft.Terminal.Control.dll",CallingConvention=CallingConvention.StdCall)]private static extern int MyTermPreferLocalDrag(IntPtr terminal,int enabled);
+    [DllImport("Microsoft.Terminal.Control.dll",CallingConvention=CallingConvention.StdCall)]private static extern int MyTermCanCopyOnRelease(IntPtr terminal);
+    internal bool CanCopyOnRelease()=>MyTermCanCopyOnRelease(core)!=0;
+    private (TerminalSelection,AlternateScroll,bool,bool)? appliedMouse;
+    internal void ConfigureMouse(AppSettings settings,bool codex){var value=(settings.Selection,codex?AlternateScroll.Standard:settings.AlternateScroll,settings.DisableBell,settings.PreferLocalDragSelection);if(appliedMouse==value)return;Marshal.ThrowExceptionForHR(MyTermConfigureMouse(core,(int)value.Item1,(int)value.Item2,value.Item3?1:0));Marshal.ThrowExceptionForHR(MyTermPreferLocalDrag(core,value.Item4?1:0));appliedMouse=value;}
     [DllImport("Microsoft.Terminal.Control.dll",CallingConvention=CallingConvention.StdCall)]private static extern IntPtr MyTermSelectionText(IntPtr terminal);
     [DllImport("Microsoft.Terminal.Control.dll",CallingConvention=CallingConvention.StdCall)]private static extern void MyTermClearSelection(IntPtr terminal);
     internal string SelectionText(){var memory=MyTermSelectionText(core);try{return Marshal.PtrToStringUni(memory)??"";}finally{if(memory!=IntPtr.Zero)Marshal.FreeCoTaskMem(memory);}}

@@ -76,7 +76,16 @@ internal static class TmuxDesktopCheck
                     await CompareScreen("rapid navigation mouse="+mouse+" key="+direction);await Select("rapid navigation mouse="+mouse+" key="+direction);await CompareScreen("rapid selection mouse="+mouse+" key="+direction);await DesktopInput.Keys(0x1B);
                 }
             }
-            await Control("set-option -g mouse off");applicationMouse=false;
+            await Control("set-option -g mouse on");applicationMouse=true;SettingsStore.Save(SettingsStore.Current with{PreferLocalDragSelection=true});await Task.Delay(200);
+            for(int step=0;step<3;step++){
+                await DesktopInput.Keys(step==1?(ushort)0x22:(ushort)0x21);await CompareScreen("preferred drag navigation "+step);
+                string beforeDrag=(await Control("display-message -p '#{scroll_position}:#{copy_cursor_y}'")).Trim();
+                var physicalRows=await NativeTerminalAutomation.ReadVisibleRows(pane.NativeHandleForCheck);var token=Regex.Matches(string.Join("\n",physicalRows),@"REC_\d{4}").Cast<Match>().Select(m=>m.Value).First();
+                await ClipboardAccess.SetText("PREFERRED_TMUX_SENTINEL");await DesktopInput.SelectNativeText(pane,token);
+                Verify(await ClipboardAccess.GetText()==token&&await pane.SelectedTextForCheck()==token,"real tmux preferred drag selects exact text without Shift");
+                Verify((await Control("display-message -p '#{scroll_position}:#{copy_cursor_y}'")).Trim()==beforeDrag,"preferred drag never changes real tmux history position or copy cursor");await CompareScreen("preferred drag selection "+step);
+            }
+            SettingsStore.Save(SettingsStore.Current with{PreferLocalDragSelection=false});await Control("set-option -g mouse off");applicationMouse=false;
             var fontBefore=await pane.ReadOptions();
             foreach(var delta in new[]{120,-120,30,30,30,30,-30,-30,-30,-30}){
                 await DesktopInput.Modifiers(()=>DesktopInput.Wheel(pane,delta),0x11);

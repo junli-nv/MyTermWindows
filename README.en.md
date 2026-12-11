@@ -1,4 +1,4 @@
-# MyTerm Windows 2.0.4 user guide
+# MyTerm Windows 2.0.5 user guide
 
 [简体中文](README.zh-CN.md) · [Developer guide](docs/DEVELOPMENT.en.md) · [Backlog](docs/BACKLOG.en.md)
 
@@ -39,7 +39,11 @@ Each page offers an optional executable path, custom launch arguments, the actua
 
 By default, a process exit retains its tab and output. Ctrl+D goes to the running shell; once the session has ended, a fresh Ctrl+D closes that pane, or the tab if it is the last pane. Holding the first Ctrl+D does not close the ended pane through key repeats. R/r reopens a local terminal or reconnects SSH; the status bar, Session menu and tab context menu also expose this action. Text editors and inactive panes do not consume R. The optional automatic-close preference remains available. A shell's own logout scripts can clear its screen independently of MyTerm.
 
+**Terminal Behavior → Prefer terminal text selection on left drag** is off by default. Enable it to drag-select when Vim, tmux or Codex owns the mouse. Small movements and clicks reach the program on release; the wheel is unchanged. Local selection replaces the program's left-drag actions. Windows drag thresholds classify the gesture before sending a press. Copy on select remains independent; Shift+drag still works. Focus/capture loss or screen changes cancel unfinished gestures. The setting saves immediately and survives closing or cancelling Settings.
+
 ## SSH, passwords and jumps
+
+See [jump-host requirements and troubleshooting](docs/SSH-JUMP-HOSTS.en.md).
 
 Create a connection with host, user, port and authentication options. Blank user/port values may inherit OpenSSH configuration. Supported options include Host aliases, Include, key/agent and password/interactive authentication, multiple jumps, first-hop HTTP/SOCKS5 proxies, compression, timeouts and diagnostics.
 

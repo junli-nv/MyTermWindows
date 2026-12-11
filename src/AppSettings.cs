@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -48,6 +48,7 @@ public sealed record AppSettings
     public bool ConfirmClose {get;init;}=true;
     public bool CloseOnExit {get;init;}=false;
     public bool CopyOnSelect {get;init;}=true;
+    public bool PreferLocalDragSelection {get;init;}
     public bool MiddleClickPaste {get;init;}=true;
     public RightClickAction RightClick {get;init;}=RightClickAction.Paste;
     public bool ClipboardShortcuts {get;init;}=true;

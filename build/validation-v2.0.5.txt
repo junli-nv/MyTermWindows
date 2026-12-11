@@ -1,0 +1,43 @@
+MyTerm Windows 2.0.5 acceptance / 验收记录
+STATUS: PASS for the recorded scope / 本记录范围内验收通过
+Date: 2026-12-11
+
+Final candidate ZIP SHA256: a44c9b68f8374e0603991454798c2b21e9977e939b61bff7b1f7aa0c2071b2fc
+Final candidate ZIP size: 73219544 bytes
+Native API: 3
+Native DLL SHA256: 01e788f4e7395e5219907e6e2ae29e1714c7b00f7c43b514a4c193409136472a
+Microsoft upstream revision: 9ae724aa5b080aafbeea2bbf88db630b182cc802
+UIA probe SHA256: 8967c2dcca4fe62dd5e4a4d4f5f84658452d58fd282aa2d7fc24962fe7576c90
+
+Final extracted package acceptance / 最终解压包验收:
+- All seven suites passed against the same frozen program bytes, serially on the visible unlocked desktop.
+- Core 4.57 s; Smoke 22.42 s; UI 407.68 s; Performance/lifecycle 44.04 s; Mouse 527.48 s; Tmux 163.40 s; isolated Windows SSH 683.05 s. Every suite exited 0.
+- Both themes and languages include actual settings changes, mouse routing/clipboard, native/WPF focus, menus/popups, local terminal configuration, Ctrl+D retention/close and R restart. Direct/three-hop SSH, bundled SFTP/SCP and real trzsz file/folder transfers completed their required checks.
+- Source fingerprint SHA256: b00a60499bb060c5c9878c7ffaf44d41c1a9d91c373d3ff3745ff267c4524c87.
+- 七套回归在同一最终解压包上串行通过，退出码均为 0；包含中英文、深浅色、真实键鼠、tmux、SSH 直连/三级跳板及正式传输链路。
+
+Delivery checks / 交付检查:
+- Portable dependency closure: 259 components; bundled OpenSSH, native control, transfer filter and pinned provenance checks passed. Evidence packaging repeats dependency and final-file matching gates.
+- Local installation updated to 2.0.5.0 after all seven suites passed. All 346 installed program/documentation files match the accepted portable manifest. The prior program directory and user configuration are retained, and the stable desktop shortcut still targets the installation directory.
+- 本机已更新为 2.0.5.0，346 个文件与验收包逐一一致，保留旧程序、用户配置及固定桌面快捷方式；中英文文档随安装同步。
+- This immutable archive is prepared before upload. Remote asset sizes/digests and release/tag/source associations are checked separately by the publication helper; this record does not claim a remote check before that action occurs.
+
+Scope and limits / 范围与限制:
+- GUI suites run serially with visible windows on an unlocked desktop, using real input and Windows UI Automation. Screenshots, offscreen rendering, properties and direct handler calls cannot establish UI acceptance.
+- A separate raw receiver validates SGR 1000/1002/1003 application mouse reports in normal/alternate buffers, exact forward/reverse selection and clipboard, CJK/emoji/combining characters, paired jitter clicks, preserved wheel reports, Shift selection, copy-off, and screen/focus/capture cancellation. The Codex native-pane policy is exercised with a synthetic receiver, not a real model request.
+- Real tmux runs locally and through the production transfer-filter path. Independent physical rows, scroll/copy cursor, selection/clipboard, focus, ordinary history and detach/reattach are checked. No fabricated timestamp/probe output is inserted during history navigation.
+- SSH uses isolated loopback Windows built-in sshd with synthetic credentials, including production trzsz + ConPTY + helper single/multi-hop input/output and transfers. No saved user/customer host or previously authorized external node is used.
+- Real WSL distributions and real Codex account/model requests are not rerun in this task. The earlier 2.0.4 Windows 10/Ubuntu WSL acceptance remains historical evidence, not this version's new acceptance. IME candidates, physical touchpad/touchscreen and the full DPI/GPU/monitor/RDP matrix remain untested.
+- The build uses pinned dependencies and native source. NuGet advisory metadata is unavailable (NU1900); no fresh security-advisory verdict is claimed. The native source cache has no .git directory, which emits a feature-generation warning; the pinned archive and original-source hashes remain checked.
+- Performance/lifecycle success establishes responsiveness and native-window/child cleanup, not a CPU-efficiency claim. The 20-tab full process tree measured approximately 584 MiB working set before background output and 602 MiB during that scenario; closing nineteen tabs left one native terminal and no owned children after window exit. Short idle CPU samples varied from 5.2% to 80.2% of one core. The historical 2.0.4 report also contains a 95.9% sample; the source of intermittent elevated idle CPU remains unprofiled. No idle-CPU reduction is claimed by this release.
+- Chinese and English documentation/localization are maintained together. Previous published program/validation archives are not modified. New publication alone does not authorize deleting old releases or tags.
+
+Development findings / 开发阶段发现:
+- Reproduced a real dropped repeated character: the native input trace contained the complete synthetic SSH fixture path, but the Windows shell received one fewer repeated letter and rejected that path. Native focus, foreground ownership and menu state were correct. The native Win32 text path now completes scan-code-free VK_PACKET/zero-key character events with a matching native release, preventing adjacent downs from being coalesced into a repeat record that the downstream console path loses. Ordinary physical-key handling is retained; no artificial delay, command retry or custom VT encoding was added.
+- After that correction, twelve consecutive isolated direct/three-hop keyboard rounds exited 0, including exact repeated-letter/digit/Unicode echo, Tab, raw key bytes and reconnect. The stress-tested program DLL/EXE, native DLL and source fingerprint are byte-identical to this final package. The generic stress log and exact hashes are retained; private raw terminal snapshots are excluded.
+- A second failure exposed a file-drag fixture readiness race: File.Exists became true before WriteAllText closed its HWND file. HWND/result/error files now publish by writing and closing a unique temporary file before renaming it. Real drag/drop and transfer assertions remain unchanged.
+- Two final-package mouse attempts were rejected when the actual pointer left the required drag trajectory: (87,629) became (1068,709) on the earlier candidate, and (458,617) became (919,670) on the corrected candidate. The cause of those interruptions was not established. Failed reports remain private local records. After a twenty-second idle check, the entire corrected-candidate mouse matrix was rerun with all pointer checks intact and a separate read-only mouse-event observer. All four language/theme states passed in 527.48 seconds. No untagged mouse events were observed during that successful mouse run. This establishes the successful run, not a diagnosis of the earlier pointer movements.
+- The initial expanded mouse fixture found its next marker outside the actual visible viewport after retained selections. The fixture now explicitly clears selection/scrolls through real keys at non-gesture mode boundaries and requires the next corpus to be visible. Gesture cancellation cases do not insert those keys while the button is held. This setup operation is not counted as proof of tmux scrolling; independent tmux viewport and state checks remain mandatory.
+- Native input ownership follows pending/selecting/cancelled states. Native screen-buffer epochs detect switching buffers even when dimensions remain unchanged; click pairs are encoded under one native input snapshot. Default-off/unrelated messages take a fast path.
+
+真实窗口串行验收；只使用隔离本机 SSH 与合成凭据。真实 WSL、Codex 模型请求、输入法和完整多屏/DPI 等环境本轮未验收。性能通过指输入响应及窗口/子进程释放；本轮没有承诺降低空闲 CPU，部分短时采样偏高仍待专项定位。

@@ -1,4 +1,4 @@
-﻿# 操作行为与已知边界
+# 操作行为与已知边界
 
 [English](UX-COMPATIBILITY.en.md) · [待开发清单](BACKLOG.zh-CN.md)
 
@@ -18,3 +18,5 @@
 | 平台习惯 | Ctrl 快捷键、Alt 矩形选择、Windows 菜单及 PowerShell/cmd/Cygwin/可选 WSL | macOS 的 Command/Option 和触控板细节按 Windows 习惯适配。 |
 
 选择边界包括特殊 Unicode 空白、硬换行/软折行区分、复制模式反复滚动及窗格边界。Windows 当前词分隔符覆盖空格、Tab、CR、LF，更完整的 Unicode 空白仍有差距。输入法、实际触控板、DPI/GPU/多屏/RDP 组合、真实 WSL 发行版和 Codex 账号登录须另行记录验收；自动化用例只能证明实际执行过的场景。
+
+终端行为新增默认关闭的拖选优先选项。开启后，应用接管鼠标时普通左键拖动也能本地选择，点击在松开时交给程序，滚轮和 Shift 行为保留，自动复制独立设置。程序原有左键拖动被接管；详见当前使用说明及鼠标/tmux 强制回归要求。

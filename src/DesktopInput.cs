@@ -195,12 +195,18 @@ internal static class DesktopInput
         if(rects.Length==0)throw new Exception("Native click text is not visible");var rect=rects[0];double px=rect.Left+rect.Width/(characterOffset.HasValue?4:2),py=rect.Top+rect.Height/2;Trace?.Invoke($"NATIVE-TARGET point={px},{py} visible-bounds={rect}");Own(GetForegroundWindow());Own(WindowFromPoint(new Point{x=(int)px,y=(int)py}));
         await PointerClick(new System.Windows.Point(px,py),2,4,count);await Task.Delay(160);
     }
-    internal static async Task SelectNativeText(TerminalPane pane,string text,int preClicks=0)
+    internal static async Task SelectNativeText(TerminalPane pane,string text,int preClicks=0,bool reverse=false,Func<Task>? whileHeld=null)
     {
         var hwnd=pane.NativeHandleForCheck;
         var bounds=await NativeTerminalAutomation.Run(()=>{var pattern=(TextPattern)AutomationElement.FromHandle(hwnd).GetCurrentPattern(TextPattern.Pattern);var range=pattern.DocumentRange.FindText(text,false,false)??throw new Exception("Visible selection text is missing");return range.GetBoundingRectangles();});
         if(bounds.Length!=1||bounds[0].Width<text.Length)throw new Exception("Selection fixture must occupy one visible physical row");
-        var rect=bounds[0];await DragPoints(new System.Windows.Point(rect.Left+1,rect.Top+rect.Height/2),new System.Windows.Point(rect.Right-1,rect.Top+rect.Height/2),preClicks);
+        var rect=bounds[0];var left=new System.Windows.Point(rect.Left+1,rect.Top+rect.Height/2);var right=new System.Windows.Point(rect.Right-1,rect.Top+rect.Height/2);await DragPoints(reverse?right:left,reverse?left:right,preClicks,whileHeld);
+    }
+    internal static async Task JitterClickNativeText(TerminalPane pane,string text,Func<Task>? whileHeld=null)
+    {
+        var rect=await NativeTerminalAutomation.Run(()=>{var pattern=(TextPattern)AutomationElement.FromHandle(pane.NativeHandleForCheck).GetCurrentPattern(TextPattern.Pattern);return pattern.DocumentRange.FindText(text,false,false)!.GetBoundingRectangles()[0];});
+        var point=new System.Windows.Point(rect.Left+rect.Width/2,rect.Top+rect.Height/2);
+        await PhysicalThread(()=>{PositionPointer(point);bool down=false;try{Send(PointerMove(point),new Input{payload=new Payload{mouse=new Mouse{flags=2}}});down=true;Thread.Sleep(80);if(whileHeld!=null)Application.Current.Dispatcher.InvokeAsync(whileHeld).Task.Unwrap().GetAwaiter().GetResult();Send(PointerMove(new System.Windows.Point(point.X+1,point.Y)));Thread.Sleep(60);Send(new Input{payload=new Payload{mouse=new Mouse{flags=4}}});down=false;}finally{if(down)Send(new Input{payload=new Payload{mouse=new Mouse{flags=4}}});}});await Task.Delay(200);
     }
     internal static async Task Modifiers(Func<Task> action,params ushort[] keys)
     {
@@ -213,7 +219,7 @@ internal static class DesktopInput
         var p=target.PointToScreen(new System.Windows.Point(Math.Min(70,target.ActualWidth/2),target.ActualHeight/2));Own(GetForegroundWindow());Own(WindowFromPoint(new Point{x=(int)p.X,y=(int)p.Y}));
         await PointerClick(p,0x20,0x40);await Task.Delay(140);
     }
-    private static async Task DragPoints(System.Windows.Point from,System.Windows.Point to,int preClicks=0)
+    private static async Task DragPoints(System.Windows.Point from,System.Windows.Point to,int preClicks=0,Func<Task>? whileHeld=null)
     {
         int left=GetSystemMetrics(76),top=GetSystemMetrics(77),width=GetSystemMetrics(78),height=GetSystemMetrics(79);
         Trace?.Invoke($"DRAG from={from} to={to} virtual={left},{top},{width},{height}");
@@ -234,6 +240,7 @@ internal static class DesktopInput
                 for(int i=1;i<=24;i++){Thread.Sleep(25);double x=from.X+(to.X-from.X)*i/24,y=from.Y+(to.Y-from.Y)*i/24;Position(x,y);Send(Move(x,y));}
                 Thread.Sleep(400);Position(to.X,to.Y);Send(Move(to.X,to.Y));Thread.Sleep(40);GetPhysicalCursorPos(out var end);Trace?.Invoke($"DRAG release physical={end.x},{end.y} expected={to}");
                 if(Math.Abs(end.x-to.X)>3||Math.Abs(end.y-to.Y)>3)throw new Exception("Drag pointer left its intended destination before release");
+                if(whileHeld!=null)Application.Current.Dispatcher.InvokeAsync(whileHeld).Task.Unwrap().GetAwaiter().GetResult();
                 Send(Move(to.X,to.Y),new Input{payload=new Payload{mouse=new Mouse{flags=4}}});down=false;
             }finally{if(down){var release=new[]{new Input{payload=new Payload{mouse=new Mouse{flags=4}}}};SendInput(1,release,Marshal.SizeOf<Input>());}SetThreadDpiAwarenessContext(previousDpi);}
         },CancellationToken.None,TaskCreationOptions.LongRunning,TaskScheduler.Default);

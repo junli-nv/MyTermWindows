@@ -1,0 +1,17 @@
+Sequential packet release stress; one process at a time.
+Round=1 Exit=0
+Round=2 Exit=0
+Round=3 Exit=0
+Round=4 Exit=0
+Round=5 Exit=0
+Round=6 Exit=0
+Round=7 Exit=0
+Round=8 Exit=0
+Round=9 Exit=0
+Round=10 Exit=0
+Round=11 Exit=0
+Round=12 Exit=0
+MyTerm.Windows.dll SHA256=7cce1856581432c4fe040a819276d10cf7eacf7d309eb00fc15fd648d56f3a1b
+MyTerm.Windows.exe SHA256=7aabf6c6f45871dc2fc2cd867437f40dccf944ff555677459b8082184b161517
+Microsoft.Terminal.Control.dll SHA256=01e788f4e7395e5219907e6e2ae29e1714c7b00f7c43b514a4c193409136472a
+source-files.sha256 SHA256=b00a60499bb060c5c9878c7ffaf44d41c1a9d91c373d3ff3745ff267c4524c87

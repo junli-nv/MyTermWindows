@@ -218,7 +218,7 @@ foreach(Match match in Regex.Matches(all,"\x1b\\[\\?([0-9;]+)([hl])"))foreach(st
         if(message==0x205)return true;
         if(message==0x7B){if(l.ToInt64()==-1)Dispatcher.BeginInvoke(()=>ShowTerminalMenu(true));return true;}
         if(message==0x208&&(!ApplicationMouse||shift)){if(ctrl)return true;Dispatcher.BeginInvoke(()=>{if(shift)Copy();else if(settings.MiddleClickPaste)Paste();});return true;}
-        if(message==0x202&&settings.CopyOnSelect&&(!ApplicationMouse||shift))Dispatcher.BeginInvoke(Copy);
+        if(message==0x202&&settings.CopyOnSelect&&(extensions?.CanCopyOnRelease()??(!ApplicationMouse||shift)))Dispatcher.BeginInvoke(Copy);
         if(message==0x20A&&!shift&&!alt){if(extensions?.Wheel(w,l)==true)return true;if(ctrl){int delta=(short)((w.ToInt64()>>16)&0xffff);Dispatcher.BeginInvoke(()=>Scroll(delta>0?"lineUp":"lineDown"));return true;}}
         return false;
     }

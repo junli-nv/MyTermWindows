@@ -15,12 +15,15 @@ public sealed partial class MainWindow
     }
     private async Task CheckSshKeyboardInteractions(ServerProfile profile,string fixture,Action<bool,string> check,string label)
     {
+        var nativeInputTrace=new System.Text.StringBuilder();
+        void Observe(TerminalPane source){source.ObservedInputForCheck+=text=>{lock(nativeInputTrace)nativeInputTrace.AppendLine(Convert.ToHexString(System.Text.Encoding.UTF8.GetBytes(text)));};}
         async Task Wait(Func<bool> predicate,string message){for(int i=0;i<150&&!predicate();i++)await Task.Delay(100);check(predicate(),label+" "+message);}
-        async Task Output(TerminalPane pane,string marker){for(int i=0;i<100;i++){if((await pane.ReadScreen()).Split('\n').Any(l=>l.Trim()==marker)){check(true,label+" "+marker);return;}await Task.Delay(100);}throw new Exception(label+" missing executed output: "+marker);}
+        async Task Output(TerminalPane pane,string marker){for(int i=0;i<100;i++){if((await pane.ReadScreen()).Split('\n').Any(l=>l.Trim()==marker)){check(true,label+" "+marker);return;}await Task.Delay(100);}string trace;lock(nativeInputTrace)trace=nativeInputTrace.ToString();File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"ssh-keyboard-failure.txt"),label+" missing "+marker+"\n"+pane.DiagnosticState+"\nNativeFocus="+NativeTerminalInput.HasFocus(pane.NativeHandleForCheck)+" Foreground="+DesktopInput.ForegroundIs(this)+" FrameworkFocus="+System.Windows.Input.Keyboard.FocusedElement?.GetType().Name+" Menu="+DesktopInput.InMenuMode+" Capture="+System.Windows.Input.Mouse.Captured?.GetType().Name+"\nSCREEN\n"+await pane.ReadScreen()+"\nNATIVE INPUT HEX\n"+trace);throw new Exception(label+" missing executed output: "+marker);}
         DesktopInput.RequireDesktop();await DesktopInput.Activate(this);
         await Wait(()=>servers.ItemContainerGenerator.ContainerFromIndex(0) is FrameworkElement,"keyboard fixture sidebar ready");await DesktopInput.Click((FrameworkElement)servers.ItemContainerGenerator.ContainerFromIndex(0));
         await DesktopInput.Keys(0x0D);await Wait(()=>Current?.Authentication?.IsAuthenticated==true&&Current.Pane.Running,"keyboard route authenticated");
-        var pane=Current!.Pane;var tab=tabs.SelectedItem;await Wait(()=>NativeTerminalInput.HasFocus(pane.NativeHandleForCheck),"SSH launch focuses native terminal without clicking it");
+        var pane=Current!.Pane;Observe(pane);var tab=tabs.SelectedItem;await Wait(()=>NativeTerminalInput.HasFocus(pane.NativeHandleForCheck),"SSH launch focuses native terminal without clicking it");
+        const string repeated="MYTERM_REPEAT_ssss_aaaa_1111_zzzz_中文中文_😀😀";await DesktopInput.Text("echo "+repeated);await DesktopInput.Keys(0x0D);await Output(pane,repeated);
         var directory=Path.Combine(fixture,"key completion");Directory.CreateDirectory(directory);File.WriteAllText(Path.Combine(directory,"complete-target.txt"),"MYTERM_TAB_COMPLETION_OK\r\n");
         await DesktopInput.Text("cd /d \""+directory+"\"");await DesktopInput.Keys(0x0D);await Task.Delay(300);
         await DesktopInput.Text("type complete-");await DesktopInput.Keys(0x09);
@@ -28,7 +31,7 @@ public sealed partial class MainWindow
         await DesktopInput.Keys(0x0D);await Output(pane,"MYTERM_TAB_COMPLETION_OK");
         await DesktopInput.Text("echo MYTERM_AFTER_TAB_OK");await DesktopInput.Keys(0x0D);await Output(pane,"MYTERM_AFTER_TAB_OK");
         await CheckTerminalKeyMatrix(pane,directory,check,label);
-        await DesktopInput.Text("exit");await DesktopInput.Keys(0x0D);await Wait(()=>pane.Stopped,"actual SSH shell exits before reconnect");await DesktopInput.Menu(mainMenu,1,reconnectMenu);await Wait(()=>Current?.Pane!=pane&&Current?.Authentication?.IsAuthenticated==true&&Current.Pane.Running,"actual reconnect replaces and authenticates terminal");var reconnected=Current!.Pane;await Wait(()=>NativeTerminalInput.HasFocus(reconnected.NativeHandleForCheck),"reconnected SSH terminal focuses without a terminal click");await DesktopInput.Text("echo MYTERM_RECONNECT_FOCUS_OK");await DesktopInput.Keys(0x0D);await Output(reconnected,"MYTERM_RECONNECT_FOCUS_OK");
+        await DesktopInput.Text("exit");await DesktopInput.Keys(0x0D);await Wait(()=>pane.Stopped,"actual SSH shell exits before reconnect");await DesktopInput.Menu(mainMenu,1,reconnectMenu);await Wait(()=>Current?.Pane!=pane&&Current?.Authentication?.IsAuthenticated==true&&Current.Pane.Running,"actual reconnect replaces and authenticates terminal");var reconnected=Current!.Pane;Observe(reconnected);await Wait(()=>NativeTerminalInput.HasFocus(reconnected.NativeHandleForCheck),"reconnected SSH terminal focuses without a terminal click");await DesktopInput.Text("echo MYTERM_RECONNECT_FOCUS_OK");await DesktopInput.Keys(0x0D);await Output(reconnected,"MYTERM_RECONNECT_FOCUS_OK");
 
     }
     private async Task CheckTerminalKeyMatrix(TerminalPane pane,string directory,Action<bool,string> check,string label)

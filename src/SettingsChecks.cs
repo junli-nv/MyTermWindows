@@ -8,6 +8,8 @@ internal static class SettingsChecks
         Directory.CreateDirectory(dir);var path=Path.Combine(dir,"settings.json");
         try{
             var defaults=SettingsStore.LoadFrom(path);
+            check(!defaults.PreferLocalDragSelection,"preferred local drag is off for new and legacy settings");
+            SettingsStore.SaveTo(defaults with{PreferLocalDragSelection=true},path);check(SettingsStore.LoadFrom(path).PreferLocalDragSelection,"preferred local drag persists without changing other selection preferences");File.Delete(path);
             var cygwinRoot=CygwinIntegration.ResolveRoot();if(cygwinRoot.Length>0)check(CygwinIntegration.EnvironmentFor(new AppSettings{CygwinRoot=cygwinRoot}).GetValueOrDefault("PATH","").StartsWith(Path.Combine(cygwinRoot,"bin"),StringComparison.OrdinalIgnoreCase),"Cygwin environment resolution is independent of the globally selected default shell");
             check(!defaults.CloseOnExit,"new profiles retain exited terminal output until a separate close action");
             File.WriteAllText(path,"{\"CloseOnExit\":false}");check(!SettingsStore.LoadFrom(path).CloseOnExit,"explicit keep-exited-output preference is preserved");File.Delete(path);

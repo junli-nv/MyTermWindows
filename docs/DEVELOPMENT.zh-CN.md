@@ -11,13 +11,13 @@
 ./build/prepare-openssh-client.ps1
 ./build/build-transfer-bridge.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v2.0.4
-./build/package-v2.0.4.ps1 -Phase App
-Expand-Archive dist/MyTermWindows-v2.0.4-win-x64.zip "dist/Verified MyTerm 2.0.4"
-./build/validate-v2.0.4.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.4/MyTermWindows"
-./build/validate-v2.0.4.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.4/MyTermWindows" -Ssh
-./build/package-v2.0.4.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 2.0.4/MyTermWindows"
-./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 2.0.4/MyTermWindows"
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v2.0.5
+./build/package-v2.0.5.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v2.0.5-win-x64.zip "dist/Verified MyTerm 2.0.5"
+./build/validate-v2.0.5.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.5/MyTermWindows"
+./build/validate-v2.0.5.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.5/MyTermWindows" -Ssh
+./build/package-v2.0.5.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 2.0.5/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 2.0.5/MyTermWindows"
 ./run.ps1
 ```
 
@@ -97,8 +97,8 @@ MyTermWindows 是独立 Windows 项目。路线、配置/数据格式、发布�
 ## 发行顺序
 
 1. 执行 `build/check-native-boundary.ps1`、`build/check-docs.ps1` 与 `build/check-locales.ps1`，按锁文件恢复依赖，发布到干净的一次性目录。
-2. 执行 `build/validate-v2.0.4.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh` 运行本机隔离 SSH 集成；仅获得当次明确授权后，才可另外指定 `-LinuxFixtureProfile <私有测试配置.json>` 增加 Linux tmux 验收。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
-3. 使用 `build/package-v2.0.4.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
+2. 执行 `build/validate-v2.0.5.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh` 运行本机隔离 SSH 集成；仅获得当次明确授权后，才可另外指定 `-LinuxFixtureProfile <私有测试配置.json>` 增加 Linux tmux 验收。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
+3. 使用 `build/package-v2.0.5.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
 4. 用 `build/install-local.ps1 -SourceDirectory <解压程序目录>` 安装已验证的包，检查固定目录与快捷方式，再向 Windows 仓库发布匹配的源码、便携包、验证材料和 SHA256。
 
 `build.ps1 -Publish` 构建候选包，优先使用 `tools/dotnet/dotnet.exe`。最终解压包完成验收后，再执行 `build/install-local.ps1 -SourceDirectory <解压目录>` 更新本机；安装暂存文件并保留上一版，固定快捷方式指向 `dist/MyTermWindows/MyTerm.Windows.exe`。正在运行的 SSH 会话不会被自动结束；AppData 配置独立于程序更新。
@@ -240,3 +240,19 @@ LocalTerminalOptions/LocalTerminalProfiles 为五类本地 Shell 分别保存程
 本机 SSH 套件还须用 Windows 内置 sshd 与隔离 Cygwin Bash，在直连和三级跳板下真实发送 Ctrl+D 与连续 R；可用 `--ssh-integration --ssh-exit-ui-test <Windows用户>` 专项执行。不得使用 Cygwin sshd 或已保存的用户主机。鼠标触发启动时须保留待执行的焦点意图，等真实左键释放后一次处理；不轮询、不抢编辑框焦点，销毁时注销一次性消息监听。
 
 开发者直接执行 `dotnet build` 输出可能需要仓库内 .NET 10 运行时。验收使用自带运行时的 publish/最终解压包，不能在缺失框架的启动对话框上无期限等待。
+
+## 拖选优先验收
+
+旧配置缺失时默认关闭，独立保存，不改变文本选择方式和自动复制。使用微软原生选择和 VT 编码；需要原生 API 3，不可用时禁用、保留已保存值，并给出中英文说明。
+
+用真实鼠标和独立原始接收端覆盖 1000/1002/1003 协议、普通/备用屏幕、中英文和深浅色。核对正向/反向精确选区和剪贴板；本地选择不能向远端发送按下/拖动/松开；小幅抖动只发送一对点击，滚轮不变；覆盖 Shift 和关闭自动复制。切换缓冲区、失焦或丢失捕获时取消待定/进行中的手势，不能复制旧选区。专项 --mouse-ui-test --preferred-drag-ui-test 仍须带隔离交互 smoke/UIA 参数，最终鼠标报告须有四个状态的 PASS preferred drag walkthrough complete 标记。
+
+真实 tmux 中实际上下翻页后，不按 Shift 拖选；逐行核对全部可见物理行与独立视口，滚动位置和复制光标不得改变。保留默认关闭、Shift、剪贴板、普通历史及分离重连矩阵。截图和直接调用事件处理函数不能代替验收。
+
+### 合成文本与测试工具就绪信号
+
+回归现场确认：原生输入记录中的 SSH 测试路径完整，Windows Shell 却少收到一个重复字符。没有扫描码的合成 VK_PACKET 文本只生成了按下，没有对应松开；原生控制台队列可合并相同的按下记录。Win32 输入模式下须通过微软原生编码器补齐这类合成字符的配对，保留普通物理键和 VT 模式，不得用延时、重发命令或自写 VT 编码掩盖。
+
+使用隔离 Windows 用户重复运行 --ssh-integration --ssh-keyboard-test，覆盖直连/三级跳板启动、重复字母/数字/Unicode 的精确回显、Tab、原始接收字节和重连后输出。测试专用失败快照保存实际输入、终端文本和焦点；含私人机器诊断的原始文件不能放入公开证据，只记录合成场景摘要。
+
+文件拖放测试工具须先写完并关闭唯一临时文件，再原子改名发布 HWND、结果和错误信号；WriteAllText 尚未结束时的文件存在不等于就绪。继续核对真实跨进程 OLE 拖放结果和传输文件哈希。

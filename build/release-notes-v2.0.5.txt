@@ -1,0 +1,19 @@
+中文
+
+- 终端行为新增“左键拖动优先划选终端文本”，默认关闭并立即保存。开启后，在启用鼠标报告的 Vim、tmux、Codex 等程序中也能直接拖选。
+- 点击在松开时成对交给程序，滚轮和 Shift 选择保持原行为；“选中即复制”仍独立控制复制。程序原有左键拖动会被本地划选接管。
+- 手势超过 Windows 拖动阈值才进入原生字符选择；切换屏幕、失焦或丢失鼠标捕获时取消，避免部分点击或旧选区误复制。继续使用微软的原生选择和鼠标编码，原生扩展接口升级为 API 3。
+- 新增中英文 SSH 跳板机条件与排障指南，说明逐跳认证、网络、服务端转发/密钥/目的地限制，以及连接探测和最终终端验收的区别。
+- 扩展真实鼠标、独立输入接收端、中文/emoji/组合字符、Codex 原生窗格及 tmux 历史回归；中英文说明同步更新。
+- 修正合成文本快速输入时重复字符可能在 Windows 输入链路中丢失的问题，并修复拖放测试工具的文件就绪竞态。
+- 最终解压包的核心、启动、真实界面、多标签生命周期、鼠标、tmux 和隔离 SSH 七套回归全部通过；重复字符输入另通过 12 轮专项。真实 Codex 模型、WSL 发行版、输入法及完整多屏/DPI 组合本轮未重测；空闲 CPU 尚未专项优化。
+
+English
+
+- Terminal Behavior adds “Prefer terminal text selection on left drag”, off by default and saved immediately. Enable direct drag selection in mouse-aware Vim, tmux and Codex sessions.
+- Programs receive paired clicks on release; wheel behavior and Shift selection are retained. Copy on select remains independent. Local selection replaces the program's left-drag actions.
+- Native character selection starts only after the Windows drag threshold. Screen changes or focus/capture loss cancel the gesture without partial clicks or stale copies. Microsoft selection and mouse encoding remain in use; the native extension ABI is now API 3.
+- Add Chinese and English SSH jump-host requirements and troubleshooting, covering per-hop authentication/network, server forwarding/key/destination restrictions, and the distinction between probes and final terminal acceptance.
+- Extend actual mouse, independent receiver, CJK/emoji/combining-character, Codex native-pane and tmux history regressions, with matching bilingual documentation.
+- Complete native key pairing for synthetic text to prevent dropped repeated characters in the Windows input path, and fix the file-drag fixture's readiness publication race.
+- All seven final extracted-package suites passed: core, smoke, actual UI, multi-tab lifecycle, mouse, tmux and isolated SSH; repeated input also passed twelve focused rounds. Real Codex model requests, WSL distributions, IME and the full multi-monitor/DPI matrix were not rerun. This release does not claim an idle-CPU optimization.

@@ -11,6 +11,11 @@ public:
     void _myTermSelectionReleased(LPARAM lParam);
     void _myTermSelectLine(til::point cell);
     void _myTermSelectionStarted(til::point cell, unsigned int clicks);
+    void MyTermPreferLocalDrag(bool enabled) { _myTermPreferDrag = enabled; }
+    bool MyTermCanCopyOnRelease();
+    bool _myTermPreferredMouse(UINT message, WPARAM keys, LPARAM position);
+    void _myTermCancelDrag();
+    bool _myTermDragValidLocked() const;
 
 private:
     struct MyTermRule { std::wstring term; COLORREF color; uint32_t flags; };
@@ -26,6 +31,14 @@ private:
     std::wstring _myTermOriginalDelimiters;
     bool _myTermLogicalLineSelected{};
     til::point _myTermLineStart{}, _myTermLineEnd{};
+    enum class MyTermDrag { None, Pending, Selecting, Cancelled };
+    MyTermDrag _myTermDrag{ MyTermDrag::None };
+    bool _myTermPreferDrag{};
+    LPARAM _myTermDragPress{};
+    uint64_t _myTermDragEpoch{};
+    uint32_t _myTermDragMode{};
+    int _myTermDragTop{};
+    til::size _myTermDragGrid{}, _myTermDragFont{};
 
     void _myTermRestore();
     void _myTermDecorate();
