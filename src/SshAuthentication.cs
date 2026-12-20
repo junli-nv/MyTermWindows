@@ -40,6 +40,13 @@ internal sealed class SshAuthentication : IDisposable
     private readonly Dictionary<Guid,string> initialHopPasswords=[];
     public bool IsAuthenticated{get;private set;}
     public bool WaitingForInput{get;private set;}
+    private volatile bool receivedChallenge;
+    private volatile bool promptCancelled;
+    private bool passwordRetry;
+    internal bool PasswordRetryForCheck=>passwordRetry;
+    private SshLoginDiagnostics? loginDiagnostics;
+    public event Action<string>? DiagnosticOutput;
+    internal bool CanRetryPassword(int code)=>code==255&&profile.Authentication==AuthenticationMode.Automatic&&!passwordRetry&&!receivedChallenge&&!IsAuthenticated&&loginDiagnostics?.ExhaustedKeys()==true;
     internal string ConnectionScope=>scope;
     private NamedPipeServerStream? waiting;
     private ServerProfile runtimeProfile;
@@ -59,10 +66,10 @@ internal sealed class SshAuthentication : IDisposable
         if(profile.X11!=X11Mode.Disabled&&profile.XDisplay.Length>0)Environment["DISPLAY"]=profile.XDisplay;
         _=Listen();
     }
-    public static async Task<SshAuthentication> Create(ServerProfile profile,Window owner,string? initialPassword=null,IReadOnlyDictionary<Guid,string>? hopPasswords=null)
+    public static async Task<SshAuthentication> Create(ServerProfile profile,Window owner,string? initialPassword=null,IReadOnlyDictionary<Guid,string>? hopPasswords=null,bool passwordRetry=false)
     {
         var identity=await SshIdentity.Resolve(profile);var authentication=new SshAuthentication(profile,identity,owner,initialPassword:initialPassword,hopPasswords:hopPasswords);
-        try{await authentication.PrepareJumps();return authentication;}catch{authentication.Dispose();throw;}
+        try{authentication.passwordRetry=passwordRetry;await authentication.PrepareJumps();return authentication;}catch{authentication.Dispose();throw;}
     }
     public string[] OptionsFor(bool interactive)=>BuildOptions(interactive);
     private string[] BuildOptions(bool interactive,bool includeForwards=true)
@@ -75,10 +82,19 @@ internal sealed class SshAuthentication : IDisposable
         }
         return Options.Concat(options).ToArray();
     }
-    public string[] Arguments(bool includeForwards=true)=>BuildOptions(true,includeForwards).Concat(["--",runtimeProfile.Host.Trim('[',']')]).ToArray();
+    public string[] Arguments(bool includeForwards=true){var options=BuildOptions(true,includeForwards);if(profile.Authentication==AuthenticationMode.Automatic){if(passwordRetry)options=new[]{"-o","PubkeyAuthentication=no","-o","PreferredAuthentications=password,keyboard-interactive"}.Concat(options).ToArray();else{if(loginDiagnostics==null){loginDiagnostics=new();loginDiagnostics.Output+=text=>DiagnosticOutput?.Invoke(text);}options=new[]{"-E",loginDiagnostics.Path}.Concat(options).ToArray();}}return options.Concat(["--",runtimeProfile.Host.Trim('[',']')]).ToArray();}
     private async Task PrepareJumps()
     {
         var namedRoute=profile.JumpHost.Length>0?profile.JumpHost:identity.Jump;
+        if(profile.DetailedJumps.Count==0&&namedRoute.Length>0&&namedRoute!="none"){
+            ServerProfile.ValidateJump(namedRoute);
+            foreach(string entry in namedRoute.Split(',')){
+                int at=entry.LastIndexOf('@');string user=at<0?"":entry[..at],endpoint=at<0?entry:entry[(at+1)..],host;int port=0;
+                if(endpoint.StartsWith('[')){int close=endpoint.IndexOf(']');host=endpoint[1..close];if(close+1<endpoint.Length)port=int.Parse(endpoint[(close+2)..]);}else{int colon=endpoint.LastIndexOf(':');host=colon<0?endpoint:endpoint[..colon];if(colon>=0)port=int.Parse(endpoint[(colon+1)..]);}
+                var id=new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(profile.Id.ToString("N")+"\n"+entry))[..16]);
+                var hop=new ServerProfile{Id=id,Host=host,User=user,Port=port,ConfigFile=profile.ConfigFile,Name=entry};var resolved=await SshIdentity.Resolve(hop);cancellation.Token.ThrowIfCancellationRequested();hopAccounts[resolved.Scope(hop)+":password"]=(hop,resolved);
+            }
+        }
         if(profile.DetailedJumps.Count==0&&(profile.Proxy==SshNetworkProxy.None||namedRoute.Length==0||namedRoute=="none"))return;
         var text=new StringBuilder();var aliases=new List<string>();
         string Quote(string value)=>"\""+value.Replace('\\','/').Replace("\"","\\\"")+"\"";
@@ -89,6 +105,7 @@ internal sealed class SshAuthentication : IDisposable
             text.AppendLine("Host "+alias).AppendLine(" HostName "+Quote(resolved.Host.Trim('[',']'))).AppendLine(" User "+Quote(resolved.User)).AppendLine(" Port "+resolved.Port).AppendLine(" PermitLocalCommand no");
             if(i==0&&profile.Proxy!=SshNetworkProxy.None)text.AppendLine(" ProxyCommand "+SshProxy.Command(profile));
             if(resolved.KeyFile.Length>0&&hop.Authentication!=AuthenticationMode.Password)text.AppendLine(" IdentityFile "+Quote(ServerProfile.ExpandPath(resolved.KeyFile)));
+            if(hop.Authentication==AuthenticationMode.Automatic){text.AppendLine(" PreferredAuthentications publickey,password,keyboard-interactive,gssapi-with-mic,hostbased");if(hop.KeyFile.Length>0)text.AppendLine(" IdentitiesOnly yes");}
             if(hop.Authentication==AuthenticationMode.Password)text.AppendLine(" PubkeyAuthentication no\n PreferredAuthentications keyboard-interactive,password");
             else if(hop.Authentication==AuthenticationMode.Key)text.AppendLine(" PasswordAuthentication no\n KbdInteractiveAuthentication no\n PreferredAuthentications publickey");
             var account=resolved.Scope(hop)+":password";hopAccounts[account]=(hop,resolved);
@@ -119,7 +136,7 @@ internal sealed class SshAuthentication : IDisposable
                 await prompts.WaitAsync(ct);
                 try{
                     if(request.Authenticated){Authenticated();await AuthWire.Write(pipe,new AuthReply(""),ct);return;}
-                    var answer=await Answer(request.Prompt??"",request.Hint,ct);await AuthWire.Write(pipe,new AuthReply(answer),ct);
+                    receivedChallenge=true;var answer=await Answer(request.Prompt??"",request.Hint,ct);await AuthWire.Write(pipe,new AuthReply(answer),ct);
                 }finally{prompts.Release();}
             }catch(Exception ex) when(ex is IOException or OperationCanceledException or ObjectDisposedException or JsonException){ }
         }
@@ -129,11 +146,12 @@ internal sealed class SshAuthentication : IDisposable
     {
         if(profile.Authentication==AuthenticationMode.Key)return false;
         // Prompt text has no port: ambiguous jump routes must never receive the target secret.
-        if(!string.IsNullOrWhiteSpace(profile.JumpHost)&&profile.JumpHost!="none")return false;
+        if(hopAccounts.Values.Any(hop=>PromptMatches(prompt,hop.Identity,hop.Profile.Host)))return false;
         return new[]{identity.Host,profile.Host.Trim('[',']')}.Distinct().Any(host=>new[]{identity.User+"@"+host+"'s password:","("+identity.User+"@"+host+") Password:"}.Any(value=>string.Equals(value,prompt.Trim(),StringComparison.OrdinalIgnoreCase)));
     }
     private async Task<string?> Answer(string prompt,string? hint,CancellationToken ct)
     {
+        if(promptCancelled||ct.IsCancellationRequested)return null;
         bool password=IsPassword(prompt);var matches=hopAccounts.Where(pair=>PromptMatches(prompt,pair.Value.Identity,pair.Value.Profile.Host)&&pair.Value.Profile.Authentication!=AuthenticationMode.Key).ToArray();bool destination=Destination(prompt)&&matches.Length==0;
         var account=destination?scope+":password":matches.Length==1&&!PromptMatches(prompt,identity,profile.Host)?matches[0].Key:scope+":"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(prompt.Trim())));
         if(matches.Length==1&&account==matches[0].Key){var hop=matches[0].Value;metadata[account]=(hop.Profile.Id,hop.Profile.DisplayName,hop.Identity.User+"@"+hop.Identity.Host+":"+hop.Identity.Port);}
@@ -143,14 +161,15 @@ internal sealed class SshAuthentication : IDisposable
             if(!repeat&&destination&&initialPassword!=null){var supplied=initialPassword;initialPassword=null;return supplied;}
             if(!repeat&&matches.Length==1&&!PromptMatches(prompt,identity,profile.Host)&&initialHopPasswords.Remove(matches[0].Value.Profile.Id,out var suppliedHop))return suppliedHop;
             if(!repeat){var saved=store.Get(account);if(saved!=null)return saved;}
-            else store.Delete(account);
+            // A repeated challenge may be a method change. Retire this
+            // candidate only for this attempt; cancellation must retain it.
         }
         return await owner.Dispatcher.InvokeAsync(()=>{
             if(ct.IsCancellationRequested)return null;WaitingForInput=true;try{
             if(hint=="confirm"||prompt.Contains("Are you sure you want to continue connecting",StringComparison.OrdinalIgnoreCase))return AppDialog.Show(owner,prompt,"SSH 主机指纹确认",MessageBoxButton.YesNo,MessageBoxImage.Question)==MessageBoxResult.Yes?"yes":null;
             var dialog=new SshPasswordWindow(profile.DisplayName,prompt,password,repeat){Owner=owner};
             using var registration=ct.Register(()=>owner.Dispatcher.BeginInvoke(()=>dialog.Close()));
-            if(dialog.ShowDialog()!=true)return null;
+            if(dialog.ShowDialog()!=true){promptCancelled=true;lock(pending)pending.Clear();return null;}
             if(password&&dialog.Remember)lock(pending)pending[account]=dialog.Answer;
             return dialog.Answer;
 
@@ -159,10 +178,10 @@ internal sealed class SshAuthentication : IDisposable
     }
     public void Authenticated()
     {
-        lock(pending){foreach(var pair in pending){var detail=metadata.GetValueOrDefault(pair.Key,(Id:profile.Id,Label:profile.DisplayName,Endpoint:identity.User+"@"+identity.Host+":"+identity.Port));store.Save(pair.Key,detail.Id,detail.Label,detail.Endpoint,pair.Value);}pending.Clear();IsAuthenticated=true;}
+        lock(pending){foreach(var pair in pending){var detail=metadata.GetValueOrDefault(pair.Key,(Id:profile.Id,Label:profile.DisplayName,Endpoint:identity.User+"@"+identity.Host+":"+identity.Port));store.Save(pair.Key,detail.Id,detail.Label,detail.Endpoint,pair.Value);}pending.Clear();IsAuthenticated=true;if(!profile.DebugLogging)loginDiagnostics?.Pause();}
     }
     private static bool PromptMatches(string prompt,SshIdentity identity,string original)=>new[]{identity.Host,original.Trim('[',']')}.Distinct().Any(host=>new[]{identity.User+"@"+host+"'s password:","("+identity.User+"@"+host+") Password:"}.Any(value=>string.Equals(value,prompt.Trim(),StringComparison.OrdinalIgnoreCase)));
-    public void Dispose(){if(cancellation.IsCancellationRequested)return;cancellation.Cancel();waiting?.Dispose();initialPassword=null;initialHopPasswords.Clear();lock(pending)pending.Clear();if(configDirectory!=null){var config=Path.Combine(configDirectory,"ssh_config");try{File.Delete(config);Directory.Delete(configDirectory);}catch(IOException){ }catch(UnauthorizedAccessException){ }}}
+    public void Dispose(){if(cancellation.IsCancellationRequested)return;cancellation.Cancel();waiting?.Dispose();loginDiagnostics?.Dispose();loginDiagnostics=null;DiagnosticOutput=null;initialPassword=null;initialHopPasswords.Clear();lock(pending)pending.Clear();if(configDirectory!=null){var config=Path.Combine(configDirectory,"ssh_config");try{File.Delete(config);Directory.Delete(configDirectory);}catch(IOException){ }catch(UnauthorizedAccessException){ }}}
     internal sealed record AuthRequest(string Token,string? Prompt,string? Hint,bool Authenticated=false);
     internal sealed record AuthReply(string? Answer);
 }

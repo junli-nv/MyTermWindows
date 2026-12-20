@@ -2,7 +2,7 @@
 
 [English](BACKLOG.en.md) · [开发手册](DEVELOPMENT.zh-CN.md) · [验证范围](VALIDATION.zh-CN.md)
 
-Windows 独立维护 WPF 工作台、微软原生终端控件及 SSH/SFTP/Codex 模块。当前源码目标为 2.0.5；已记录的 2.0.4 基线的核心、启动、真实界面、性能、鼠标、tmux、隔离 SSH 七项验收已通过。详细结果及覆盖边界见发行验证包和 [2.0.4 验证记录](https://github.com/junli-nv/MyTermWindows/releases/download/windows-v2.0.4/MyTermWindows-v2.0.4-validation.zip)。
+Windows 独立维护 WPF 工作台、微软原生终端控件及 SSH/SFTP/Codex 模块。当前源码目标为 2.0.6；已记录的 2.0.5 基线的核心、启动、真实界面、性能、鼠标、tmux、隔离 SSH 七项验收已通过。详细结果及覆盖边界见发行验证包和 [2.0.5 验证记录](https://github.com/junli-nv/MyTermWindows/releases/download/windows-v2.0.5/MyTermWindows-v2.0.5-validation.zip)。
 
 按用户当前安排，下列后续改进暂缓，没有开发排期。以后实际使用发现问题或用户明确提出需求时，再评估对应改动；现有功能的故障修复及必要回归照常进行。
 
@@ -26,6 +26,7 @@ Windows 独立维护 WPF 工作台、微软原生终端控件及 SSH/SFTP/Codex 
 | SFTP 列表拖放与浮动面板 | 尚未实现列表拖入上传、拖出下载及可选浮动面板；已有 SSH 终端 trzsz 拖放。虚拟邮件附件及网络路径拖放也不在支持范围。 |
 | 全配置加密备份 | 当前连接导入导出不是包含全部设置、凭据的跨机器加密备份；凭据受当前 Windows 用户保护。 |
 | 分屏定制 | 自定义分屏快捷键、任意比例及布局保存恢复尚未实现。 |
+| 空闲渲染 CPU | 短时空闲采样有间歇高值，来源尚未专项剖析；生命周期及输入响应通过不代表空闲 CPU 已优化。 |
 | 选择边界 | 有可见竖边框时整行选择限制在对应窗格的物理行；分屏内跨行逻辑恢复、更完整的 Unicode 空白分词仍有差距，无边框同样式窗格存在歧义。 |
 | 高级原生外观 | 选择文字色、光标文字色保留旧值但禁用。半级字号、透明度须先评估原生能力；不得改写输出冒充支持。 |
 

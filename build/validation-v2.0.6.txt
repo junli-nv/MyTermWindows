@@ -1,0 +1,53 @@
+MyTerm Windows 2.0.6 acceptance / 验收记录
+STATUS: PASS - final extracted portable acceptance and local installation completed
+Date: 2026-12-20
+
+Frozen candidate / 冻结候选包:
+- ZIP SHA256: 9e43047c77a68b79e9cf59035761c1174f79e8641e2c37031b8864dfd74add3a
+- ZIP size: 73254395 bytes.
+- Extraction: dist/Verified MyTerm 2.0.6/MyTermWindows (a path containing spaces).
+- Native extension API: 3; no native renderer changes in this version.
+
+Scope / 范围:
+- Optional SSH automatic key/password retry and saved-password cancellation/rotation, including named multi-hop routes.
+- Independent Codex reminders, hard/transfer limits, retained-output recovery, explicit user pause/resume and per-launch/default isolation.
+- Final extracted portable native acceptance remains mandatory before installation or publication. No application change is accepted solely from screenshots, handlers or properties.
+
+Development findings / 开发发现:
+- A repeated askpass challenge deleted the stored entry before the user chose whether to cancel or replace it. The stored value is now retained until a successful remembered update.
+- Named jump routes previously disabled target-password matching entirely. Per-hop resolved identities now allow unambiguous matching while retaining manual entry for overlapping identities.
+- Cancelling the first password correction could trigger more OpenSSH prompts. The local authentication attempt now retires all subsequent prompts after that user cancellation.
+- Windows sshd needs SYSTEM token privileges to launch a different disposable Windows account. Isolated password regressions use owned demand-only Task Scheduler tasks and a separate synthetic host key with the required ownership/ACL. Accounts and credentials are generated in memory. Temporary user profile cleanup verifies ownership and absence of user processes, and handles Windows' retained test hives in a bounded SYSTEM cleanup task. Normal user profiles and existing SSH services are outside the fixture scope.
+- The initial launch-isolation GUI fixture looked up footer controls through an unregistered WPF namescope. It now locates the actual named controls in the visible tree; real click/persistence/launch assertions remain required.
+- One development core run received AccessDenied during atomic settings replacement; a clean repeat passed and the original cause was not established. AtomicFileCommit now retries only bounded Windows sharing/access conflicts. A real held-file fixture proves temporary conflicts recover, persistent denial still fails, the old configuration bytes are preserved and temporary files are removed. Credential replacement uses the same atomic commit routine.
+- Launch validation rejects invalid execution drafts before beginning login. Read-only and local startup ignore irrelevant execution drafts while preserving saved SSH defaults. MCP metadata reports current command, reminder, transfer and output limits.
+
+Coverage limits / 覆盖边界:
+- Real WSL distributions, real Codex account/model requests, IME candidate windows, physical touchpad/touchscreen and the full DPI/GPU/multiple-monitor/RDP matrix are not newly accepted in this task.
+- Exhausted-key password fallback is exercised at the destination over direct and three-hop routes; the loopback hops use synthetic keys. Enterprise aliases/MFA and separate per-hop key-exhaustion policies are outside this acceptance.
+- Native Microsoft rendering, ConPTY and the production trzsz/helper path remain the maintained route. No browser renderer or custom VT/text layout engine is introduced.
+- A complete local process exit does not prove remote process termination. Incomplete output remains marked incomplete; no automatic replay of side effects is authorized.
+- Performance reports measure the current VM, not universal memory/CPU caps. Intermittent high idle CPU samples remain a separate profiling item; this release does not claim to resolve them.
+- NuGet advisory metadata is unavailable (NU1900); pinned dependencies remain in use and no new security-advisory verdict is claimed.
+- Previous published releases and tags are retained. Raw private failure snapshots, temporary account/connection state and diagnostic logs are excluded from release assets.
+
+真实 WSL、Codex 模型、输入法与完整多屏/DPI 环境本轮未重新验收；不宣称降低空闲 CPU，也不宣称本地取消已结束远端进程。最终全部门槛通过前不得宣布完成。
+
+Final extracted acceptance / 2026-12-20:
+- PASS SSH: 844.981 seconds; exit 0.
+- PASS Core: 6.210 seconds; exit 0.
+- PASS Smoke: 23.730 seconds; exit 0.
+- PASS UI: 457.773 seconds; exit 0.
+- PASS Performance: 43.953 seconds; exit 0.
+- PASS Mouse: 519.678 seconds; exit 0.
+- PASS Tmux: 171.421 seconds; exit 0.
+- All GUI suites ran serially on the visible unlocked desktop using real input/UI Automation; no screenshots or direct handler calls established acceptance.
+- Four theme/language combinations passed SSH authentication, Codex launch/default isolation, management/footer and existing interaction walkthroughs.
+- Native DLL SHA256: 01e788f4e7395e5219907e6e2ae29e1714c7b00f7c43b514a4c193409136472a.
+- UIA probe SHA256: 8967c2dcca4fe62dd5e4a4d4f5f84658452d58fd282aa2d7fc24962fe7576c90.
+- Source fingerprint SHA256: 8aa2a7b869d595c3b4972f6a6cff5a9c129256c7ffa8f3087ede89babcc70b4b.
+- Portable manifest contains 346 files; every installed file hash matched the accepted candidate.
+- Local installation is 2.0.6.0 at dist/MyTermWindows. Stable MyTerm Windows.lnk target retained; user settings preserved.
+- Post-suite cleanup: zero synthetic test accounts, zero synthetic user profiles, zero owned fixture tasks; no test application remained running.
+- Performance: first confirmed shell 1809.79 ms; 20-session aggregate working set about 597 MiB, private memory about 304 MiB. Closing 19 tabs left one native terminal; final owned children count zero.
+- Idle CPU is NOT resolved: the five-session 3-second sample reached 60.50% of one core, while other samples were about 5-6%. This remains recorded for profiling, not represented as a performance improvement.

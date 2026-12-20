@@ -2,7 +2,7 @@
 
 [简体中文](BACKLOG.zh-CN.md) · [Developer guide](DEVELOPMENT.en.md) · [Validation scope](VALIDATION.en.md)
 
-Windows independently maintains the WPF workspace, Microsoft's native terminal control and SSH/SFTP/Codex modules. Current source targets 2.0.5. The recorded 2.0.4 baseline passed all seven suites: core, smoke, real UI, performance, mouse, tmux and isolated SSH. Results and coverage boundaries are recorded in the release validation archive and [2.0.4 validation record](https://github.com/junli-nv/MyTermWindows/releases/download/windows-v2.0.4/MyTermWindows-v2.0.4-validation.zip).
+Windows independently maintains the WPF workspace, Microsoft's native terminal control and SSH/SFTP/Codex modules. Current source targets 2.0.6. The recorded 2.0.5 baseline passed all seven suites: core, smoke, real UI, performance, mouse, tmux and isolated SSH. Results and coverage boundaries are recorded in the release validation archive and [2.0.5 validation record](https://github.com/junli-nv/MyTermWindows/releases/download/windows-v2.0.5/MyTermWindows-v2.0.5-validation.zip).
 
 At the user's request, the improvements below are deferred without a development schedule. Reassess them when actual use reveals a problem or the user requests the feature. Continue fixing existing behavior and running its required regressions.
 
@@ -26,6 +26,7 @@ See the [interaction notes](UX-COMPATIBILITY.en.md) and [Codex guide](CODEX.en.m
 | SFTP grid drag/drop and floating dock | Grid drag-in uploads, drag-out downloads and an optional floating panel are not implemented. SSH terminal trzsz drops already exist. Virtual mail attachments and network-path drops are also unsupported. |
 | Encrypted full-configuration backup | Connection import/export is not a portable encrypted backup of all settings and credentials. Credentials remain protected for the current Windows user. |
 | Split customization | Editable split shortcuts and saved arbitrary proportions/layouts are not implemented. |
+| Idle rendering CPU | Short idle samples contain intermittent high values. The source has not been profiled; lifecycle/response acceptance does not establish an idle-CPU improvement. |
 | Selection boundaries | Visible vertical borders restrict whole-line selection to the pane's physical row. Multi-row logical recovery inside splits and broader Unicode whitespace delimiters remain gaps; same-style borderless panes are ambiguous. |
 | Advanced native appearance | Selection foreground and cursor text colors retain old values but remain disabled. Fractional font sizes and opacity need native capability evaluation; never imitate support by rewriting terminal output. |
 

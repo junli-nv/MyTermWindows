@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 
@@ -12,7 +12,7 @@ internal sealed class CodexExecutionBar : Border,IDisposable
     private readonly StackPanel body=new();
     private readonly TextBlock target=new(){TextTrimming=TextTrimming.CharacterEllipsis},summary=new(),message=new(){TextTrimming=TextTrimming.CharacterEllipsis},brief=new(){TextTrimming=TextTrimming.CharacterEllipsis};
     private readonly ComboBox mode=new(){Name="codexApprovalMode",Width=185,ItemsSource=new[]{"每条命令确认","本会话始终允许"}};
-    private readonly Button once,always,reject,cancel,details,renewal,expand,hide;
+    private readonly Button once,always,reject,cancel,details,renewal,expand,hide,resume;
     private readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromSeconds(1)};
     private string? pendingId,activeId,latestId;
     private bool refreshing,disposed;
@@ -36,7 +36,8 @@ internal sealed class CodexExecutionBar : Border,IDisposable
         once=Button("单次允许","codexAllowOnce",()=>{if(pendingId!=null)association.Approve(pendingId);});
         always=Button("始终允许","codexAllowAlways",()=>association.SetApprovalMode(true));
         reject=Button("拒绝","codexReject",()=>{if(pendingId!=null)association.Cancel(pendingId);});
-        cancel=Button("取消当前命令","codexCancelCommand",()=>{if(activeId!=null)association.Cancel(activeId,true);});
+        cancel=Button("取消当前命令","codexCancelCommand",()=>{if(activeId!=null)association.StopByUser(activeId);});
+        resume=Button("恢复执行权限","codexResumeExecution",()=>association.ResumeAfterUserStop());
         details=Button("查看详情","codexCommandDetails",ShowDetails);
         renewal=Button("续期并清零","codexRenew",()=>association.Renew(association.ExecutionState.Preferences));
         Button("执行设置…","codexExecutionSettings",settings);
@@ -65,15 +66,17 @@ internal sealed class CodexExecutionBar : Border,IDisposable
         summary.Text=!association.ExecutionEnabled?L10n.T("只读"):state.Remaining+" / "+state.Preferences.Commands+" · "+(state.Available&&state.Expires>DateTimeOffset.UtcNow?state.Expires.ToLocalTime().ToString("HH:mm:ss"):L10n.T("授权已到期"));summary.ToolTip=L10n.T("剩余额度 / 总额度 · 到期时间");
         renewal.IsEnabled=association.ExecutionEnabled&&association.Connected;cancel.Content=active?.Transfer==true?"取消当前传输":"取消当前命令";
         refreshing=true;try{mode.SelectedIndex=association.ApprovalMode=="always_allow"?1:0;mode.IsEnabled=state.Available&&state.Expires>DateTimeOffset.UtcNow;}finally{refreshing=false;}
-        brief.Text=latest==null?L10n.T("等待任务"):L10n.T(latest.State switch{"awaiting_approval"=>"命令待确认","queued"=>"命令已获准，正在排队","running"=>"命令执行中","completed"=>latest.Incomplete?"输出不完整，请调整后续期":"命令已完成","rejected"=>"已拒绝","cancelled"=>"命令已在本地取消；远端进程可能仍在运行。","timed_out"=>"命令超时","failed"=>"命令执行失败",_=>latest.State});brief.ToolTip=brief.Text;
+        resume.Visibility=association.UserPaused?Visibility.Visible:Visibility.Collapsed;
+        brief.Text=association.UserPaused?L10n.T("用户已暂停执行，请在 MyTerm 中恢复。"):latest?.SoftTimeoutReached==true?L10n.T("已达软提醒，命令仍在运行，无需续期。"):latest==null?L10n.T("等待任务"):L10n.T(latest.State switch{"awaiting_approval"=>"命令待确认","queued"=>"命令已获准，正在排队","running"=>"命令执行中","completed"=>latest.Incomplete?"输出不完整，请读完保留内容并缩小查询范围。":"命令已完成","rejected"=>"已拒绝","cancelled"=>"命令已在本地取消；远端进程可能仍在运行。","timed_out"=>"命令超时","failed"=>"命令执行失败",_=>latest.State});brief.ToolTip=brief.Text;
         message.Text=latest==null?brief.Text:brief.Text+" · "+latest.Command;if(latest?.Transfer==true)message.Text=latest.Progress;message.ToolTip=message.Text;
         once.Visibility=reject.Visibility=pending!=null?Visibility.Visible:Visibility.Collapsed;always.Visibility=pending is{Transfer:false}?Visibility.Visible:Visibility.Collapsed;cancel.Visibility=active!=null?Visibility.Visible:Visibility.Collapsed;details.IsEnabled=latest!=null;
-        var presentation=pending!=null?CodexBarPresentation.Expanded:SettingsStore.Current.CodexBarPresentation;
+        bool decision=pending!=null||association.UserPaused;
+        var presentation=decision?CodexBarPresentation.Expanded:SettingsStore.Current.CodexBarPresentation;
         bool hidden=presentation==CodexBarPresentation.Hidden,expanded=presentation==CodexBarPresentation.Expanded;
         // Keep the zero-height host subscribed so a pending request can reveal it.
         Height=hidden?0:double.NaN;Padding=hidden?new Thickness(0):new Thickness(8,2,8,2);BorderThickness=hidden?new Thickness(0):new Thickness(0,1,0,0);rows.Visibility=hidden?Visibility.Collapsed:Visibility.Visible;
         bool returningFocus=body.IsKeyboardFocusWithin&&!expanded;body.Visibility=expanded?Visibility.Visible:Visibility.Collapsed;
-        expand.Content=expanded?"收起":"展开";expand.IsEnabled=hide.IsEnabled=pending==null;expand.ToolTip=pending==null?null:L10n.T("待审批时保持展开，处理后恢复原显示方式");
+        expand.Content=expanded?"收起":"展开";expand.IsEnabled=hide.IsEnabled=!decision;expand.ToolTip=association.UserPaused?L10n.T("执行暂停时保持展开，恢复后返回原显示方式"):pending==null?null:L10n.T("待审批时保持展开，处理后恢复原显示方式");
         timer.IsEnabled=IsLoaded&&IsVisible&&!hidden;
         if(returningFocus)restoreFocus();
     }

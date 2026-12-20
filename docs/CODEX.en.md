@@ -1,4 +1,4 @@
-# Codex in MyTerm Windows 2.0.5
+# Codex in MyTerm Windows 2.0.6
 
 [简体中文](CODEX.zh-CN.md) · [User guide](../README.en.md)
 
@@ -24,7 +24,9 @@ A successful launch records the saved server ID, so reconnecting SSH does not lo
 
 ## Execution and approvals
 
-Execution is enabled by default when starting SSH analysis; uncheck it for read-only access. Defaults are 60 minutes, 300 commands, 4096 UTF-8 command bytes, 60 seconds per command and 1 MiB retained output. Existing customized limits are preserved.
+Execution is enabled by default when starting SSH analysis; uncheck it for read-only access. New configurations default to 60 minutes, 300 commands, 16 KiB UTF-8 commands and 4 MiB retained output, with separate 60-second reminders, 600-second hard limits and 60-second transfer limits. Existing budgets/hard limits are retained; legacy hard limits initialize the transfer limit.
+
+Edit defaults even without an SSH connection. Use SSH execution defaults at launch or uncheck the option for a one-launch override. Saving connection configuration or starting local work does not change SSH execution defaults. Edit SSH execution defaults explicitly to affect future associations.
 
 The bottom authorization bar defaults to one compact row with approval mode, remaining quota, expiry and current status. Expand it for the target, command summary, details and execution actions. Collapse it again or hide it completely; **View → Codex authorization bar** restores the compact row. The display preference is saved across tabs and application restarts. A pending command or file approval temporarily expands even a hidden bar without moving terminal focus, then restores the saved preference once handled. Hiding or collapsing does not cancel work, change grants or stop approval monitoring. The terminal regains the freed rows. Choose **Allow once**, **Always allow**, or **Reject** for pending commands; details display the full target, reason and command. Always allow applies only to this association within its grant limits. Switch back to per-command approval at any time; it affects future submissions. The model cannot change approval mode itself. Saving a default affects future associations only.
 
@@ -34,7 +36,9 @@ The Windows client uses independent bundled OpenSSH command/subsystem connection
 
 Multiline scripts accept LF newlines and tabs; CR and other control characters are rejected. An entire script consumes one allowance. Both the per-command timeout and remaining authorization time bound execution. Cancellation stops the local SSH client and collection; remote process state remains unknown.
 
-Read command_status pages in next_offset order. Pages cannot be skipped; another operation is blocked until the prior result is fully delivered. Output-limit, timeout, cancellation and drain/read failures mark output incomplete. Explain the gap, narrow the query or adjust limits, then renew before recovery commands. A completed local process alone does not establish complete output. Status calls wait briefly for new output or a state change; never submit duplicate jobs or parallel polling loops.
+A soft reminder leaves the command running. The hard limit stops local execution. execute_command may supply timeout_seconds for a shorter cap within the grant; timing starts after leaving the queue and remains bounded by grant expiry.
+
+Read command_status pages in next_offset order without skipping. all_output_delivered still requires a complete result; all_retained_output_delivered means every retained page was read. After timeout, output truncation or tool cancellation, explain the gap and read all retained pages before following can_execute_next_command for independent queries under the valid grant. Drain/read failures still require recovery. Check remote state before retrying side effects when it is unknown. UI command cancellation pauses new command/file requests until Resume execution; resuming neither resets usage nor reruns old work. Cancelled or failed file operations require renewal and fresh explicit approval before resubmission; they are not retried automatically. Status calls wait for output, reminder or state changes; never resubmit jobs or run parallel polling loops.
 
 ## History and file tools
 

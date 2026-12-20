@@ -47,6 +47,7 @@ public static class SshIntegrationChecks
             File.WriteAllText(clientConfig,"Host gate-a\n HostName 127.0.0.1\n Port "+ports[0]+"\nHost gate-b\n HostName 127.0.0.1\n Port "+ports[1]+"\nHost test-target\n HostName 127.0.0.1\n Port "+ports[2]+"\nHost *\n User "+user+"\n IdentityFile "+Q(key)+"\n IdentitiesOnly yes\n UserKnownHostsFile "+Q(known)+"\n StrictHostKeyChecking yes\n BatchMode yes\n ConnectTimeout 5\n ConnectionAttempts 1\n LogLevel ERROR\n");
             File.AppendAllText(clientConfig,"\nHost inherited-target\n HostName 127.0.0.1\n Port "+ports[2]+"\n ProxyJump gate-a,gate-b\n");
             File.AppendAllText(clientConfig,"\nHost gate-c\n HostName 127.0.0.1\n Port "+ports[3]+"\n");
+            File.AppendAllText(clientConfig,"\nHost *\n ProxyJump none\n ProxyCommand none\n IdentityAgent none\n");
             var alias=new ServerProfile{Host="test-target",ConfigFile=clientConfig,Authentication=AuthenticationMode.Key};
             var direct=alias with{Host="127.0.0.1",User=user,Port=ports[2],KeyFile=key};
             void CheckExitedSshRoutes(){
@@ -62,11 +63,30 @@ public static class SshIntegrationChecks
             if(Environment.GetCommandLineArgs().Contains("--ssh-codex2-ui-test")){MainWindow.CheckCodex2Workspace(alias with{JumpHost="gate-a,gate-b,gate-c"},directory,Check);Check(true,"focused Codex 2 desktop workflow complete");return 0;}
             if(Environment.GetCommandLineArgs().Contains("--ssh-codex2-test")){CodexWorkflowChecks.Run(new Window(),alias with{JumpHost="gate-a,gate-b,gate-c"},directory,Check).GetAwaiter().GetResult();Check(true,"focused Codex 2 protocol workflow complete");return 0;}
             if(Environment.GetCommandLineArgs().Contains("--ssh-grants-test")){MainWindow.CheckCodexGrantWorkspace(alias with{JumpHost="gate-a,gate-b,gate-c"},Check);Check(true,"focused Codex grants footer regression complete");return 0;}
+            if(Environment.GetCommandLineArgs().Contains("--codex-launch-ui-test")){MainWindow.CheckCodexLaunchWorkspace(Check);Check(true,"focused Codex launch isolation complete");return 0;}
             if(Environment.GetCommandLineArgs().Contains("--ssh-workspace-test")){
                 var workspaceRoute=alias with{JumpHost="gate-a,gate-b,gate-c"};SshTerminalDesktopCheck.Run(workspaceRoute,Check,"workspace fixture route");MainWindow.CheckSftpWorkspace(workspaceRoute,directory,Check);return 0;
             }
             if(Environment.GetCommandLineArgs().Contains("--ssh-keyboard-test")){MainWindow.CheckSshKeyboard(alias,directory,Check,"direct");MainWindow.CheckSshKeyboard(alias with{JumpHost="gate-a,gate-b,gate-c"},directory,Check,"three-hop");Check(true,"focused SSH keyboard regression complete");return 0;}
             if(Environment.GetCommandLineArgs().Contains("--trzsz-ui-test")){TrzszDesktopCheck.Run(alias,directory,Check,"direct");TrzszDesktopCheck.Run(alias with{JumpHost="gate-a,gate-b,gate-c"},directory,Check,"three-hop");Check(true,"focused trzsz desktop regression complete");return 0;}
+            void AuthenticationChecks(){
+                using var account=new LoopbackPasswordAccount();var owned=new List<WindowsSystemSshFixture>();var authPortsForCleanup=new List<int>();
+                try{
+                    string systemHost=Path.Combine(directory,"system-host");File.Copy(hostKey,systemHost);var security=new FileSecurity();var administrators=new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid,null);security.SetOwner(administrators);security.SetAccessRuleProtection(true,false);foreach(var sid in new[]{administrators,new SecurityIdentifier(WellKnownSidType.LocalSystemSid,null)})security.AddAccessRule(new FileSystemAccessRule(sid,FileSystemRights.FullControl,AccessControlType.Allow));new FileInfo(systemHost).SetAccessControl(security);
+                    var authPorts=new[]{Port(),Port()};while(authPorts.Distinct().Count()!=2)authPorts=[Port(),Port()];
+                    authPortsForCleanup.AddRange(authPorts);for(int index=0;index<2;index++){
+                        string path=Path.Combine(directory,"password-sshd-"+index+".conf");File.WriteAllText(path,"Port "+authPorts[index]+"\nListenAddress 127.0.0.1\nHostKey "+Q(systemHost)+"\nAuthorizedKeysFile none\nStrictModes no\nPubkeyAuthentication yes\nPasswordAuthentication yes\nMaxAuthTries "+(index==0?1:6)+"\nAllowUsers "+account.Name.ToLowerInvariant()+"\nLogLevel ERROR\n");
+                        var daemon=new WindowsSystemSshFixture(Path.Combine(bin,"sshd.exe"),path);owned.Add(daemon);var wait=Stopwatch.StartNew();while(!Listening(authPorts[index])&&wait.ElapsedMilliseconds<12000)Thread.Sleep(60);if(!Listening(authPorts[index]))File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"ssh-auth-fixture-failure.txt"),daemon.State+"\n"+(File.Exists(daemon.Log)?File.ReadAllText(daemon.Log):"No daemon log"));Check(Listening(authPorts[index]),"isolated SYSTEM Windows password sshd "+index);
+                    }
+                    File.AppendAllLines(known,authPorts.Select(port=>"[127.0.0.1]:"+port+" "+hostPublic[0]+" "+hostPublic[1]));string config=Path.Combine(directory,"password-client.conf");File.WriteAllText(config,"Host *\n BatchMode no\n NumberOfPasswordPrompts 3\nInclude "+Q(clientConfig)+"\n");
+                    var fallback=new ServerProfile{Host="127.0.0.1",User=account.Name,Port=authPorts[0],KeyFile=key,ConfigFile=config,Authentication=AuthenticationMode.Automatic};var rotation=fallback with{Port=authPorts[1]};
+                    using(var authentication=SshAuthentication.Create(rotation with{Authentication=AuthenticationMode.Password},new Window(),initialPassword:account.Password).GetAwaiter().GetResult()){
+                        var launch=new ProcessStartInfo(SshTools.Executable){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};foreach(var argument in authentication.OptionsFor(false).Concat(new[]{"--","127.0.0.1","echo MYTERM_WINDOWS_PASSWORD_ACCOUNT_OK"}))launch.ArgumentList.Add(argument);foreach(var pair in authentication.Environment)launch.Environment[pair.Key]=pair.Value;using var process=Process.Start(launch)!;var output=process.StandardOutput.ReadToEndAsync();var errors=process.StandardError.ReadToEndAsync();if(!process.WaitForExit(20000)){process.Kill(true);throw new IOException("Password account preflight timed out");}Check(process.ExitCode==0&&output.GetAwaiter().GetResult().Contains("MYTERM_WINDOWS_PASSWORD_ACCOUNT_OK"),"Windows built-in sshd authenticates the disposable password account; exit="+process.ExitCode+" "+(process.ExitCode==0?"":errors.GetAwaiter().GetResult()));
+                    }
+                    MainWindow.CheckAuthenticationWorkspace(fallback,rotation,account,Check);
+                }finally{foreach(var daemon in owned){daemon.Dispose();}foreach(var port in authPortsForCleanup){var wait=Stopwatch.StartNew();while(Listening(port)&&wait.ElapsedMilliseconds<5000)Thread.Sleep(100);Check(!Listening(port),"owned SYSTEM SSH fixture stopped");}}
+            }
+            if(Environment.GetCommandLineArgs().Contains("--ssh-authentication-test")){AuthenticationChecks();Check(true,"focused SSH authentication regression complete");return 0;}
             int linuxArg=Array.IndexOf(Environment.GetCommandLineArgs(),"--linux-tmux-profile");
             if(linuxArg>=0){
                 var spec=System.Text.Json.JsonSerializer.Deserialize<LinuxNodeChecks.ProvisionSpec>(File.ReadAllText(Environment.GetCommandLineArgs()[linuxArg+1]))??throw new IOException("Missing authorized Linux fixture specification");
@@ -180,6 +200,7 @@ public static class SshIntegrationChecks
                 MainWindow.CheckCodexGrantWorkspace(desktopRoute,Check);
                 MainWindow.CheckCodex2Workspace(desktopRoute,directory,Check);
             }else report.AppendLine("SKIP rendered SSH terminal requires an interactive user session");
+            AuthenticationChecks();
             report.AppendLine("ALL LIVE SSH CHECKS PASSED");
             return 0;
         }catch(Exception ex){report.AppendLine("FAIL "+ex);return 1;}

@@ -189,6 +189,7 @@ foreach(Match match in Regex.Matches(all,"\x1b\\[\\?([0-9;]+)([hl])"))foreach(st
     internal Task SelectForCheck(string text)=>NativeTerminalAutomation.Select(hwnd,text);
     internal Task SelectAllForCheck()=>NativeTerminalAutomation.SelectAll(hwnd);
     internal void RenderForCheck(string text)=>connection.Output(text);
+    internal void AppendClientDiagnostics(string text){if(!disposed&&ready){connection.Output(text);ObservedOutput?.Invoke(text);}}
     internal Task<JsonElement> ReadOptions()=>Task.FromResult(JsonSerializer.SerializeToElement(new{fontSize,nativeColumns=terminal.Columns,nativeRows=terminal.Rows,cursorStyle=SettingsStore.Current.CursorStyle.ToString().ToLowerInvariant(),cursorBlink=SettingsStore.Current.CursorBlink,background=Palette()["background"]}));
     private static T? FindChild<T>(DependencyObject parent)where T:DependencyObject{if(parent is T match)return match;for(int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++){var found=FindChild<T>(VisualTreeHelper.GetChild(parent,i));if(found!=null)return found;}return null;}
     private void Scroll(string action){if(scrollbar==null)return;double value=action switch{"top"=>scrollbar.Minimum,"bottom"=>scrollbar.Maximum,"lineUp"=>scrollbar.Value-1,"lineDown"=>scrollbar.Value+1,"pageUp"=>scrollbar.Value-rows,"pageDown"=>scrollbar.Value+rows,_=>scrollbar.Value};value=Math.Clamp(value,scrollbar.Minimum,scrollbar.Maximum);scrollbar.Value=value;scrollbar.RaiseEvent(new ScrollEventArgs(ScrollEventType.ThumbPosition,value));}

@@ -140,14 +140,17 @@ public sealed partial class MainWindow : Window
         pane.IsActivePane=()=>!info.PaneClosed&&ReferenceEquals(Current,info)&&ReferenceEquals(info.Pane,pane);
         pane.SettingsRequested+=OpenSettings;pane.Activated+=()=>ActivatePane(tab,info);pane.UserInputSubmitted+=(text,paste)=>BroadcastInput(info,text,paste);
         pane.WindowActionRequested+=action=>{if(action=="sidebar")ToggleSidebar();else if(action=="fullscreen")ToggleFullscreen();else if(action=="newLocal")OpenLocal();else if(action=="newSsh")EditProfile(null);else if(action=="nextTab")SwitchTab(1);else if(action=="previousTab")SwitchTab(-1);else if(action=="closeTab")CloseTab(tab);else if(action=="moveTabLeft")MoveCurrentTab(-1);else if(action=="moveTabRight")MoveCurrentTab(1);else if(action=="splitColumns")SplitCurrent(true);else if(action=="splitRows")SplitCurrent(false);else if(action=="closePane")CloseCurrentPane();else if(action=="closeEndedPane"){if(ReferenceEquals(info.Pane,pane)&&pane.Stopped&&!info.PaneClosed)ClosePane(tab,info);}else if(action=="broadcast")ConfigureBroadcast();};
+        if(info.Authentication is{} paneAuthentication)paneAuthentication.DiagnosticOutput+=pane.AppendClientDiagnostics;
         pane.Started+=()=>{info.Dot.Fill=new SolidColorBrush(Color.FromRgb(72,180,132));};
         pane.ReconnectRequested+=()=>{tabs.SelectedItem=tab;Reconnect();};
         pane.ProcessExited+=code=>{
+            bool retry=ReferenceEquals(info.Pane,pane)&&!info.PaneClosed&&info.Authentication?.CanRetryPassword(code)==true;
             info.CodexEnvironment?.Dispose();
             info.Forwarding?.Dispose();info.Authentication?.Dispose();
             info.Association?.Dispose();
             if(info.Profile!=null)foreach(var association in codexAssociations.Where(association=>association.Target.Id==info.Id).ToArray())association.Dispose();
             info.Dot.Fill=code==0?Brushes.Gray:Brushes.DarkOrange;
+            if(retry){Dispatcher.BeginInvoke(async()=>await RestartSession(tab,info,true));return;}
             if(code==0&&(!smoke||Environment.GetCommandLineArgs().Contains("--session-exit-ui-test"))&&SettingsStore.Current.CloseOnExit)Dispatcher.BeginInvoke(()=>{if(ReferenceEquals(info.Pane,pane))ClosePane(tab,info);});else UpdateWorkspace();
         };
         return pane;
@@ -202,18 +205,18 @@ public sealed partial class MainWindow : Window
         var login=new Window{Owner=owner,Title=L10n.T("Codex 登录"),Width=900,Height=640,WindowStartupLocation=WindowStartupLocation.CenterOwner};using var pane=new TerminalPane(executable,CodexIntegration.TerminalArguments(executable,directory,"login"),_=>{},directory,environment.Variables,false,true);login.Content=pane;pane.ProcessExited+=code=>{exit=code;login.Dispatcher.BeginInvoke(()=>login.Close());};login.ShowDialog();return exit==0&&await CodexServices.LoggedIn(token);
     }
     private void RevokeCodex(){foreach(var association in codexAssociations)association.Dispose();codexAssociations.Clear();}
-    private Task<bool> OpenSshCodex(Guid id,bool history,bool execution)
+    private Task<bool> OpenSshCodex(Guid id,bool history,bool execution,CodexExecutionPreferences? preferences=null)
     {
         var info=AllSessions.FirstOrDefault(s=>s.Id==id&&s.Profile!=null&&!s.PaneClosed&&s.Pane.Running)??throw new InvalidOperationException("SSH 会话已关闭，请刷新列表。");
-        var chooser=new CodexConversationWindow(info.Profile!.Id,info.Title,()=>AllSessions.Where(s=>s.CodexThreadId!=null).Select(s=>s.CodexThreadId!).ToHashSet(),record=>LaunchSshConversation(id,history,execution,record),record=>{foreach(var s in AllSessions.Where(s=>s.CodexThreadId==record.Id)){s.Title=record.Title;s.Label.Text=record.Title;}}){Owner=OwnedWindows.OfType<CodexConnectionWindow>().FirstOrDefault(w=>w.IsActive)??(Window)this};chooser.ShowDialog();return Task.FromResult(chooser.Started);
+        var chooser=new CodexConversationWindow(info.Profile!.Id,info.Title,()=>AllSessions.Where(s=>s.CodexThreadId!=null).Select(s=>s.CodexThreadId!).ToHashSet(),record=>LaunchSshConversation(id,history,execution,record,preferences),record=>{foreach(var s in AllSessions.Where(s=>s.CodexThreadId==record.Id)){s.Title=record.Title;s.Label.Text=record.Title;}}){Owner=OwnedWindows.OfType<CodexConnectionWindow>().FirstOrDefault(w=>w.IsActive)??(Window)this};chooser.ShowDialog();return Task.FromResult(chooser.Started);
     }
-    private async Task<bool> LaunchSshConversation(Guid id,bool history,bool execution,CodexConversation record)
+    private async Task<bool> LaunchSshConversation(Guid id,bool history,bool execution,CodexConversation record,CodexExecutionPreferences? preferences=null)
 
     {
         var info=AllSessions.FirstOrDefault(info=>!info.PaneClosed&&info.Id==id&&info.Profile!=null&&info.Pane.Running);if(info==null)throw new InvalidOperationException("SSH 会话已关闭，请刷新列表。");
         if(AllSessions.Any(s=>s.CodexThreadId==record.Id))throw new InvalidOperationException("该对话已在其他标签中打开。");
         var executable=CodexIntegration.ResolveExecutable();var directory=record.Directory;var baseline=await info.Pane.ReadScreen();
-        var association=new CodexSshAssociation(this,info.Profile!,new(id,info.Title,info.Profile!.Endpoint),async()=>await (await Dispatcher.InvokeAsync(()=>info.Pane.ReadScreen())),()=>!info.Pane.Stopped,baseline,history,execution);
+        var association=new CodexSshAssociation(this,info.Profile!,new(id,info.Title,info.Profile!.Endpoint),async()=>await (await Dispatcher.InvokeAsync(()=>info.Pane.ReadScreen())),()=>!info.Pane.Stopped,baseline,history,execution,preferences:preferences);
         CodexLaunchEnvironment? environment=null;
         try{environment=new CodexLaunchEnvironment(SettingsStore.Current,executable,directory);environment.Variables["MYTERM_CODEX_PIPE"]=association.PipeName;environment.Variables["MYTERM_CODEX_TOKEN"]=association.Token;codexAssociations.Add(association);var arguments=association.Arguments(directory).ToList();var prompt=arguments[^1];arguments.RemoveAt(arguments.Count-1);arguments.AddRange(["resume",record.Id,prompt]);var launched=Open(record.Title,executable,arguments.ToArray(),workingDirectory:directory,codexEnvironment:environment,association:association);var launchedSession=AllSessions.Single(s=>ReferenceEquals(s.Pane,launched));launchedSession.CodexThreadId=record.Id;_=Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,()=>{if(launchedSession.PaneClosed)return;var tab=sessions.Single(p=>GroupSessions(p.Value).Contains(launchedSession)).Key;tabs.SelectedItem=tab;launched.FocusTerminal();});CodexConversations.Upsert(record with{LastOpened=DateTimeOffset.UtcNow,Servers=record.Servers.Where(s=>s!=info.Profile!.Id).Append(info.Profile!.Id).ToArray()});return true;}
         catch{association.Dispose();environment?.Dispose();throw;}
@@ -242,11 +245,15 @@ public sealed partial class MainWindow : Window
     }
     private async void Reconnect()
     {
-        if(tabs.SelectedItem is not TabItem tab||!sessions.ContainsKey(tab)||Current is not{} info||!CanRestart(info))return;
+        if(tabs.SelectedItem is not TabItem tab||Current is not{} info)return;await RestartSession(tab,info);
+    }
+    private async Task RestartSession(TabItem tab,SessionTab info,bool passwordRetry=false)
+    {
+        if(!sessions.ContainsKey(tab)||!AllSessions.Contains(info)||!CanRestart(info))return;
         var previous=info.Pane;restarting.Add(info.Id);UpdateWorkspace();
         try{
             if(info.Profile==null){info.SavedHistoryIds.UnionWith(previous.HistoryIds);previous.Dispose();terminalHost.Children.Remove(previous);info.Dot.Fill=Brushes.Gray;info.Pane=CreatePane(tab,info.Executable,info.Arguments,info);terminalHost.Children.Add(info.Pane);ArrangePanes();UpdateWorkspace();info.Pane.FocusTerminal();return;}
-            var next=profiles.FirstOrDefault(p=>p.Id==info.Profile.Id)??info.Profile;var authentication=await SshAuthentication.Create(next,this);if(!sessions.ContainsKey(tab)||!AllSessions.Contains(info)||!ReferenceEquals(info.Pane,previous)){authentication.Dispose();return;}info.SavedHistoryIds.UnionWith(previous.HistoryIds);if(sftpPanels.Remove(info.Id,out var oldFiles)){sftpHost.Children.Remove(oldFiles);oldFiles.Dispose();}foreach(var association in codexAssociations.Where(a=>a.Target.Id==info.Id).ToArray())association.Dispose();info.Profile=next with{};previous.Dispose();terminalHost.Children.Remove(previous);info.Forwarding?.Dispose();info.Authentication?.Dispose();info.Authentication=authentication;var args=authentication.Arguments(false);info.Dot.Fill=Brushes.Gray;info.Pane=CreatePane(tab,SshTools.Executable,args,info);terminalHost.Children.Add(info.Pane);ArrangePanes();info.Forwarding=new SshForwardManager(this,info.Profile);_=info.Forwarding.StartAfterLogin(authentication);UpdateWorkspace();info.Pane.FocusTerminal();}
+            var next=passwordRetry?info.Profile:profiles.FirstOrDefault(p=>p.Id==info.Profile.Id)??info.Profile;var authentication=await SshAuthentication.Create(next,this,passwordRetry:passwordRetry);if(!sessions.ContainsKey(tab)||!AllSessions.Contains(info)||!ReferenceEquals(info.Pane,previous)){authentication.Dispose();return;}info.SavedHistoryIds.UnionWith(previous.HistoryIds);if(sftpPanels.Remove(info.Id,out var oldFiles)){sftpHost.Children.Remove(oldFiles);oldFiles.Dispose();}foreach(var association in codexAssociations.Where(a=>a.Target.Id==info.Id).ToArray())association.Dispose();info.Profile=next with{};previous.Dispose();terminalHost.Children.Remove(previous);info.Forwarding?.Dispose();info.Authentication?.Dispose();info.Authentication=authentication;var args=authentication.Arguments(false);info.Dot.Fill=Brushes.Gray;info.Pane=CreatePane(tab,SshTools.Executable,args,info);terminalHost.Children.Add(info.Pane);ArrangePanes();info.Forwarding=new SshForwardManager(this,info.Profile);_=info.Forwarding.StartAfterLogin(authentication);UpdateWorkspace();info.Pane.FocusTerminal();}
         catch(Exception ex){AppDialog.Show(this,ex.Message,"无法重新连接");}
         finally{restarting.Remove(info.Id);UpdateWorkspace();}
     }

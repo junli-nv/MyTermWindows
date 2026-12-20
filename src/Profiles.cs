@@ -93,6 +93,8 @@ public sealed record ServerProfile
         if(Proxy!=SshNetworkProxy.None&&DetailedJumps.Count==0&&(JumpHost.Length==0||JumpHost=="none"))Option("ProxyCommand="+SshProxy.Command(this));
         if(interactive&&Forwards.Count>0){Option("ExitOnForwardFailure=yes");foreach(var forward in Forwards)a.AddRange(forward.Arguments());}
         switch(Authentication){
+            case AuthenticationMode.Automatic:
+                Option("PreferredAuthentications=publickey,password,keyboard-interactive,gssapi-with-mic,hostbased");if(KeyFile.Length>0)Option("IdentitiesOnly=yes");break;
             case AuthenticationMode.Password:
                 Option("PubkeyAuthentication=no");Option("PasswordAuthentication=yes");Option("KbdInteractiveAuthentication=yes");Option("PreferredAuthentications=keyboard-interactive,password");break;
             case AuthenticationMode.Key:

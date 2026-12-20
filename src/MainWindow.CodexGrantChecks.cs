@@ -39,10 +39,12 @@ public sealed partial class MainWindow
                     Verify(window.FindName("applyExecution")==null,"execution grants has one primary action "+state);
                     var before=renew.PointToScreen(new Point(0,0));
                     await Fill(window,"executionCommands","42");await Fill(window,"executionMinutes","90");await Fill(window,"executionBytes","4096");
+                    await Fill(window,"executionTimeout","600");await Fill(window,"executionSoftTimeout","45");await Fill(window,"executionTransferTimeout","120");
                     Verify(renew.PointToScreen(new Point(0,0))==before,"grant action stays fixed while content scrolls "+state);
                     await Press(window,renew);
                     await Wait(()=>association.ExecutionState.Used==0&&association.ExecutionState.Preferences.Commands==42,"real footer renewal resets consumed grant and applies quota "+state);
                     Verify(association.ExecutionState.Expires>DateTimeOffset.UtcNow.AddMinutes(89)&&window.IsVisible,"renewal restarts expiry without closing editor "+state);
+                    Verify(association.ExecutionState.Preferences.TimeoutSeconds==600&&association.ExecutionState.Preferences.ReminderSeconds==45&&association.ExecutionState.Preferences.TransferTimeoutSeconds==120,"visible grant fields apply independent reminder and command/transfer deadlines "+state);
                     Verify(SettingsStore.Current.CodexExecution==original.CodexExecution,"renewal preserves defaults unless explicitly requested "+state);
                     var expiry=association.ExecutionState.Expires;await Fill(window,"executionCommands","invalid");await Press(window,renew);Verify(association.ExecutionState.Expires==expiry&&window.IsVisible,"invalid input cannot renew grants "+state);
                     await Press(window,done);await Wait(()=>!window.IsVisible,"fixed footer Done closes grant editor "+state);

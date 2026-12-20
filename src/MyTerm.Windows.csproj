@@ -1,13 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework>
-    <UseWPF>true</UseWPF><ApplicationIcon>Assets\\MyTerm.ico</ApplicationIcon><Version>2.0.5</Version><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF><ApplicationIcon>Assets\\MyTerm.ico</ApplicationIcon><Version>2.0.6</Version><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <MyTermNativeDirectory>$(MSBuildProjectDirectory)\..\tools\native-build\output</MyTermNativeDirectory>
     <ApplicationManifest>app.manifest</ApplicationManifest><AssemblyName>MyTerm.Windows</AssemblyName>
     <ConptyRequiresx64Host>true</ConptyRequiresx64Host><ConptyRequiresARM64Host>false</ConptyRequiresARM64Host><Platforms>x64</Platforms><PlatformTarget>x64</PlatformTarget>
   </PropertyGroup>
   <ItemGroup><Resource Include="Assets\\MyTerm.ico"/><Resource Include="Assets\\MyTerm.png"/></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="LoopbackProfileCleanup.ps1" LogicalName="MyTerm.Windows.LoopbackProfileCleanup.ps1"/></ItemGroup>
   <Target Name="ValidateAppVersion" BeforeTargets="PrepareForBuild">
     <Error Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(Version)', '^\d+\.(?:[0-9]|1[0-2])\.(?:[0-9]|1[0-2])$')) != 'True'" Text="Use major.minor.patch; minor and patch must each be in 0..12."/>
   </Target>
@@ -42,7 +43,7 @@
     <Copy SourceFiles="$(MyTermNativeDirectory)\Microsoft.Terminal.Control.dll;$(MyTermNativeDirectory)\native-engine-info.json;$(MyTermNativeDirectory)\MyTerm.UiaProbe.exe" DestinationFolder="$(PublishDir)"/>
   </Target>
   <Target Name="WriteSourceFingerprint" AfterTargets="Build">
-    <ItemGroup><MyTermSource Include="**\*.cs;**\*.xaml;MyTerm.Windows.csproj;Locales\*.json" Exclude="bin\**;obj\**"/></ItemGroup>
+    <ItemGroup><MyTermSource Include="**\*.cs;**\*.xaml;LoopbackProfileCleanup.ps1;MyTerm.Windows.csproj;Locales\*.json" Exclude="bin\**;obj\**"/></ItemGroup>
     <GetFileHash Files="@(MyTermSource)" Algorithm="SHA256"><Output TaskParameter="Items" ItemName="MyTermHashedSource"/></GetFileHash>
     <WriteLinesToFile File="$(TargetDir)source-files.sha256" Lines="@(MyTermHashedSource->'%(FileHash)  %(Identity)')" Overwrite="true" Encoding="UTF-8"/>
   </Target>

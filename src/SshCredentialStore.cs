@@ -44,7 +44,7 @@ internal sealed class SshCredentialStore
             Prepare();var target=FilePath(account);if(File.Exists(target)&&(File.GetAttributes(target)&FileAttributes.ReparsePoint)!=0)throw new IOException("密码记录不能是符号链接。");
             var encrypted=Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(password),Encoding.UTF8.GetBytes(account),DataProtectionScope.CurrentUser));
             var value=new StoredSshCredential(account,profileId,label,endpoint,encrypted,DateTimeOffset.UtcNow);var temp=target+"."+Guid.NewGuid().ToString("N")+".tmp";
-            try{File.WriteAllBytes(temp,JsonSerializer.SerializeToUtf8Bytes(value));File.Move(temp,target,true);}finally{if(File.Exists(temp))File.Delete(temp);}
+            try{File.WriteAllBytes(temp,JsonSerializer.SerializeToUtf8Bytes(value));AtomicFileCommit.Replace(temp,target);}finally{if(File.Exists(temp))File.Delete(temp);}
         }
     }
     public IReadOnlyList<StoredSshCredential> List()

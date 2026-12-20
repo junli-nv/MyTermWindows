@@ -1,0 +1,21 @@
+中文
+
+- 修复 SSH 重复密码提示时删除已保存记录的问题；取消认证保留旧记录，成功登录并选择记住后原位更新。取消密码框后不再继续弹出本次认证的输入框。
+- SSH 自动模式优先尝试密钥；明确选择密钥时限制无关身份。仅在 OpenSSH 自身确认密钥尝试耗尽、尚未出现认证提示或登录成功时，在同一标签回退密码一次；密钥专用模式不会回退。
+- 修复命名多级跳板无法复用目标密码的问题。逐级解析实际身份，只有明确匹配时才自动填充，有歧义时提示输入。
+- Codex 命令软提醒、硬超时和文件传输时限独立。新配置默认 16 KiB 命令、4 MiB 输出、60 秒提醒、600 秒硬超时、60 秒传输时限；仍为 60 分钟与 300 条命令。保留已有数值，旧执行上限初始化独立的传输上限。
+- 命令超时、截断或工具取消后，读完保留输出并说明缺失，可在有效授权内继续独立查询。用户在界面停止命令时暂停执行，通过底部恢复按钮继续；恢复不重置额度或重跑旧命令，远端进程状态仍可能未知。
+- 区分 SSH 默认设置与仅本次启动参数。无 SSH 连接时可编辑默认值；保存接入配置和启动本地工作不改 SSH 执行默认值。
+- 配置及密码记录的原子替换可短暂重试 Windows 文件占用；持续拒绝会报错并保留原数据。非法执行参数在登录前校验，只读启动忽略未使用的执行草稿。
+
+English
+
+- Preserve saved SSH credentials on repeated prompts and cancelled authentication. Successful remembered changes update the existing entry. Cancelling a password dialog suppresses further prompts for that attempt.
+- Automatic SSH tries keys first and limits unrelated identities when a key is selected. Only OpenSSH's own confirmed key-attempt exhaustion, before any challenge or successful login, permits one same-tab password retry. Key-only mode does not fall back.
+- Resolve every named jump identity before matching saved target passwords; ambiguous prompts still require input.
+- Separate Codex command reminders, hard limits and file-transfer limits. New configurations allow 16 KiB commands, 4 MiB output, a 60-second reminder, 600-second hard limit and 60-second transfer limit, with 60-minute/300-command grants. Preserve existing values; legacy hard limits initialize the transfer limit.
+- After command timeout, truncation or tool cancellation, read all retained pages and explain missing output before independent queries under the valid grant. UI cancellation pauses execution until Resume; resuming does not reset usage or rerun prior work. Remote process state may remain unknown.
+- Separate SSH defaults from one-launch overrides. Defaults can be edited while disconnected. Saving connection configuration or launching local work does not change SSH execution defaults.
+- Atomic configuration/credential replacement tolerates brief Windows sharing conflicts; persistent denial is reported with the old data intact. Validate execution drafts before login; read-only startup ignores unused execution drafts.
+
+Validation: all seven final extracted suites passed (Core, Smoke, SSH, UI, Performance, Mouse, Tmux). Real visible UI acceptance covered both languages and themes. Existing releases/tags retained. Idle CPU profiling remains deferred; real WSL/model-account requests were not repeated.

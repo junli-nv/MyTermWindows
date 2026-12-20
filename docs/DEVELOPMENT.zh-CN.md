@@ -11,13 +11,13 @@
 ./build/prepare-openssh-client.ps1
 ./build/build-transfer-bridge.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v2.0.5
-./build/package-v2.0.5.ps1 -Phase App
-Expand-Archive dist/MyTermWindows-v2.0.5-win-x64.zip "dist/Verified MyTerm 2.0.5"
-./build/validate-v2.0.5.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.5/MyTermWindows"
-./build/validate-v2.0.5.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.5/MyTermWindows" -Ssh
-./build/package-v2.0.5.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 2.0.5/MyTermWindows"
-./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 2.0.5/MyTermWindows"
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v2.0.6
+./build/package-v2.0.6.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v2.0.6-win-x64.zip "dist/Verified MyTerm 2.0.6"
+./build/validate-v2.0.6.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.6/MyTermWindows"
+./build/validate-v2.0.6.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.6/MyTermWindows" -Ssh
+./build/package-v2.0.6.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 2.0.6/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 2.0.6/MyTermWindows"
 ./run.ps1
 ```
 
@@ -97,8 +97,8 @@ MyTermWindows 是独立 Windows 项目。路线、配置/数据格式、发布�
 ## 发行顺序
 
 1. 执行 `build/check-native-boundary.ps1`、`build/check-docs.ps1` 与 `build/check-locales.ps1`，按锁文件恢复依赖，发布到干净的一次性目录。
-2. 执行 `build/validate-v2.0.5.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh` 运行本机隔离 SSH 集成；仅获得当次明确授权后，才可另外指定 `-LinuxFixtureProfile <私有测试配置.json>` 增加 Linux tmux 验收。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
-3. 使用 `build/package-v2.0.5.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
+2. 执行 `build/validate-v2.0.6.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh` 运行本机隔离 SSH 集成；仅获得当次明确授权后，才可另外指定 `-LinuxFixtureProfile <私有测试配置.json>` 增加 Linux tmux 验收。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
+3. 使用 `build/package-v2.0.6.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
 4. 用 `build/install-local.ps1 -SourceDirectory <解压程序目录>` 安装已验证的包，检查固定目录与快捷方式，再向 Windows 仓库发布匹配的源码、便携包、验证材料和 SHA256。
 
 `build.ps1 -Publish` 构建候选包，优先使用 `tools/dotnet/dotnet.exe`。最终解压包完成验收后，再执行 `build/install-local.ps1 -SourceDirectory <解压目录>` 更新本机；安装暂存文件并保留上一版，固定快捷方式指向 `dist/MyTermWindows/MyTerm.Windows.exe`。正在运行的 SSH 会话不会被自动结束；AppData 配置独立于程序更新。
@@ -207,7 +207,7 @@ Windows 用 Ctrl+加号、Ctrl+减号和 Ctrl+0 调整字号。滚轮及按住 C
 
 ## Codex 2 验收
 
-完整最终包验收前，先跑 `--ssh-integration --ssh-codex2-test <WindowsUser>` 和 `--ssh-integration --ssh-codex2-ui-test <WindowsUser>`。均使用 Windows 自带 sshd 隔离链路，不连接已保存主机或真实 Codex 账号；元数据/登录 CLI 夹具不得发起模型轮次。核对真实 SSH 全部输出、拒绝跳页、不完整结果阻止继续、同目标排队与独立授权、续期取消及剩余有效期、文件单独审批、递归 Unicode/二进制内容与重试。可见界面须在深浅色及中英文四组实际操作菜单、登录终端、对话创建/改名/恢复、单次/始终/拒绝、模式切换、详情、取消、设置及传输确认。最终证据包括 codex2-ui-result.txt，不得直接调用处理函数或只核对属性。
+完整最终包验收前，先跑 `--ssh-integration --ssh-codex2-test <WindowsUser>` 和 `--ssh-integration --ssh-codex2-ui-test <WindowsUser>`。均使用 Windows 自带 sshd 隔离链路，不连接已保存主机或真实 Codex 账号；元数据/登录 CLI 夹具不得发起模型轮次。核对真实 SSH 全部输出、拒绝跳页、未读保留分页阻止继续、超时/截断后独立查询恢复、同目标排队与独立授权、续期取消及剩余有效期、文件单独审批、递归 Unicode/二进制内容与重试。可见界面须在深浅色及中英文四组实际操作菜单、登录终端、对话创建/改名/恢复、单次/始终/拒绝、模式切换、详情、取消、设置及传输确认。最终证据包括 codex2-ui-result.txt，不得直接调用处理函数或只核对属性。
 
 发布源码和新资产时保留此前 GitHub Release 和标签；只有用户再次明确要求删除时才清理。
 
@@ -256,3 +256,9 @@ LocalTerminalOptions/LocalTerminalProfiles 为五类本地 Shell 分别保存程
 使用隔离 Windows 用户重复运行 --ssh-integration --ssh-keyboard-test，覆盖直连/三级跳板启动、重复字母/数字/Unicode 的精确回显、Tab、原始接收字节和重连后输出。测试专用失败快照保存实际输入、终端文本和焦点；含私人机器诊断的原始文件不能放入公开证据，只记录合成场景摘要。
 
 文件拖放测试工具须先写完并关闭唯一临时文件，再原子改名发布 HWND、结果和错误信号；WriteAllText 尚未结束时的文件存在不等于就绪。继续核对真实跨进程 OLE 拖放结果和传输文件哈希。
+
+## SSH 密码与 Codex 恢复验收（2.0.6）
+
+使用隔离 Windows 自带 sshd 与内存随机凭据。跨账号密码测试通过本次创建的按需 SYSTEM 计划任务运行 sshd，限时十五分钟；验收须核对进程退出、任务删除及临时账号/配置文件清理。密码不得进入参数、环境变量、脚本或发行材料。真实可见界面覆盖中英文、深浅色：直连/三级跳板下拒绝密钥后只在同一标签回退密码一次，取消密码更正保留原记录，成功记住新密码原位更新单一记录，随后自动复用。仅 OpenSSH 私有客户端诊断流可触发回退，远端输出不得作为依据。
+
+Codex 验收覆盖旧 1/60/3600 秒配置迁移、离线默认值、仅本次启动覆盖与本地启动隔离、软提醒后真实非零退出、单条更短上限、读完保留分页后独立恢复、用户停止/恢复、独立传输时限及授权到期。不完整结果保持不完整，不得宣称远端进程已被终止。可见 GUI 用例串行运行。

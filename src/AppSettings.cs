@@ -118,7 +118,7 @@ public static class SettingsStore
         var text=File.ReadAllText(path,Encoding.UTF8);
         var value=JsonSerializer.Deserialize<AppSettings>(text,json)??throw new InvalidDataException("设置文件为空。");
         using var document=JsonDocument.Parse(text);
-        if(!document.RootElement.TryGetProperty(nameof(AppSettings.CodexExecutionDefaultsVersion),out _)&&value.CodexExecution==new CodexExecutionPreferences{Minutes=15,Commands=20})
+        if(!document.RootElement.TryGetProperty(nameof(AppSettings.CodexExecutionDefaultsVersion),out _)&&value.CodexExecution==new CodexExecutionPreferences{Minutes=15,Commands=20,CommandBytes=4096,TimeoutSeconds=60,OutputMiB=1})
             value=value with{CodexExecution=new()};
         value.Validate();return value;
     }
@@ -126,7 +126,7 @@ public static class SettingsStore
     {
         value.Validate();var full=Path.GetFullPath(path);Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         var temp=full+"."+Guid.NewGuid().ToString("N")+".tmp";
-        try{File.WriteAllText(temp,JsonSerializer.Serialize(value,json),new UTF8Encoding(false));File.Move(temp,full,true);}
+        try{File.WriteAllText(temp,JsonSerializer.Serialize(value,json),new UTF8Encoding(false));AtomicFileCommit.Replace(temp,full);}
         finally{if(File.Exists(temp))File.Delete(temp);}
     }
     public static void Save(AppSettings value)
