@@ -1,0 +1,59 @@
+MyTerm Windows 2.1.0 acceptance / 验收记录
+STATUS: PASS - final extracted package accepted and local installation verified
+Date / 日期: 2026-12-29
+
+Scope / 范围
+- Requested reference: MyTerm Mac 4.0.1 commit 3c1987fcd4ddc0a4a91e5e190403ebd45435d851, compared with 88b4eedcbab15b6b4b8b9e87e7f5635081d3019d.
+- Windows remains independent: Microsoft native control API 3, no browser/custom VT engine, bottom authorization bar retained.
+- Agent profiles, one-launch/server/global precedence, editable Markdown guidance and backend-enforced read-only commands/transfers.
+- Private authenticated per-thread App Server, exact thread/cwd/local sandbox verification, retained renewal binding, no automatic replay after lost acknowledgement, status recovery on disconnect.
+- Bottom Jobs/Questions, explicit answer acknowledgement without execution approval, selected-job stop versus whole-association pause, independent job FIFO fences.
+- Transfer receipt recovery and active-request deduplication including the final allowance; separate file approval remains mandatory.
+- POSIX remote log wrappers with exact corpus/counts/exit status, explicit output discard without moving the model cursor or claiming complete reading, next_action and exit-124 classification.
+- Oversized settings are rejected before replacement; real file-byte checks preserve the previous readable configuration.
+
+Frozen candidate C / 最终冻结候选 C
+- ZIP: MyTermWindows-v2.1.0-win-x64.zip; 73307705 bytes.
+- SHA256: a7e7b718a176faed3c0c6f9284b171be4aa7a09edcd97c34a592643023641b0f
+- Extraction / 解压目录: dist/Verified MyTerm 2.1.0/MyTermWindows (space-containing path).
+- Microsoft.Terminal.Control.dll SHA256: 01e788f4e7395e5219907e6e2ae29e1714c7b00f7c43b514a4c193409136472a
+- MyTerm.UiaProbe.exe SHA256: 8967c2dcca4fe62dd5e4a4d4f5f84658452d58fd282aa2d7fc24962fe7576c90
+- source-files.sha256 SHA256: 5341ff5e854e59b18a9e0cb628aa94d4b313037e474a81af9ef8db4bb39ae1e0
+
+Final extracted results / 最终解压包结果
+- PASS Core: exit=0; 7.033 seconds.
+- PASS Smoke: exit=0; 23.458 seconds.
+- PASS RealCodex: exit=0; 1.395 seconds.
+- PASS SSH: exit=0; 903.848 seconds.
+- PASS UI: exit=0; 484.542 seconds.
+- PASS Performance: exit=0; 51.817 seconds.
+- PASS Mouse: exit=0; 517.672 seconds.
+- PASS Tmux: exit=0; 171.836 seconds.
+- All GUI cases ran serially with visible windows on an unlocked VNC desktop, using real mouse/keyboard and UI Automation. No screenshots, pixel counts, offscreen rendering or direct handlers established acceptance.
+- Both languages/themes covered actual menu/settings, selected/unfocused states, popups, Agent choice/edit/save/server binding, task output pages, selected stop, questions/acknowledgement and explicit discard.
+- Full isolated Windows built-in sshd acceptance covered direct/single/multi-hop production native terminal input/output, helper/trzsz, SFTP/SCP, drag/drop, cancellation/reconnect, forwarding and password fallback/rotation.
+- Actual local/production-filter tmux scrolling/selection/focus/detach/history/clipboard matrix passed against independent physical-row viewport/corpus comparisons.
+- Installed Codex CLI 0.175.0 initialized the private App Server and called the actual MyTerm MCP helper through an empty isolated CODEX_HOME. list_sessions observed the same bound association after renewal. No real model turn was requested.
+- Post-SSH and final cleanup: zero owned synthetic accounts/profiles/tasks; owned test processes exited. The pre-existing ordinary Windows SSH service was preserved.
+- Installed version: 2.1.0.0 at dist/MyTermWindows. All 346 installed manifest file hashes match C; stable MyTerm Windows.lnk target retained, user settings preserved.
+
+Performance boundary / 性能边界
+- Highest short idle CPU sample: 140.17% of one core. This is unresolved; no idle-CPU improvement is claimed.
+- Twenty-session aggregate working set/private memory: 605.55/335.02 MiB; after background output: 638.57/380.14 MiB. These VM samples are not universal caps. Closing tabs and owned child cleanup passed; full measurements are in performance-result.json.
+
+Findings retained / 保留的发现与修复
+- Prior remote-view input reset the owned injected pointer position to a non-owned, non-injected position; strict physical checks aborted. The user paused and switched to VNC. The original physical walkthrough then passed, followed by the complete C matrix. No input check was bypassed.
+- A controlled three-second acknowledgement delay reproduced a real last-completion continuation race. Per-association completion delivery is now serialized through acknowledgement/cursor commit; real SSH execution remains concurrent. The exact reproducer and full final regression passed.
+- The synthetic Agent keyboard fixture now awaits the actual typed value before Save. A real CLI metadata writer is waited to exit before a separate App Server resumes its thread.
+- Superseded A/B archives remain private under dist, excluded from release assets. Only C is accepted. A SHA256 c0784aa048b58ca10f7b29325f44ccc318e0408e00a310aa6728b9169ad69dcc; B SHA256 64929d93a88f9491583e85b41c3625ff1e1fd9670c5d3f43775ca10bfb984aad.
+
+Coverage limits / 未覆盖与延期
+- Real Codex account/model completion, external IDE reload, real WSL distributions, IME/touchpad/touchscreen and the full GPU/DPI/multimonitor/RDP matrix were not newly accepted.
+- Exhausted-key fallback is tested at the destination over direct/three-hop routes; hops use synthetic keys. Separate per-hop exhaustion and enterprise MFA remain outside this scope.
+- Opt-in system toast/sound notifications and tab-caption badges remain deferred; bottom Jobs/Questions counts are implemented. Idle CPU profiling remains deferred.
+- A local SSH client exit does not prove remote work ended. Incomplete output remains incomplete; side effects are never automatically replayed. Cancelled/failed file transfers still need renewal and fresh approval.
+- NuGet advisory metadata remained unavailable (NU1900). Pinned components were retained; no fresh security-advisory verdict is claimed.
+- Only MyTermWindows is published; existing releases/tags are retained. Credentials, private connection inventories, raw private diagnostics and temporary test state are excluded from source and release assets.
+
+最终七套回归及额外真实 CLI 元数据检查全部通过；本机已替换并核对全部文件及固定快捷方式。
+实际模型调用、系统通知/声音/标签角标等未宣称完成；空闲 CPU 偏高仍未解决。取消本地客户端不代表终止远端作业。

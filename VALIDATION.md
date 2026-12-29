@@ -1,4 +1,4 @@
-# Windows native validation / Windows 原生验证
+﻿# Windows native validation / Windows 原生验证
 
 - [English validation guide](docs/VALIDATION.en.md)
 - [中文验证说明](docs/VALIDATION.zh-CN.md)

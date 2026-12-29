@@ -4,11 +4,11 @@ $ProgressPreference='SilentlyContinue'
 $projectRoot=Split-Path $PSScriptRoot -Parent
 & (Join-Path $PSScriptRoot 'check-docs.ps1')
 & (Join-Path $PSScriptRoot 'check-native-boundary.ps1')
-$published=if($PublishedDirectory){[IO.Path]::GetFullPath($PublishedDirectory)}else{Join-Path $projectRoot 'dist\MyTermWindows-v2.0.6'}
-$staging=Join-Path $projectRoot 'dist\portable-v2.0.6\MyTermWindows'
-$evidence=Join-Path $projectRoot 'dist\validation-v2.0.6'
-$archive=Join-Path $projectRoot 'dist\MyTermWindows-v2.0.6-win-x64.zip'
-$validationArchive=Join-Path $projectRoot 'dist\MyTermWindows-v2.0.6-validation.zip'
+$published=if($PublishedDirectory){[IO.Path]::GetFullPath($PublishedDirectory)}else{Join-Path $projectRoot 'dist\MyTermWindows-v2.1.0'}
+$staging=Join-Path $projectRoot 'dist\portable-v2.1.0\MyTermWindows'
+$evidence=Join-Path $projectRoot 'dist\validation-v2.1.0'
+$archive=Join-Path $projectRoot 'dist\MyTermWindows-v2.1.0-win-x64.zip'
+$validationArchive=Join-Path $projectRoot 'dist\MyTermWindows-v2.1.0-validation.zip'
 if($Phase -ne 'Evidence'){
 if((Test-Path $archive) -or (Test-Path $staging)){throw 'Release staging/archive already exists; do not overwrite prepared artifacts'}
 New-Item -ItemType Directory -Path $staging,$evidence -Force|Out-Null
@@ -29,13 +29,18 @@ if($Phase -ne 'Evidence'){Compress-Archive -LiteralPath $staging -DestinationPat
 if($Phase -ne 'App'){
 & python (Join-Path $PSScriptRoot 'check-portable-dependencies.py') $staging (Join-Path $evidence 'portable-dependencies.json')
 if($LASTEXITCODE -ne 0){throw 'Portable dependency closure failed'}
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'openssh-signatures-v2.0.6.json') -Destination (Join-Path $evidence 'openssh-signatures.json')
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'openssh-signatures-v2.1.0.json') -Destination (Join-Path $evidence 'openssh-signatures.json')
 $reportSource=if($EvidenceDirectory){[IO.Path]::GetFullPath($EvidenceDirectory)}else{$published}
 foreach($state in @('Dark/Chinese','Dark/English','Light/Chinese','Light/English')){
- foreach($pair in @(@('ssh-authentication-result.txt','PASS SSH authentication walkthrough complete '),@('codex-launch-result.txt','PASS Codex launch isolation walkthrough complete '))){if(-not(Select-String -LiteralPath (Join-Path $reportSource $pair[0]) -SimpleMatch ($pair[1]+$state) -Quiet)){throw ('Missing 2.0.6 actual UI acceptance: '+$pair[0]+' '+$state)}}
+ foreach($marker in @('PASS Agent configuration walkthrough complete ','PASS Codex task list walkthrough complete ')){if(-not(Select-String -LiteralPath (Join-Path $reportSource 'codex-jobs-ui-result.txt') -SimpleMatch ($marker+$state) -Quiet)){throw 'Missing 2.1 real Agent/jobs UI acceptance'}}
+}
+if(-not(Select-String -LiteralPath (Join-Path $reportSource 'codex-background-real-result.txt') -SimpleMatch 'PASS real CLI background metadata and renewal complete; no model turn requested' -Quiet)){throw 'Missing real CLI background/renewal metadata acceptance'}
+foreach($marker in @('PASS serialized background acknowledgements keep the final independent completion actionable','PASS real MCP rejects read-only Agent command and transfer requests before creating a job','PASS renewal retains the same private SSH background authorization binding','PASS failed background acknowledgement leaves exact output recoverable through status','PASS active transfer recovers its receipt after consuming the final allowance','PASS explicit discard neither advances the model cursor nor claims complete reading')){if(-not(Select-String -LiteralPath (Join-Path $reportSource 'ssh-integration-result.txt') -SimpleMatch $marker -Quiet)){throw 'Missing 2.1 live background/receipt/discard regression'}}
+foreach($state in @('Dark/Chinese','Dark/English','Light/Chinese','Light/English')){
+ foreach($pair in @(@('ssh-authentication-result.txt','PASS SSH authentication walkthrough complete '),@('codex-launch-result.txt','PASS Codex launch isolation walkthrough complete '))){if(-not(Select-String -LiteralPath (Join-Path $reportSource $pair[0]) -SimpleMatch ($pair[1]+$state) -Quiet)){throw ('Missing 2.1.0 actual UI acceptance: '+$pair[0]+' '+$state)}}
 }
 foreach($marker in @('PASS hard timeout allows another independent query after retained pages are read','PASS soft reminder leaves the real SSH command running','PASS explicit user stop pauses execution instead of allowing automatic continuation','PASS explicit resume retains the current grant and allows a new query')){if(-not(Select-String -LiteralPath (Join-Path $reportSource 'ssh-integration-result.txt') -SimpleMatch $marker -Quiet)){throw 'Missing actual Codex recovery acceptance'}}
-foreach($name in @('ssh-authentication-result.txt','codex-launch-result.txt')){Copy-Item -LiteralPath (Join-Path $reportSource $name) -Destination $evidence}
+foreach($name in @('ssh-authentication-result.txt','codex-launch-result.txt','codex-jobs-ui-result.txt','codex-background-real-result.txt')){Copy-Item -LiteralPath (Join-Path $reportSource $name) -Destination $evidence}
 foreach($test in @(@('tab-close-result.txt','PASS tab close handoff complete Light/English'),@('codex2-ui-result.txt','PASS Codex 2 real workflow complete Light/English'),@('checks-result.txt','ALL CHECKS PASSED'),@('codex-grants-ui-result.txt','PASS Codex grants real footer walkthrough complete Light/English'),@('checks-result.txt','PASS real local terminal runs bundled SFTP/SCP commands without system client PATH'),@('ssh-integration-result.txt','PASS bundled SFTP CLI real upload/download SHA256 three-hop'),@('ssh-integration-result.txt','PASS bundled SCP CLI real download SHA256 three-hop'),@('interactive-ui-result.txt','PASS interactive walkthrough complete'),@('mouse-result.txt','PASS mouse walkthrough complete Light/English'),@('tmux-result.txt','PASS local and production-filter tmux matrix complete'),@('ssh-integration-result.txt','ALL LIVE SSH CHECKS PASSED'),@('workspace-result.txt','PASS real workspace interactions complete'),@('native-extension-result.txt','PASS native extension interactions complete'),@('interop-result.txt','PASS native/WPF interoperation walkthrough complete'),@('keyboard-result.txt','PASS three-hop keyboard matrix complete'),@('sftp-navigation-result.txt','PASS SFTP navigation walkthrough complete Light/English'),@('ssh-integration-result.txt','PASS three-hop dragged file and recursive folder Unicode binary SHA256'),@('ssh-integration-result.txt','PASS three-hop active trzsz transfer Ctrl+C cancels and returns to shell'))){if(-not(Select-String -LiteralPath (Join-Path $reportSource $test[0]) -SimpleMatch $test[1] -Quiet)){throw ('Missing successful final acceptance: '+$test[0])}}
 foreach($route in @('local','filter')){if(-not(Select-String -LiteralPath (Join-Path $reportSource ('tmux-'+$route+'-result.txt')) -SimpleMatch 'PASS delayed real double-click auto-copies exact complete logical line' -Quiet)){throw 'Missing delayed double-click regression'}}
 foreach($route in @('local','filter')){if(-not(Select-String -LiteralPath (Join-Path $reportSource ('tmux-'+$route+'-result.txt')) -SimpleMatch 'PASS real tmux preferred drag selects exact text without Shift' -Quiet)){throw 'Missing real tmux preferred drag acceptance'}}
@@ -60,13 +65,13 @@ foreach($name in @('tmux-wrapped-before-v1.2.8.txt','trzsz-interrupt-before-v1.2
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'performance-before-v1.2.6.json') -Destination $evidence
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'keyboard-before-v1.2.2.txt') -Destination $evidence
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'sftp-navigation-before-v1.2.5.txt') -Destination $evidence
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'validation-v2.0.6.txt') -Destination $evidence
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'validation-v2.1.0.txt') -Destination $evidence
 Copy-Item -LiteralPath (Join-Path $projectRoot 'VALIDATION.md') -Destination $evidence
 Copy-Item -LiteralPath (Join-Path $projectRoot 'docs') -Destination (Join-Path $evidence 'docs') -Recurse
 
 Compress-Archive -Path (Join-Path $evidence '*') -DestinationPath $validationArchive -CompressionLevel Optimal
 }
 $checksums=foreach($path in @($archive,$validationArchive)){if(Test-Path -LiteralPath $path){(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLower()+'  '+[IO.Path]::GetFileName($path)}}
-[IO.File]::WriteAllLines((Join-Path $projectRoot 'dist\SHA256SUMS-windows-v2.0.6.txt'),$checksums,(New-Object Text.UTF8Encoding($false)))
+[IO.File]::WriteAllLines((Join-Path $projectRoot 'dist\SHA256SUMS-windows-v2.1.0.txt'),$checksums,(New-Object Text.UTF8Encoding($false)))
 Get-Item $archive,$validationArchive -ErrorAction SilentlyContinue|Select-Object Name,Length
 $checksums

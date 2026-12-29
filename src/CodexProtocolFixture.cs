@@ -18,6 +18,7 @@ internal static class CodexProtocolFixture
         if(args.Contains("login")){if(args.Contains("status"))return File.Exists(Path.Combine(root,"logged-in"))?0:1;Console.WriteLine("SYNTHETIC_CODEX_LOGIN: press Enter");Console.ReadLine();File.WriteAllText(Path.Combine(root,"logged-in"),"synthetic");return 0;}
         if(args.Contains("mcp")){if(args.Contains("add")){File.WriteAllText(Path.Combine(root,"registered"),args[Array.IndexOf(args,"--")+1]);return 0;}if(!File.Exists(Path.Combine(root,"registered")))return 1;Console.WriteLine(JsonSerializer.Serialize(new{transport=new{command=File.ReadAllText(Path.Combine(root,"registered"))}}));return 0;}
         if(args.Contains("resume")){Console.WriteLine("SYNTHETIC_CODEX_RESUMED "+args[Array.IndexOf(args,"resume")+1]);while(Console.ReadLine() is{} line&&line!="exit")Console.WriteLine("SYNTHETIC "+line);return 0;}
+        if(args.Contains("app-server")&&args.Contains("--ws-token-file"))return CodexBackgroundFixture.Run(root,args);
         if(!args.Contains("app-server"))return 2;
         string? input;while((input=Console.ReadLine())!=null){using var doc=JsonDocument.Parse(input);var request=doc.RootElement;if(!request.TryGetProperty("id",out var id))continue;string method=request.GetProperty("method").GetString()!;var parameters=request.GetProperty("params");File.AppendAllText(Path.Combine(root,"methods.txt"),method+"\n");try{
             object result;var data=Load();string Text(string key)=>parameters.GetProperty(key).GetString()!;

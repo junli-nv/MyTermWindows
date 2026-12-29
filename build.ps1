@@ -1,4 +1,4 @@
-param([switch]$Publish)
+﻿param([switch]$Publish)
 $ErrorActionPreference='Stop'
 & (Join-Path $PSScriptRoot 'build\check-native-boundary.ps1')
 & (Join-Path $PSScriptRoot 'build\check-docs.ps1')
@@ -11,7 +11,7 @@ $project=Join-Path $PSScriptRoot 'src\MyTerm.Windows.csproj'
 if($Publish){
  & (Join-Path $PSScriptRoot 'native\build.ps1')
  if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
- & $dotnet publish $project -c Release -r win-x64 --self-contained true --disable-build-servers -p:RestorePackagesWithLockFile=true -o (Join-Path $PSScriptRoot 'dist\MyTermWindows-v2.0.6')
+ & $dotnet publish $project -c Release -r win-x64 --self-contained true --disable-build-servers -p:RestorePackagesWithLockFile=true -o (Join-Path $PSScriptRoot 'dist\MyTermWindows-v2.1.0')
  if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
  Write-Output 'Published candidate. Validate/package/extract and accept it before running build/install-local.ps1 with the extracted directory.'
 }else{& $dotnet build $project -c Release --disable-build-servers;if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}}

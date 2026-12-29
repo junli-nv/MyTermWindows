@@ -41,6 +41,7 @@ public sealed record AppSettings
     public string CodexProxyPasswordProtected {get;init;}="";
     public CodexBarPresentation CodexBarPresentation{get;init;}=CodexBarPresentation.Compact;
     public CodexExecutionPreferences CodexExecution{get;init;}=new();
+    public CodexAgentSettings CodexAgents{get;init;}=new();
     public int CodexHistoryLines{get;init;}=2000;
     public int CodexHistoryBytes{get;init;}=262144;
     public string CodexConversationRoot{get;init;}="";
@@ -76,7 +77,7 @@ public sealed record AppSettings
         if(CodexExecutable==null||CodexDirectory==null||CodexExecutable.Any(char.IsControl)||CodexDirectory.Any(char.IsControl))throw new ArgumentException("Codex 路径无效。");
         if(CodexConversationRoot==null||CodexConversationRoot.Any(char.IsControl)||CodexConversationRoot.Length>0&&!Path.IsPathFullyQualified(CodexConversationRoot))throw new ArgumentException("Codex 对话存储位置必须是有效的绝对路径。");
         if(CodexHistoryLines is <1 or >10000||CodexHistoryBytes is <1024 or >1048576)throw new ArgumentException("Codex 历史读取范围无效。");
-        CodexProxy.Validate(this);
+        CodexProxy.Validate(this);if(CodexAgents==null)throw new ArgumentException("Agent 模板设置无效。");CodexAgents.Validate();
         if(CodexExecution==null)throw new ArgumentException("Codex 执行设置无效。");CodexExecution.Validate();
         if(Appearance==null||Highlighting==null||History==null||!Enum.IsDefined(Selection)||!Enum.IsDefined(AlternateScroll))throw new ArgumentException("终端设置无效。");Appearance.Validate();Highlighting.Validate();History.Validate();
         if(TerminalOptions.WindowsDirectory.Length>0&&!Directory.Exists(ServerProfile.ExpandPath(TerminalOptions.WindowsDirectory)))
@@ -124,9 +125,9 @@ public static class SettingsStore
     }
     public static void SaveTo(AppSettings value,string path)
     {
-        value.Validate();var full=Path.GetFullPath(path);Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        value.Validate();var data=JsonSerializer.SerializeToUtf8Bytes(value,json);if(data.Length>65536)throw new InvalidDataException("设置文件过大。");var full=Path.GetFullPath(path);Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         var temp=full+"."+Guid.NewGuid().ToString("N")+".tmp";
-        try{File.WriteAllText(temp,JsonSerializer.Serialize(value,json),new UTF8Encoding(false));AtomicFileCommit.Replace(temp,full);}
+        try{File.WriteAllBytes(temp,data);AtomicFileCommit.Replace(temp,full);}
         finally{if(File.Exists(temp))File.Delete(temp);}
     }
     public static void Save(AppSettings value)

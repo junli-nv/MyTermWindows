@@ -1,4 +1,4 @@
-# Windows 原生版本验证
+﻿# Windows 原生版本验证
 
 [English](VALIDATION.en.md) · [真实界面回归要求](UI-REGRESSION.zh-CN.md)
 

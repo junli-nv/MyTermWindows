@@ -1,4 +1,4 @@
-# Windows 开发指南
+﻿# Windows 开发指南
 
 [English](DEVELOPMENT.en.md) · [使用说明](../README.zh-CN.md) · [后续开发](BACKLOG.zh-CN.md)
 
@@ -11,13 +11,13 @@
 ./build/prepare-openssh-client.ps1
 ./build/build-transfer-bridge.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v2.0.6
-./build/package-v2.0.6.ps1 -Phase App
-Expand-Archive dist/MyTermWindows-v2.0.6-win-x64.zip "dist/Verified MyTerm 2.0.6"
-./build/validate-v2.0.6.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.6/MyTermWindows"
-./build/validate-v2.0.6.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.6/MyTermWindows" -Ssh
-./build/package-v2.0.6.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 2.0.6/MyTermWindows"
-./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 2.0.6/MyTermWindows"
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v2.1.0
+./build/package-v2.1.0.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v2.1.0-win-x64.zip "dist/Verified MyTerm 2.1.0"
+./build/validate-v2.1.0.ps1 -OutputDirectory "dist/Verified MyTerm 2.1.0/MyTermWindows"
+./build/validate-v2.1.0.ps1 -OutputDirectory "dist/Verified MyTerm 2.1.0/MyTermWindows" -Ssh
+./build/package-v2.1.0.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 2.1.0/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 2.1.0/MyTermWindows"
 ./run.ps1
 ```
 
@@ -50,7 +50,7 @@ ProxyCommand 要使用真实且正确引用的辅助路径；OpenSSH 不在这�
 
 密码、PAT、私钥内容、Codex 登录资料不能进入源码和发行包，也不能放入参数或诊断。密码按连接/账户/路由区分，采用 DPAPI CurrentUser 和受限 ACL。验证码与私钥口令不复用；保留原生主机指纹验证。
 
-SSH MCP 使用每次接入独立的随机凭据及同用户管道。支持逐条审批或本次接入始终允许，均受额度和到期限制；文件传输始终单独审批。首次历史回看可选，后续可按明确任务请求历史。详见 [Codex 工作流](CODEX.zh-CN.md)。Windows OpenSSH 使用独立连接，不复用原终端连接或目录；同一 SSH 目标统一排队。
+SSH MCP 使用每次接入独立的随机凭据及同用户管道。支持逐条审批或本次接入始终允许，均受额度和到期限制；文件传输始终单独审批。首次历史回看可选，后续可按明确任务请求历史。详见 [Codex 工作流](CODEX.zh-CN.md)。Windows OpenSSH 使用独立连接，不复用原终端连接或目录；同一 SSH 目标通常统一排队，仅同一有效后台接入内明确独立的任务可并用最多三个名额。
 
 保留 SFTP 暂存、原子替换能力检查、协议边界、路径检查和递归不跟随链接。日志仍可能包含敏感终端输出，密码加密不代表日志也加密。
 
@@ -97,8 +97,8 @@ MyTermWindows 是独立 Windows 项目。路线、配置/数据格式、发布�
 ## 发行顺序
 
 1. 执行 `build/check-native-boundary.ps1`、`build/check-docs.ps1` 与 `build/check-locales.ps1`，按锁文件恢复依赖，发布到干净的一次性目录。
-2. 执行 `build/validate-v2.0.6.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh` 运行本机隔离 SSH 集成；仅获得当次明确授权后，才可另外指定 `-LinuxFixtureProfile <私有测试配置.json>` 增加 Linux tmux 验收。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
-3. 使用 `build/package-v2.0.6.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
+2. 执行 `build/validate-v2.1.0.ps1 -OutputDirectory <目录>`，完成核心、原生组件和 UI Automation/键盘界面回归；另加 `-Ssh` 运行本机隔离 SSH 集成；仅获得当次明确授权后，才可另外指定 `-LinuxFixtureProfile <私有测试配置.json>` 增加 Linux tmux 验收。脚本拒绝过期/版本不符的程序；GUI 用例在未锁定的可见桌面上串行运行。
+3. 使用 `build/package-v2.1.0.ps1 -PublishedDirectory <目录>` 打包，解压到含空格的路径，核对文件清单，再验收解压后的程序。保留每套检查的结果、实际输入方式、失败和未覆盖项。
 4. 用 `build/install-local.ps1 -SourceDirectory <解压程序目录>` 安装已验证的包，检查固定目录与快捷方式，再向 Windows 仓库发布匹配的源码、便携包、验证材料和 SHA256。
 
 `build.ps1 -Publish` 构建候选包，优先使用 `tools/dotnet/dotnet.exe`。最终解压包完成验收后，再执行 `build/install-local.ps1 -SourceDirectory <解压目录>` 更新本机；安装暂存文件并保留上一版，固定快捷方式指向 `dist/MyTermWindows/MyTerm.Windows.exe`。正在运行的 SSH 会话不会被自动结束；AppData 配置独立于程序更新。
@@ -262,3 +262,13 @@ LocalTerminalOptions/LocalTerminalProfiles 为五类本地 Shell 分别保存程
 使用隔离 Windows 自带 sshd 与内存随机凭据。跨账号密码测试通过本次创建的按需 SYSTEM 计划任务运行 sshd，限时十五分钟；验收须核对进程退出、任务删除及临时账号/配置文件清理。密码不得进入参数、环境变量、脚本或发行材料。真实可见界面覆盖中英文、深浅色：直连/三级跳板下拒绝密钥后只在同一标签回退密码一次，取消密码更正保留原记录，成功记住新密码原位更新单一记录，随后自动复用。仅 OpenSSH 私有客户端诊断流可触发回退，远端输出不得作为依据。
 
 Codex 验收覆盖旧 1/60/3600 秒配置迁移、离线默认值、仅本次启动覆盖与本地启动隔离、软提醒后真实非零退出、单条更短上限、读完保留分页后独立恢复、用户停止/恢复、独立传输时限及授权到期。不完整结果保持不完整，不得宣称远端进程已被终止。可见 GUI 用例串行运行。
+
+## Codex 2.1 后台接入验收
+
+使用模拟 CLI 与隔离的 Windows sshd 验证正式命令/传输路径。--ssh-integration --ssh-codex2-test <WindowsUser> 覆盖私有后台回传、回执未确认恢复、续期、问题、独立任务、最后一次额度后的传输回执找回、准确跳过元数据与退出码分类。POSIX 日志包装通过本机 Cygwin Bash 对独立标准输出/错误语料执行；Cygwin 不替代 Windows sshd。
+
+使用实际兼容的 Codex CLI 运行 --self-test --codex-background-real-check，使用空的独立 CODEX_HOME 和合成对话。只请求元数据及 mcpServer/tool/call(list_sessions)，绝不调用 turn/start 或模型；须证明续期后真实 MCP 仍绑定原接入。换 App Server 恢复线程前须等待元数据写进程退出。该检查不代表真实模型完成通知已通过。
+
+--codex-agent-ui-test 和 --codex-jobs-uia-test 通过可见窗口的实际 UI Automation 单独覆盖新控件，不替代保留的物理鼠标页脚、拖放、鼠标与 tmux 矩阵。最终打包/安装要求四种状态的 Agent/任务标记、真实后台元数据和实连协议结果。GUI 串行执行，失败输入来源记录仅私下保留，不放进发行证据。
+
+在真实独立 SSH 任务结束时人为延迟完成回执确认，验证最后一条结果在前序分页已确认后允许继续独立工作。同一接入的完成通知须串行到确认并提交游标为止，命令执行仍可并行；仅 Socket 写入成功不能推进已送达状态。保留已复现的失败竞态及 --ssh-background-test 专项用例。

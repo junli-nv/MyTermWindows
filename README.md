@@ -1,4 +1,4 @@
-# MyTerm Windows 2.0.6
+﻿# MyTerm Windows 2.1.0
 
 Native Windows SSH terminal and SFTP client with Codex integration. WPF / C# / .NET 10 / Windows OpenSSH / ConPTY / Microsoft native terminal control.
 

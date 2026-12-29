@@ -1,4 +1,4 @@
-# Windows developer guide
+﻿# Windows developer guide
 
 [简体中文](DEVELOPMENT.zh-CN.md) · [User guide](../README.en.md) · [Backlog](BACKLOG.en.md)
 
@@ -11,13 +11,13 @@ Use Windows x64 and .NET SDK 10. Run `build/prepare-openssh-client.ps1` for the 
 ./build/prepare-openssh-client.ps1
 ./build/build-transfer-bridge.ps1
 dotnet restore src/MyTerm.Windows.csproj --locked-mode -r win-x64
-dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v2.0.6
-./build/package-v2.0.6.ps1 -Phase App
-Expand-Archive dist/MyTermWindows-v2.0.6-win-x64.zip "dist/Verified MyTerm 2.0.6"
-./build/validate-v2.0.6.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.6/MyTermWindows"
-./build/validate-v2.0.6.ps1 -OutputDirectory "dist/Verified MyTerm 2.0.6/MyTermWindows" -Ssh
-./build/package-v2.0.6.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 2.0.6/MyTermWindows"
-./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 2.0.6/MyTermWindows"
+dotnet publish src/MyTerm.Windows.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist/MyTermWindows-v2.1.0
+./build/package-v2.1.0.ps1 -Phase App
+Expand-Archive dist/MyTermWindows-v2.1.0-win-x64.zip "dist/Verified MyTerm 2.1.0"
+./build/validate-v2.1.0.ps1 -OutputDirectory "dist/Verified MyTerm 2.1.0/MyTermWindows"
+./build/validate-v2.1.0.ps1 -OutputDirectory "dist/Verified MyTerm 2.1.0/MyTermWindows" -Ssh
+./build/package-v2.1.0.ps1 -Phase Evidence -EvidenceDirectory "dist/Verified MyTerm 2.1.0/MyTermWindows"
+./build/install-local.ps1 -SourceDirectory "dist/Verified MyTerm 2.1.0/MyTermWindows"
 ./run.ps1
 ```
 
@@ -50,7 +50,7 @@ ProxyCommand must contain an actual quoted helper path: OpenSSH does not expand 
 
 Never commit or package passwords, PATs, key contents or Codex authentication. Never put secrets in arguments or diagnostics. Password records are scoped to profile/account/route, with DPAPI CurrentUser and restricted ACLs. OTPs/passphrases are not reusable passwords. Preserve native host-key checking.
 
-SSH MCP uses per-association random capabilities and same-user pipes. Execution supports per-command or session Always Allow with quotas/expiry; local file transfers always require separate approval. Startup history review is optional; explicit later history requests remain possible. See [Codex workflow](CODEX.en.md). Independent Windows OpenSSH channels do not reuse the terminal connection or cwd; one scheduler serializes operations for each SSH target.
+SSH MCP uses per-association random capabilities and same-user pipes. Execution supports per-command or session Always Allow with quotas/expiry; local file transfers always require separate approval. Startup history review is optional; explicit later history requests remain possible. See [Codex workflow](CODEX.en.md). Independent Windows OpenSSH channels do not reuse the terminal connection or cwd; one scheduler fences ordinary operations for each SSH target; only explicitly independent jobs in the same live background association can share up to three slots.
 
 Preserve SFTP temporary staging, atomic replacement capability checks, protocol bounds, traversal protection and refusal to follow links recursively. Logs may contain sensitive terminal output despite encrypted credential storage.
 
@@ -97,8 +97,8 @@ Follow [UI regression and acceptance requirements](UI-REGRESSION.en.md): record 
 ## Release sequence
 
 1. Run `build/check-native-boundary.ps1`, `build/check-docs.ps1` and `build/check-locales.ps1`; restore locked dependencies and publish to a clean disposable directory.
-2. Run `build/validate-v2.0.6.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` (add `-LinuxFixtureProfile <private-fixture.json>` only for an explicitly authorized Linux run) for live SSH integration, including the dedicated Linux fixture explicitly authorized for that run. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
-3. Package with `build/package-v2.0.6.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
+2. Run `build/validate-v2.1.0.ps1 -OutputDirectory <directory>` for core, native components and the UI Automation/keyboard walkthrough. Run again with `-Ssh` (add `-LinuxFixtureProfile <private-fixture.json>` only for an explicitly authorized Linux run) for live SSH integration, including the dedicated Linux fixture explicitly authorized for that run. The runner rejects stale/wrong-version binaries. GUI suites require a visible unlocked desktop and run serially.
+3. Package with `build/package-v2.1.0.ps1 -PublishedDirectory <directory>`, extract to a path containing spaces and verify the file manifest. Validate the extracted executable and keep per-suite results, actual input mode, failures and coverage gaps.
 4. Install the validated extracted folder with `build/install-local.ps1 -SourceDirectory <folder>`. Verify the fixed installation and shortcut, then publish matching source, portable archive, evidence and SHA256 checksums to the Windows repository.
 
 `build.ps1 -Publish` is a development convenience that publishes and installs immediately; it does **not** run acceptance or authorize skipping the release sequence. The GitHub workflow builds and uploads artifacts; it does **not** perform real desktop acceptance or automatically establish a verified GitHub Release. Update versioned script paths when advancing the version.
@@ -262,3 +262,13 @@ File-drag fixtures must publish the HWND/result/error file by writing and closin
 Use isolated Windows built-in sshd and generated in-memory credentials. Cross-account password tests use an owned demand-only SYSTEM Task Scheduler task, bounded to fifteen minutes; verify daemon exit, task deletion and disposable account/profile cleanup. No password may enter arguments, environment variables, scripts or evidence. Real visible UI must cover both languages/themes: rejected key with one same-tab password fallback over direct/three-hop routes, cancelled password correction retaining its record, successful remembered rotation updating one entry and subsequent automatic reuse. Only OpenSSH’s private client diagnostic stream may trigger fallback; remote output is never evidence for it.
 
 Codex acceptance covers legacy 1/60/3600-second settings, offline default editing, per-launch overrides and local-launch isolation, soft reminder with real nonzero exit, per-command shorter limits, retained pagination before independent recovery, explicit user-stop/resume, independent transfer deadlines and grant expiry. Incomplete results must remain incomplete; do not claim remote process termination. Run visible GUI cases serially.
+
+## Codex 2.1 background acceptance
+
+Use synthetic CLI fixtures plus real isolated Windows sshd for production command/transfer tests. Run --ssh-integration --ssh-codex2-test <WindowsUser> for private background delivery, lost acknowledgement recovery, renewal, questions, independent jobs, receipt recovery after the last allowance, exact discard metadata and exit-code classification. POSIX log wrappers are executed by local Cygwin Bash against an independent stdout/stderr corpus; Cygwin does not replace Windows sshd.
+
+Run the actual installed compatible Codex CLI with --self-test --codex-background-real-check, an empty isolated CODEX_HOME and synthetic conversation. The check requests only metadata and mcpServer/tool/call(list_sessions), never turn/start or a model request. It must prove real MCP association continuity across renewal. Waiting for metadata writers to exit is mandatory before a different App Server resumes the thread. This check does not establish real model completion/notification behavior.
+
+Visible --codex-agent-ui-test and --codex-jobs-uia-test focused checks cover new controls through actual UI Automation. They do not replace the retained physical footer, drag/drop, mouse and tmux matrix. Final package/install gates require all four Agent/job state markers plus real background metadata and live protocol results. Keep GUI cases serial and preserve failed input provenance privately, outside release evidence.
+
+Delay completion acknowledgements while independent real SSH jobs finish. The last delivered result must allow independent continuation after preceding output receipts are acknowledged. Completion delivery is serialized per association through acknowledgement and cursor commit; command execution remains concurrent. A socket write alone cannot advance delivery state. Keep the reproduced failing race and the focused --ssh-background-test case.

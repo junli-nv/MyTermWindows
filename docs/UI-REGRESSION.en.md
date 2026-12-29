@@ -1,4 +1,4 @@
-# UI regression and acceptance requirements
+﻿# UI regression and acceptance requirements
 
 [简体中文](UI-REGRESSION.zh-CN.md)
 
@@ -135,7 +135,7 @@ Real drag input must verify GetPhysicalCursorPos reached the intended source bef
 
 For DesktopInput/gesture changes, run focused `--smoke-test --interactive-ui --uia-input --management-ui-test` and isolated loopback `--ssh-integration --trzsz-ui-test <WindowsUser>` before the full final-package matrix. Require all four theme/language group drag outcomes plus direct/three-hop file/folder drop hashes. Pointer position alone cannot prove OLE drop: assert actual group persistence and received file contents. Fix and retain each failing case rather than rerunning the entire suite until it happens to pass.
 
-All physical mouse helpers (click, double/middle click, wheel and drag) share the physical-coordinate thread and move synchronization. Release-mode WPF buttons must acknowledge the actual mouse-down before release, with a human-scale dwell; one zero-duration down/up batch is not sufficient evidence. Continue to assert actual quota/persistence/receiver results. Do not run additional shell/log-poll commands concurrently with visible GUI cases. Wait for each UI process to exit before launching the next desktop command; use the orchestration wait channel for progress. `build/validate-v2.0.6.ps1 -Suite Core|Smoke|UI|Performance|Mouse|Tmux` allows serial per-suite orchestration; run the isolated `-Ssh` suite separately.
+All physical mouse helpers (click, double/middle click, wheel and drag) share the physical-coordinate thread and move synchronization. Release-mode WPF buttons must acknowledge the actual mouse-down before release, with a human-scale dwell; one zero-duration down/up batch is not sufficient evidence. Continue to assert actual quota/persistence/receiver results. Do not run additional shell/log-poll commands concurrently with visible GUI cases. Wait for each UI process to exit before launching the next desktop command; use the orchestration wait channel for progress. `build/validate-v2.1.0.ps1 -Suite Core|Smoke|UI|Performance|Mouse|Tmux` allows serial per-suite orchestration; run the isolated `-Ssh` suite separately.
 
 Native double-click selection regression: the real click helper includes a stationary move while the button is held. Verify the entire independently known soft-wrapped logical record stays selected and copied. `_MoveSelection` must preserve the selection while movement remains below its existing drag threshold, including a zero-distance WM_MOUSEMOVE; only actual drag movement starts character selection. Keep this gesture in acceptance rather than removing the stationary event to obtain a pass.
 
@@ -184,3 +184,5 @@ Real tmux acceptance must drag without Shift after actual PageUp/PageDown naviga
 ## SSH/Codex 2.0.6
 
 In both themes/languages, actually exercise rejected-key password fallback and password correction/cancel/reuse. Verify the same tab and real shell I/O over direct and multi-hop paths. Edit reminder, hard timeout and transfer timeout through visible controls; verify persistence and validation. Launch with a temporary override and confirm defaults remain unchanged. Save defaults without an SSH connection; confirm local work preserves them. Click Cancel command, confirm new work is paused, then Resume execution without resetting usage. Read every retained page after a real timeout/truncation and execute an independent query. Do not use handler calls or screenshots as UI acceptance.
+
+Codex 2.1: select a read-only Agent and launch it; edit/save guidance and persist a server binding. In an actual resumed Codex terminal, open bottom Jobs/Questions, answer a blocking question and verify acknowledgement without approval/quota consumption. Stop one real SSH job without pausing its siblings, view exact retained pages without consuming the model cursor, then explicitly skip output and verify skipped bytes and continuation. Cover both languages/themes, selected/unfocused rows and restored terminal focus. A UIA-only focused pass does not establish physical pointer acceptance or the full final-package matrix.

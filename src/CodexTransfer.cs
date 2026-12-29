@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -58,18 +58,22 @@ internal sealed partial class CodexSshAssociation
 {
     private object SubmitTransfer(string name,JsonElement args)
     {
-        EnsureGrant("file transfer");string Text(string key)=>args.TryGetProperty(key,out var p)?p.GetString()??"":"";string[] Paths(string key)=>args.TryGetProperty(key,out var p)&&p.ValueKind==JsonValueKind.Array?p.EnumerateArray().Select(v=>v.GetString()??"").ToArray():[];
+        string Text(string key)=>args.TryGetProperty(key,out var p)?p.GetString()??"":"";string[] Paths(string key)=>args.TryGetProperty(key,out var p)&&p.ValueKind==JsonValueKind.Array?p.EnumerateArray().Select(v=>v.GetString()??"").ToArray():[];
         bool upload=name=="upload_items";var sources=Paths(upload?"local_paths":"remote_paths");string destination=Text(upload?"remote_directory":"local_directory"),reason=Text("reason"),conflict=Text("conflict");if(conflict=="")conflict="error";var exclude=Paths("exclude");
         if(sources.Length is <1 or >64||sources.Any(string.IsNullOrWhiteSpace)||destination.Length==0||string.IsNullOrWhiteSpace(reason)||reason.Length>1024||conflict is not ("error" or "skip" or "overwrite")||exclude.Length>64||exclude.Any(p=>p.Length>512||p.Contains("**")||p.Any(char.IsControl))||sources.Sum(s=>s.Length)+destination.Length>16000)throw new IOException("文件传输参数无效或超过大小限制。");
-        if(UserPaused)throw new IOException("用户已暂停执行，请在 MyTerm 中恢复。");lock(jobsGate){EnsureGrant("file transfer");var previous=jobs.Values.LastOrDefault(j=>j.Authorization==authorization&&j.State!="rejected");if(previous!=null&&previous.State is not ("running" or "queued" or "awaiting_approval")&&!(previous.AllDelivered||previous.RetainedDelivered&&Recoverable(previous)))throw new IOException("请先读完上条操作的输出；输出不完整时须先续期。");PruneJobs();if(jobs.Values.Any(j=>j.Authorization==authorization&&j.State is "running" or "queued" or "awaiting_approval"))throw new IOException("当前接入已有待审批或执行中的操作。");if(jobs.Count>=50)throw new IOException("任务记录已满，请重新授权。");var transfer=new CodexTransfer{Upload=upload,Sources=sources,Destination=destination,Conflict=conflict,Exclude=exclude};var job=new CommandJob{Transfer=transfer,Authorization=authorization,Reason=reason,Command=(upload?"上传":"下载")+"\n"+string.Join('\n',sources)+"\n→ "+destination+"\n"+conflict,Limits=executionPreferences};jobs.Add(job.Id,job);Notify();return TransferSnapshot(job);}
+        var requestKey=JsonSerializer.Serialize(new{upload,sources,destination,conflict,exclude});
+        lock(jobsGate){if(!UserPaused&&execution&&Connected&&Now<Expires){var duplicate=jobs.Values.LastOrDefault(j=>j.Authorization==authorization&&j.TransferKey==requestKey&&j.State is "running" or "queued" or "awaiting_approval");if(duplicate!=null)return TransferSnapshot(duplicate);}}
+        EnsureGrant("file transfer");
+        if(UserPaused)throw new IOException("用户已暂停执行，请在 MyTerm 中恢复。");lock(jobsGate){EnsureGrant("file transfer");var previous=jobs.Values.LastOrDefault(j=>j.Authorization==authorization&&j.State!="rejected");if(previous!=null&&previous.State is not ("running" or "queued" or "awaiting_approval")&&!(previous.AllDelivered||previous.RetainedDelivered&&Recoverable(previous)))throw new IOException("请先读完上条操作的输出；输出不完整时须先续期。");PruneJobs();if(jobs.Values.Any(j=>j.Authorization==authorization&&j.State is "running" or "queued" or "awaiting_approval"))throw new IOException("当前接入已有待审批或执行中的操作。");if(jobs.Count>=50)throw new IOException("任务记录已满，请重新授权。");var transfer=new CodexTransfer{Upload=upload,Sources=sources,Destination=destination,Conflict=conflict,Exclude=exclude};var job=new CommandJob{TransferKey=requestKey,CompletionPending=BackgroundConnected,Transfer=transfer,Authorization=authorization,Reason=reason,Command=(upload?"上传":"下载")+"\n"+string.Join('\n',sources)+"\n→ "+destination+"\n"+conflict,Limits=executionPreferences};jobs.Add(job.Id,job);Notify();return TransferSnapshot(job);}
     }
-    private object TransferSnapshot(CommandJob job)=>job.Transfer!.Status(job.Id,job.State);
+    private object TransferSnapshot(CommandJob job){var result=JsonSerializer.Deserialize<Dictionary<string,object?>>(JsonSerializer.Serialize(job.Transfer!.Status(job.Id,job.State)))!;result["approval_state"]=job.State=="awaiting_approval"?"required":"decided";result["next_action"]=job.CompletionPending&&BackgroundConnected?"await_notification":"query_transfer_status";if(job.CompletionPending&&BackgroundConnected)result["completion_delivery"]="turn/start";return result;}
+    private object RecentTransfers(){lock(jobsGate)return new{transfers=jobs.Values.Where(j=>j.Transfer!=null).Reverse().Take(10).Select(TransferSnapshot).ToArray()};}
     private async Task RunTransfer(CommandJob job)
     {
         using var deadline=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token,job.Cancel.Token);bool entered=false;
-        try{await ExecutionQueue.WaitAsync(deadline.Token);entered=true;var remaining=Expires-Now;if(UserPaused||!available()||remaining<=TimeSpan.Zero||job.Authorization!=authorization)throw new OperationCanceledException();deadline.CancelAfter(remaining<TimeSpan.FromSeconds(job.Limits.TransferTimeoutSeconds)?remaining:TimeSpan.FromSeconds(job.Limits.TransferTimeoutSeconds));lock(job)job.State="running";Notify();await job.Transfer!.Run(profile,owner,deadline.Token);lock(job){job.State=job.Transfer.Failed==0?"completed":"failed";job.AllDelivered=job.Transfer.Failed==0;if(job.Transfer.Failed>0)job.IncompleteReason="transfer_failed";}}
+        try{await EnterExecution(job,deadline.Token);entered=true;var remaining=Expires-Now;if(UserPaused||!available()||remaining<=TimeSpan.Zero||job.Authorization!=authorization)throw new OperationCanceledException();deadline.CancelAfter(remaining<TimeSpan.FromSeconds(job.Limits.TransferTimeoutSeconds)?remaining:TimeSpan.FromSeconds(job.Limits.TransferTimeoutSeconds));lock(job)job.State="running";Notify();await job.Transfer!.Run(profile,owner,deadline.Token);lock(job){job.State=job.Transfer.Failed==0?"completed":"failed";job.AllDelivered=job.Transfer.Failed==0;if(job.Transfer.Failed>0)job.IncompleteReason="transfer_failed";}}
         catch(OperationCanceledException){lock(job){job.State="cancelled";job.IncompleteReason=job.Cancel.IsCancellationRequested?"cancelled":"timeout";}}
         catch(Exception ex){job.Transfer!.Failure(ex.Message);lock(job){job.State="failed";job.IncompleteReason="transfer_failed";}}
-        finally{if(entered)ExecutionQueue.Release();Notify();}
+        finally{if(entered)LeaveExecution(job);Notify();ScheduleCompletion(job);}
     }
 }

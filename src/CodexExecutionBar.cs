@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 
@@ -12,7 +12,7 @@ internal sealed class CodexExecutionBar : Border,IDisposable
     private readonly StackPanel body=new();
     private readonly TextBlock target=new(){TextTrimming=TextTrimming.CharacterEllipsis},summary=new(),message=new(){TextTrimming=TextTrimming.CharacterEllipsis},brief=new(){TextTrimming=TextTrimming.CharacterEllipsis};
     private readonly ComboBox mode=new(){Name="codexApprovalMode",Width=185,ItemsSource=new[]{"每条命令确认","本会话始终允许"}};
-    private readonly Button once,always,reject,cancel,details,renewal,expand,hide,resume;
+    private readonly Button tasks,questions,once,always,reject,cancel,details,renewal,expand,hide,resume;
     private readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromSeconds(1)};
     private string? pendingId,activeId,latestId;
     private bool refreshing,disposed;
@@ -27,7 +27,10 @@ internal sealed class CodexExecutionBar : Border,IDisposable
         foreach(var width in new[]{GridLength.Auto,GridLength.Auto,new GridLength(1,GridUnitType.Star),GridLength.Auto,GridLength.Auto})compact.ColumnDefinitions.Add(new(){Width=width});
         void Compact(UIElement element,int column){Grid.SetColumn(element,column);compact.Children.Add(element);}
         Compact(mode,0);summary.VerticalAlignment=brief.VerticalAlignment=VerticalAlignment.Center;summary.Margin=brief.Margin=new Thickness(8,0,0,0);Compact(summary,1);Compact(brief,2);
-        expand=MakeButton("展开","codexExpandBar",()=>SetPresentation(SettingsStore.Current.CodexBarPresentation==CodexBarPresentation.Expanded?CodexBarPresentation.Compact:CodexBarPresentation.Expanded));Compact(expand,3);
+        var compactActions=new StackPanel{Orientation=Orientation.Horizontal};Compact(compactActions,3);
+        tasks=MakeButton("任务","codexShowJobs",()=>new CodexJobsWindow(association){Owner=Window.GetWindow(this)}.ShowDialog());compactActions.Children.Add(tasks);
+        questions=MakeButton("问题","codexShowQuestions",()=>new CodexJobsWindow(association,true){Owner=Window.GetWindow(this)}.ShowDialog());compactActions.Children.Add(questions);
+        expand=MakeButton("展开","codexExpandBar",()=>SetPresentation(SettingsStore.Current.CodexBarPresentation==CodexBarPresentation.Expanded?CodexBarPresentation.Compact:CodexBarPresentation.Expanded));compactActions.Children.Add(expand);
         hide=MakeButton("×","codexHideBar",()=>SetPresentation(CodexBarPresentation.Hidden));hide.ToolTip="隐藏授权栏；可从视图菜单重新打开";Compact(hide,4);
         Grid.SetRow(body,1);rows.Children.Add(body);target.Margin=new Thickness(0,4,0,2);message.Margin=new Thickness(0,2,0,5);body.Children.Add(target);body.Children.Add(message);
         foreach(var text in new[]{target,summary,message,brief})L10n.Exclude(text);
@@ -37,6 +40,7 @@ internal sealed class CodexExecutionBar : Border,IDisposable
         always=Button("始终允许","codexAllowAlways",()=>association.SetApprovalMode(true));
         reject=Button("拒绝","codexReject",()=>{if(pendingId!=null)association.Cancel(pendingId);});
         cancel=Button("取消当前命令","codexCancelCommand",()=>{if(activeId!=null)association.StopByUser(activeId);});
+        Button("暂停执行","codexPauseExecution",association.PauseExecution);
         resume=Button("恢复执行权限","codexResumeExecution",()=>association.ResumeAfterUserStop());
         details=Button("查看详情","codexCommandDetails",ShowDetails);
         renewal=Button("续期并清零","codexRenew",()=>association.Renew(association.ExecutionState.Preferences));
@@ -61,8 +65,9 @@ internal sealed class CodexExecutionBar : Border,IDisposable
     private void Refresh()
     {
         if(disposed)return;
+        tasks.Content=L10n.T("任务")+(SettingsStore.Current.CodexAgents.Badge?" ("+association.Commands.Count(j=>j.State is "running" or "queued" or "awaiting_approval")+")":"");questions.Content=L10n.T("问题")+" ("+association.Questions.Count(q=>q.Answer==null)+")";
         var state=association.ExecutionState;var records=association.Commands;var pending=records.LastOrDefault(j=>j.State=="awaiting_approval");var active=records.FirstOrDefault(j=>j.State is "queued" or "running");var latest=pending??active??records.LastOrDefault();pendingId=pending?.Id;activeId=active?.Id;latestId=latest?.Id;
-        target.Text=L10n.T("当前 SSH：")+association.Target+" · "+L10n.T(association.Connected?"已连接":"SSH 已断开");target.ToolTip=target.Text;ToolTip=target.Text;
+        target.Text=L10n.T("当前 SSH：")+association.Target+" · "+L10n.T(association.Connected?"已连接":"SSH 已断开");target.ToolTip=target.Text+" · "+association.Agent+" · "+L10n.T(association.BackgroundConnected?"后台结果回传已连接":"使用状态查询");ToolTip=target.ToolTip;
         summary.Text=!association.ExecutionEnabled?L10n.T("只读"):state.Remaining+" / "+state.Preferences.Commands+" · "+(state.Available&&state.Expires>DateTimeOffset.UtcNow?state.Expires.ToLocalTime().ToString("HH:mm:ss"):L10n.T("授权已到期"));summary.ToolTip=L10n.T("剩余额度 / 总额度 · 到期时间");
         renewal.IsEnabled=association.ExecutionEnabled&&association.Connected;cancel.Content=active?.Transfer==true?"取消当前传输":"取消当前命令";
         refreshing=true;try{mode.SelectedIndex=association.ApprovalMode=="always_allow"?1:0;mode.IsEnabled=state.Available&&state.Expires>DateTimeOffset.UtcNow;}finally{refreshing=false;}

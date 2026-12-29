@@ -1,4 +1,4 @@
-# MyTerm Windows 2.0.6 user guide
+﻿# MyTerm Windows 2.1.0 user guide
 
 [简体中文](README.zh-CN.md) · [Developer guide](docs/DEVELOPMENT.en.md) · [Backlog](docs/BACKLOG.en.md)
 

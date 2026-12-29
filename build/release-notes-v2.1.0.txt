@@ -1,0 +1,20 @@
+MyTerm Windows 2.1.0
+
+中文
+- SSH Codex 新增 Agent 模板、服务器默认绑定和强制只读模板。
+- 新增私有 App Server 后台任务回传、续期绑定和失联后的状态查询恢复。
+- 保留底部授权栏，新增任务、问题、单项停止及明确跳过输出。
+- 传输回执可找回，相同进行中请求复用原任务和额度，文件仍单独审批。
+- POSIX 远端日志模式、精确字节/换行统计和明确的下一步状态。
+- 保留所有旧 Release 和标签。系统通知/声音/标签角标及空闲 CPU 分析延后。
+
+English
+- Agent profiles, per-server defaults and backend-enforced read-only analysis.
+- Private App Server background completion, renewal binding and status recovery.
+- Bottom authorization bar retained; jobs, questions, individual stop and explicit output discard.
+- Recover transfer receipts; matching active requests reuse their job and allowance. Separate file approval remains mandatory.
+- Optional POSIX remote logs, exact counts and explicit next-action metadata.
+- Existing releases/tags retained. System notifications/sound/tab badges and idle CPU profiling remain deferred.
+
+最终解压包验收：核心、启动、隔离多跳 SSH、实际界面、性能/回收、鼠标、tmux 七套全部通过，另通过真实 Codex CLI 元数据及续期绑定检查。真实模型调用未测；空闲 CPU 偏高仍待分析。
+Final extracted acceptance: all seven suites passed, plus real Codex CLI metadata/renewal binding. Real model calls were not exercised; intermittent high idle CPU remains unresolved.

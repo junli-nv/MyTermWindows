@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Text.Json;
@@ -32,7 +32,7 @@ internal sealed class CodexThreadClient : IDisposable
     public async Task<string> Create(string directory,string title,CancellationToken token){var result=await Call("thread/start",new{cwd=directory,sandbox="read-only",approvalPolicy="on-request"},token);var id=result.GetProperty("thread").GetProperty("id").GetString()!;if(!Guid.TryParse(id,out _))throw new IOException("Codex 返回的对话 ID 无效。");await Rename(id,title,token);return id;}
     public async Task<string?> Read(CodexConversation record,CancellationToken token){var result=await Call("thread/read",new{threadId=record.Id,includeTurns=false},token);var thread=result.GetProperty("thread");if(thread.GetProperty("id").GetString()!=record.Id||!string.Equals(Path.GetFullPath(thread.GetProperty("cwd").GetString()!),Path.GetFullPath(record.Directory),StringComparison.OrdinalIgnoreCase))throw new IOException("Codex 对话工作目录与记录不一致。");return thread.TryGetProperty("name",out var title)&&title.ValueKind==JsonValueKind.String?title.GetString():null;}
     public async Task Rename(string id,string title,CancellationToken token)=>await Call("thread/name/set",new{threadId=id,name=CodexConversations.ValidTitle(title)},token);
-    public void Dispose(){try{if(!process.HasExited)process.Kill(true);}catch(InvalidOperationException){}process.Dispose();environment.Dispose();}
+    public void Dispose(){try{if(!process.HasExited){process.Kill(true);if(!process.WaitForExit(2000))throw new IOException("Codex metadata process did not exit in time.");}}catch(InvalidOperationException){}process.Dispose();environment.Dispose();}
 }
 internal static class CodexConversations
 {

@@ -27,6 +27,7 @@ public static class Program
         if(!interactive&&args.Contains("--smoke-test")){AppContext.SetSwitch("Switch.System.Windows.Media.ShouldRenderEvenWhenNoDisplayDevicesAreAvailable",true);System.Windows.Media.RenderOptions.ProcessRenderMode=System.Windows.Interop.RenderMode.SoftwareOnly;}
         Directory.CreateDirectory(ProfileStore.DirectoryPath);
         if(args.Contains("--ssh-integration"))return SshIntegrationChecks.Run(args.Last());
+        if(args.Contains("--self-test")&&args.Contains("--codex-background-real-check"))return CodexBackgroundRealCheck.Run();
         if(args.Contains("--self-test"))return CoreChecks.Run();
         if(args.Contains("--codex-mcp-live-test"))return CodexMcpLiveCheck.Run();
         using var watchdog=args.Contains("--smoke-test")?new System.Threading.Timer(_=>{File.AppendAllText(Path.Combine(AppContext.BaseDirectory,args.Contains("--mouse-ui-test")?"mouse-ui-result.txt":args.Contains("--tmux-ui-test")?"tmux-ui-result.txt":interactive?"interactive-ui-result.txt":"smoke-result.txt"),"\nFAIL process watchdog expired");Environment.Exit(124);},null,interactive?((args.Contains("--mouse-ui-test")||args.Contains("--tmux-ui-test"))?1200000:900000):40000,Timeout.Infinite):null;

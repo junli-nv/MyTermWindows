@@ -1,4 +1,4 @@
-# SSH 跳板机条件与排查
+﻿# SSH 跳板机条件与排查
 
 [English](SSH-JUMP-HOSTS.en.md) · [使用说明](../README.zh-CN.md)
 

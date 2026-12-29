@@ -1,4 +1,4 @@
-# MyTerm Windows 2.0.6 使用说明
+﻿# MyTerm Windows 2.1.0 使用说明
 
 [English](README.en.md) · [开发指南](docs/DEVELOPMENT.zh-CN.md) · [后续开发](docs/BACKLOG.zh-CN.md)
 

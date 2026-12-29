@@ -4,6 +4,10 @@ Windows Codex proxy and launch behavior is adapted from junli-nv/MyTerm,
 Sources/MyTermCore/CodexConnection.swift and CodexSOCKSProxy.swift (Apache-2.0).
 The Windows implementation uses .NET sockets, Windows DPAPI and native ConPTY process environments.
 
+Codex Agent, background-completion and remote-log behavior also adapts the Apache-2.0 MyTerm 4.0.1 design at commit 3c1987fcd4ddc0a4a91e5e190403ebd45435d851, including CodexAgent.swift, CodexAppServer.swift, CodexCompletionMessage.swift, CodexCommandPolicy.swift and CodexOutputMode.swift. Windows uses its own C#/WPF implementation, Windows ACLs and shared target scheduler; the bottom authorization bar remains independent.
+
+Codex Agent、后台结果和远端日志行为也参考了 Apache-2.0 的 MyTerm 4.0.1 上述提交与文件；Windows 使用独立 C#/WPF 实现、Windows ACL 和共享目标调度，保留底部授权栏。
+
 - CI.Microsoft.Terminal.Wpf 1.25.260303002: community packaging of Microsoft native terminal components; Microsoft code MIT. LICENSE.Microsoft.Terminal and NOTICE.Microsoft.Terminal.md are included. The managed WPF wrapper is retained. The shipped native HWND DLL is built by MyTermWindows from Microsoft Terminal commit 9ae724aa5b080aafbeea2bbf88db630b182cc802 with the MIT-licensed native/ extensions; it is not Microsoft-signed. native-engine-info.json records its SHA256 and source provenance. WinUI/UIHelpers and browser dependencies are excluded from this native build. WPF NuGet archive SHA256: 3e639a019607432552f8bb3385b51d065ff8cb19608d4c7e17528c9481a10545.
 
 Original MyTerm icon artwork is reused from junli-nv/MyTerm macOS release v3.5.1,

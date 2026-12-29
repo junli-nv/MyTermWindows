@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -60,10 +60,11 @@ public static class SshIntegrationChecks
                 MainWindow.CheckSshExitWorkspace(alias with{Host="exit-target",ConfigFile=exitConfig,JumpHost="gate-a,gate-b,gate-c"},Check,"three-hop");
             }
             if(Environment.GetCommandLineArgs().Contains("--ssh-exit-ui-test")){CheckExitedSshRoutes();Check(true,"focused SSH EOF/R reconnect walkthrough complete");return 0;}
-            if(Environment.GetCommandLineArgs().Contains("--ssh-codex2-ui-test")){MainWindow.CheckCodex2Workspace(alias with{JumpHost="gate-a,gate-b,gate-c"},directory,Check);Check(true,"focused Codex 2 desktop workflow complete");return 0;}
+            if(Environment.GetCommandLineArgs().Any(arg=>arg is "--ssh-codex2-ui-test" or "--codex-jobs-uia-test")){MainWindow.CheckCodex2Workspace(alias with{JumpHost="gate-a,gate-b,gate-c"},directory,Check);Check(true,"focused Codex 2 desktop workflow complete");return 0;}
+            if(Environment.GetCommandLineArgs().Contains("--ssh-background-test")){CodexBackgroundChecks.Run(new Window(),alias with{JumpHost="gate-a,gate-b,gate-c"},directory,Check).GetAwaiter().GetResult();Check(true,"focused background protocol complete");return 0;}
             if(Environment.GetCommandLineArgs().Contains("--ssh-codex2-test")){CodexWorkflowChecks.Run(new Window(),alias with{JumpHost="gate-a,gate-b,gate-c"},directory,Check).GetAwaiter().GetResult();Check(true,"focused Codex 2 protocol workflow complete");return 0;}
             if(Environment.GetCommandLineArgs().Contains("--ssh-grants-test")){MainWindow.CheckCodexGrantWorkspace(alias with{JumpHost="gate-a,gate-b,gate-c"},Check);Check(true,"focused Codex grants footer regression complete");return 0;}
-            if(Environment.GetCommandLineArgs().Contains("--codex-launch-ui-test")){MainWindow.CheckCodexLaunchWorkspace(Check);Check(true,"focused Codex launch isolation complete");return 0;}
+            if(Environment.GetCommandLineArgs().Any(arg=>arg is "--codex-launch-ui-test" or "--codex-agent-ui-test")){MainWindow.CheckCodexLaunchWorkspace(Check);Check(true,"focused Codex launch isolation complete");return 0;}
             if(Environment.GetCommandLineArgs().Contains("--ssh-workspace-test")){
                 var workspaceRoute=alias with{JumpHost="gate-a,gate-b,gate-c"};SshTerminalDesktopCheck.Run(workspaceRoute,Check,"workspace fixture route");MainWindow.CheckSftpWorkspace(workspaceRoute,directory,Check);return 0;
             }

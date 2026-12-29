@@ -1,4 +1,4 @@
-# SSH jump-host requirements and troubleshooting
+﻿# SSH jump-host requirements and troubleshooting
 
 [简体中文](SSH-JUMP-HOSTS.zh-CN.md) · [User guide](../README.en.md)
 

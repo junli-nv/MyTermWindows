@@ -1,4 +1,4 @@
-# Windows development handoff / Windows 开发交接
+﻿# Windows development handoff / Windows 开发交接
 
 - [English developer guide](docs/DEVELOPMENT.en.md) · [中文开发手册](docs/DEVELOPMENT.zh-CN.md)
 - [English UI acceptance](docs/UI-REGRESSION.en.md) · [真实界面验收](docs/UI-REGRESSION.zh-CN.md)

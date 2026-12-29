@@ -1,4 +1,4 @@
-# Windows native release validation
+﻿# Windows native release validation
 
 [简体中文](VALIDATION.zh-CN.md) · [Interactive UI requirements](UI-REGRESSION.en.md)
 

@@ -1,4 +1,4 @@
-# WSL diagnostic collector
+﻿# WSL diagnostic collector
 
 [简体中文](WSL-COLLECTOR.zh-CN.md)
 

@@ -1,8 +1,8 @@
-# Current status and deferred work
+﻿# Current status and deferred work
 
 [简体中文](BACKLOG.zh-CN.md) · [Developer guide](DEVELOPMENT.en.md) · [Validation scope](VALIDATION.en.md)
 
-Windows independently maintains the WPF workspace, Microsoft's native terminal control and SSH/SFTP/Codex modules. Current source targets 2.0.6. The recorded 2.0.5 baseline passed all seven suites: core, smoke, real UI, performance, mouse, tmux and isolated SSH. Results and coverage boundaries are recorded in the release validation archive and [2.0.5 validation record](https://github.com/junli-nv/MyTermWindows/releases/download/windows-v2.0.5/MyTermWindows-v2.0.5-validation.zip).
+Windows independently maintains the WPF workspace, Microsoft's native terminal control and SSH/SFTP/Codex modules. Current source targets 2.1.0. The recorded 2.0.6 baseline passed all seven suites: core, smoke, real UI, performance, mouse, tmux and isolated SSH. Results and coverage boundaries are recorded in the release validation archive and [2.0.6 validation record](https://github.com/junli-nv/MyTermWindows/releases/download/windows-v2.0.6/MyTermWindows-v2.0.6-validation.zip).
 
 At the user's request, the improvements below are deferred without a development schedule. Reassess them when actual use reveals a problem or the user requests the feature. Continue fixing existing behavior and running its required regressions.
 
@@ -43,3 +43,5 @@ Follow [actual UI regression requirements](UI-REGRESSION.en.md) on the final ext
 Abort affected acceptance when external remote-control pointer synchronization interferes. Resume on an idle, unlocked, interactive desktop. VNC is a currently usable option; this does not claim RDP is unusable everywhere.
 
 Keep source, both languages, installed documentation and portable documentation synchronized. Publish only to MyTermWindows. Retain releases/tags by default. A fresh request to remove old releases applies only to that cleanup; do not also delete tags or restore automatic future cleanup. Preserve original bytes of historical accepted program/validation archives; later documentation corrections may be supplied separately with checksums.
+
+Codex 2.1 work additionally defers opt-in system toast/sound notifications and tab-caption badges. Bottom Jobs/Questions counts are implemented.

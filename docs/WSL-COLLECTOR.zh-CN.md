@@ -1,4 +1,4 @@
-# WSL 问题采集脚本
+﻿# WSL 问题采集脚本
 
 [English](WSL-COLLECTOR.en.md)
 
